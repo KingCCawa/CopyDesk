@@ -33,6 +33,10 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+# GUI 进程（pythonw）拉起 powercfg / powershell 这类控制台程序时，Windows
+# 会为子进程新建一个控制台窗口，一闪而过。统一隐藏，避免"弹黑框"错觉。
+_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "vendor"))
@@ -301,7 +305,7 @@ def sleep_already_disabled() -> bool:
     try:
         r = subprocess.run(
             ["powercfg", "-query", "SCHEME_CURRENT", "SUB_SLEEP", "STANDBYIDLE"],
-            capture_output=True, timeout=10)
+            capture_output=True, timeout=10, creationflags=_NO_WINDOW)
     except (OSError, subprocess.SubprocessError):
         return False
     if r.returncode != 0:
@@ -4859,7 +4863,7 @@ def sync_autostart(enabled: bool) -> str:
         r = subprocess.run(
             ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
              "-EncodedCommand", encoded],
-            capture_output=True, timeout=30)
+            capture_output=True, timeout=30, creationflags=_NO_WINDOW)
     except (OSError, subprocess.SubprocessError) as e:
         return f"fail {type(e).__name__}"
     if r.returncode != 0:
@@ -4920,6 +4924,23 @@ def acquire_single_instance():
         return fh          # 句柄要一直拿着，关掉就等于解锁
     except OSError:
         return None
+
+
+def _focus_existing_window(title: str = "币安跟单 · 等比复刻") -> bool:
+    """已有实例时把它的窗口调到前台，替代"打印一行就退出"的哑巴行为。"""
+    if sys.platform != "win32":
+        return False
+    try:
+        u = ctypes.windll.user32
+        hwnd = u.FindWindowW(None, title)
+        if not hwnd:
+            return False
+        if u.IsIconic(hwnd):
+            u.ShowWindow(hwnd, 9)          # SW_RESTORE
+        u.SetForegroundWindow(hwnd)
+        return True
+    except Exception:
+        return False
 
 
 def ensure_local_files() -> None:
@@ -5155,7 +5176,8 @@ def main():
 
     lock = acquire_single_instance()
     if lock is None:
-        print("已有一个实例在运行（gui.lock 被占用），本次退出。"
+        _focus_existing_window()
+        print("已有一个实例在运行（gui.lock 被占用），已切到已有窗口。"
               "两个实例会各自下一遍单，仓位会翻倍。")
         raise SystemExit(4)
 
