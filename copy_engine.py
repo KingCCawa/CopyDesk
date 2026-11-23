@@ -1350,8 +1350,13 @@ class CopyEngine:
         return True, f"{symbol} 已市价追单 {p.qty:g} 张"
 
     def close_manual(self, symbol: str, ratio: float = 1.0,
-                     qty: float | None = None) -> tuple[bool, str]:
+                     qty: float | None = None,
+                     allow_unmanaged: bool = False) -> tuple[bool, str]:
         """手动平仓。`qty` 优先；否则按 `ratio` 平持仓的比例。
+
+        `allow_unmanaged` 在用户明确确认后为 True：账本没记录但账户里
+        确实有的仓也平。单笔平仓和一键全平都传它；一键全平由 GUI 先弹
+        说明范围的确认框，确认后才逐个品种调用。
 
         **刻意不缩「已跟账本」**：用户自己平掉的部分不该被 `rebalance()`
         补回来，这正是「按事件跟单」的核心 —— 他下一笔新开仓照常按那一笔
@@ -1372,11 +1377,16 @@ class CopyEngine:
             return False, f"{symbol} 当前没有持仓"
         side = str(row.get("side") or "LONG").upper()
         book = self._filled_of(symbol, side)
-        # 只平「本程序管理的那部分」。账户里多出来的仓位属于用户自己，
-        # 按钮一键全平不应该把人家的仓也平掉。
-        if book <= 0:
-            return False, (f"{symbol} 账户里有 {acct:g} 张，但本程序没跟过"
-                           "这个方向，不动它（那是你自己开的仓）")
+        managed = book > 0.0
+        # 默认只平「本程序管理的那部分」。传 allow_unmanaged 才放行账本外
+        # 的仓位；GUI 在单笔/全平前都会弹确认说明范围。
+        if not managed:
+            if not allow_unmanaged:
+                return False, (f"{symbol} 账户里有 {acct:g} 张，但本程序没跟过"
+                               "这个方向，不动它（那是你自己开的仓）")
+            book = acct
+            self.log.info("%s 账本无记录，按用户确认强制平仓 %.6g 张",
+                          symbol, acct)
         have = min(book, acct)
         step = 10.0 ** (-base.get_symbol_precision(symbol)[1])
         target = have if qty is None else min(have, abs(float(qty)))
@@ -1398,14 +1408,15 @@ class CopyEngine:
                       "qty": target,
                       "close_ratio": (1.0 if whole else round(target / have, 6)),
                       "unmanaged_qty": max(0.0, acct - target),
-                      "our_position": True})
+                      "our_position": managed})
         self.log.info("%s 手动平仓 %s 张（占持仓 %.1f%%）",
                       symbol, "全部" if whole else f"{target:g}",
                       100.0 if whole else target / have * 100.0)
         extra = f"（账户另留 {acct - target:g} 张非本程序仓位）" \
             if acct - target > 1e-9 else ""
-        return True, (f"{symbol} 已平掉本程序全部 {target:g} 张{extra}" if whole
-                      else f"{symbol} 已平掉 {target:g}/{have:g} 张{extra}")
+        who = "本程序" if managed else "手动仓"
+        return True, (f"{symbol} 已平掉{who}全部 {target:g} 张{extra}" if whole
+                      else f"{symbol} 已平掉{who} {target:g}/{have:g} 张{extra}")
 
     def _drain_cancel_retry(self) -> None:
         """把「平仓时没撤掉」的入场单补撤掉，并同步本地挂单表。
@@ -2738,6 +2749,17 @@ def selftest() -> int:
     results.append(("手动平仓只动本程序托管量，且拒绝平纯用户仓", ok,
                     f"全平后剩余={left44:.4f}（应≈3.0）｜"
                     f"无账本: {ok45} {msg45[:24]}"))
+
+    # T17b：用户单独选中并二次确认后，账本外的仓也允许平；
+    #       一键全平（不带 allow_unmanaged）仍保持上面的拒绝行为。
+    eng45b, br45b = _make(unfilled=False)
+    br45b.positions["ETHUSDT"] = 2.0
+    ok45b, msg45b = eng45b.close_manual("ETHUSDT", ratio=1.0,
+                                        allow_unmanaged=True)
+    left45b = br45b.positions.get("ETHUSDT", 0.0)
+    ok = (ok45b and abs(left45b) < 1e-9 and "手动仓" in msg45b)
+    results.append(("确认后可平账本外仓位，自动路径默认仍拒绝", ok,
+                    f"强制平={ok45b} 剩余={left45b:.6f} {msg45b[:30]}"))
 
     # T18：逐仓预算 —— 所有仓位保证金之和不超过预算，超了就缩量
     eng46, br46 = _make(unfilled=False)

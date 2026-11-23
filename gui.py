@@ -1952,7 +1952,9 @@ class App(QMainWindow):
             b.setFixedWidth(w)
             b.setMinimumHeight(30)
             act.addWidget(b)
-        self.btn_close_sel.clicked.connect(self._close_selected)
+        # clicked 会发 checked=False；不能直接连到带 ratio 默认参数的方法，
+        # 否则 False 会覆盖 ratio=1.0，平仓量被算成 0。用 lambda 吞掉它。
+        self.btn_close_sel.clicked.connect(lambda: self._close_selected())
         self.btn_close_all.clicked.connect(self._close_all_positions)
         self.btn_close_custom.clicked.connect(self._close_custom)
         self._manual_hint = label("平仓只影响本程序这一笔，不会影响带单员",
@@ -1990,6 +1992,28 @@ class App(QMainWindow):
             return ""
         item = tree.item(row, 0)
         return item.text().strip() if item else ""
+
+    def _is_managed_symbol(self, symbol: str) -> bool:
+        """账本里有没有跟过这个品种；查不到按「没跟过」处理，
+        宁可多弹一次确认，也别默默平掉用户自己的仓。"""
+        try:
+            filled = getattr(self.engine, "filled", {}) or {}
+            return any(k[0] == symbol and float(v) > 0
+                       for k, v in filled.items())
+        except Exception:
+            return False
+
+    def _confirm_unmanaged(self, symbol: str) -> bool:
+        """单笔平仓时，账本外的仓位要先问一句。一键全平不走这里。"""
+        if self._is_managed_symbol(symbol):
+            return True
+        return QMessageBox.question(
+            self, "确认平掉手动仓",
+            f"{symbol} 这一笔不是本程序跟单开的，账本里没有记录。\n"
+            "确认要平掉你自己持有的这一仓吗？\n"
+            "只平这个品种，其他仓位不动；「一键全平」仍只平本程序跟过的仓。",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No) == QMessageBox.Yes
 
     def _confirm_live(self, what: str) -> bool:
         """实盘要二次确认；dry-run / testnet 直接做。"""
@@ -2040,8 +2064,11 @@ class App(QMainWindow):
         if not symbol:
             self._log("WARN", "先在持仓表里选一个品种再平")
             return
+        if not self._confirm_unmanaged(symbol):
+            return
         self._manual_async(
-            lambda: self.engine.close_manual(symbol, ratio=ratio),
+            lambda: self.engine.close_manual(symbol, ratio=ratio,
+                                             allow_unmanaged=True),
             f"平掉 {symbol} 的仓位")
 
     def _close_all_positions(self):
@@ -2050,11 +2077,21 @@ class App(QMainWindow):
         if not symbols:
             self._log("WARN", "当前没有持仓")
             return
+        # 一键全平现在也覆盖账本外的手动仓，先把范围说清楚再动手。
+        if QMessageBox.question(
+                self, "确认一键全平",
+                f"将平掉概览里全部 {len(symbols)} 个品种的仓位，"
+                "包括不是本程序跟单开的手动仓。\n"
+                "只处理表格里列出的品种，账户里其他仓位不动。确定吗？",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No) != QMessageBox.Yes:
+            return
 
         def run():
             done, fails = [], []
             for sym in symbols:
-                ok, msg = self.engine.close_manual(sym, ratio=1.0)
+                ok, msg = self.engine.close_manual(sym, ratio=1.0,
+                                                   allow_unmanaged=True)
                 (done if ok else fails).append(msg)
             if not done:
                 return False, "全平失败：" + "；".join(fails[:3])
@@ -2081,8 +2118,11 @@ class App(QMainWindow):
             have / 2.0, 0.0, have, 6)
         if not ok or qty <= 0:
             return
+        if not self._confirm_unmanaged(symbol):
+            return
         self._manual_async(
-            lambda: self.engine.close_manual(symbol, qty=qty),
+            lambda: self.engine.close_manual(symbol, qty=qty,
+                                             allow_unmanaged=True),
             f"平掉 {symbol} 的 {qty:g} 张")
 
     def _render_pnl(self, pnl: dict | None):

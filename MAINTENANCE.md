@@ -447,6 +447,13 @@ BINANCE_NET_PROXY=http://127.0.0.1:20122    # 本地代理端口，按代理软�
     - **账本不被账户持仓污染**：`_open` / `rebalance` / `cancel_entry`
       都不再把「账户持仓比账本多」并进 `filled`。并进去程序就会以为已经
       跟满，后续事件少开甚至不开。
+52b. **手动平仓可覆盖账本外的仓位，但要先确认范围**。「平选中 / 部分平仓」
+    在账本没记录时由 `_confirm_unmanaged()` 弹确认；「一键全平」弹一个
+    说明范围的确认框，确认后对概览里每个品种传
+    `close_manual(..., allow_unmanaged=True)`，把账户持仓当作可平量。
+    账本不缩减，动作记 `MANUAL_CLOSE` 且 `our_position=False`。
+    `allow_unmanaged` 默认 False，事件平仓 / 爆仓保护等自动路径不会
+    意外平掉用户的仓。
 53. **账本缩减按「实际平掉的数量」**：`floor` 之后实际平仓量小于
     理论值 `book*ratio`，按理论值缩会让账本比真实持仓小，下一轮
     `rebalance` 又按差额补回来 —— 「平了又补」就是这么产生的。
