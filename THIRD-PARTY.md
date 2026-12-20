@@ -27,8 +27,7 @@
 - `Diiak/binance-copy-trade-bot` — 未声明许可，未复制代码
 - `tpmmthomas/binance-copy-trade-bot` — 未声明许可，未复制代码
 
-这些仓库的本地副本放在 `_refs/`，该目录被 `.gitignore` 排除，**不在
-本仓库内**，也不会随本仓库分发。
+上述参考仓库不随本项目分发，程序运行时不依赖这些副本。
 
 ## 数据
 

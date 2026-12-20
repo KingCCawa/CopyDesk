@@ -1,0 +1,100 @@
+"""Single-writer protection loop independent of lead feed availability."""
+import threading
+import time
+from network.stream import UserStream
+from core.reconciliation import capture_positions
+from pnl_tracker import snapshot as pnl_snapshot
+
+
+class Monitor:
+    def __init__(self, owner):
+        self.owner = owner
+        self.lock = threading.RLock()
+        self.exit = threading.Event()
+        self.changed = threading.Event()
+        self.stream = None
+        self.last_check = 0
+        self.status = "轮询待机"
+        self.stream_status = "REST"
+        self.worker = threading.Thread(target=self.run, daemon=True, name="risk-monitor")
+
+    def shutdown(self):
+        self.exit.set()
+        self.changed.set()
+        if self.stream:
+            self.stream.close()
+
+    def report(self, message):
+        self.stream_status = message
+        self.owner.events.put(("log", "INFO", message))
+
+    def update_stream(self, broker):
+        if self.stream and self.stream.broker is not broker:
+            self.stream.close()
+            self.stream = None
+            self.stream_status = "REST"
+        if broker and not self.stream:
+            self.stream = UserStream(broker, self.changed.set, self.report)
+            self.stream.start()
+
+    def run(self):
+        while not self.exit.is_set():
+            notified = self.changed.wait(5)
+            self.changed.clear()
+            if self.exit.is_set():
+                break
+            try:
+                with self.lock:
+                    if self.exit.is_set():
+                        break
+                    self.check(notified)
+            except Exception as exc:
+                self.status = "风控检查失败"
+                self.owner.events.put(("log", "ERROR", self.status + " · " + type(exc).__name__))
+            self.exit.wait(0.5)
+
+    def publish_positions(self, positions, session):
+        """The account stream never supplies a lead signal or refreshes its timestamp."""
+        app = self.owner
+        snapshot, rows = pnl_snapshot(positions, app._last_marks, app.rule.my_equity,
+                                      leverage=app.rule.leverage)
+        app.events.put(("account_positions", session, rows, snapshot["unreal"],
+                        capture_positions(app.engine, positions, app._sim_ticks)))
+
+    def check(self, notified):
+        app = self.owner
+        engine = app.engine
+        active = (app._broker_sig and app._broker_sig[0] in ("live", "testnet")
+                  and app.executor.binance is app.broker)
+        live = active and app._broker_sig[0] == "live"
+        watch = active and (app.following or engine.risk_locked or engine.journal.active or engine._cancel_retry)
+        listen = live and app.cfg.get("user_stream") is True and (watch or app.running.is_set())
+        self.update_stream(app.broker if listen else None)
+        session = (app._broker_epoch, app._generation, app._cfg) if listen else None
+        if not watch:
+            if listen and notified:
+                # Monitoring alone must not invoke order recovery, cancellations or guards.
+                self.publish_positions(app.broker.get_positions(), session)
+            self.status = "模拟盘" if not active else "未启用"
+            return
+        if engine.journal.active:
+            engine.recover_entries()
+        if engine._cancel_retry:
+            engine._drain_cancel_retry()
+        if notified or engine.risk_locked:
+            engine.orders_ready = engine.rebuild_from_exchange()
+        if notified or engine.risk_locked or engine.pending:
+            engine.reconcile()
+        if engine.risk_locked:
+            engine.cancel_risk_orders()
+        positions = app.broker.get_positions()
+        if engine.rule.margin_type.upper() == "ISOLATED":
+            killed = engine.guard_liquidation(positions)
+        else:
+            killed = engine.guard_loss(positions)
+        self.last_check = time.monotonic()
+        self.status = "风控锁定" if engine.risk_locked else "已核查"
+        if killed or (engine.risk_locked and app.following):
+            app.events.put(("risk_stop",))
+        if listen and notified and not killed:
+            self.publish_positions(positions, session)

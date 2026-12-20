@@ -81,6 +81,8 @@ class Fill:
     qty: float
     notional: float
     realized_pnl: Optional[float] = None
+    order_ms: Optional[int] = None
+    updated_ms: Optional[int] = None
 
     @property
     def minute(self) -> str:

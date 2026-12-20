@@ -1,0 +1,287 @@
+"""Interaction regressions for the isolated Qt self-test."""
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from PySide6.QtCore import QPointF
+import i18n
+
+
+def verify_markets(ui, app):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    page = ui.okx_page
+    assert ui.binance_button.isChecked() and not ui.okx_button.isChecked()
+    ui.lead_caption.click()
+    assert ui.nb.currentIndex() == 6 and ui.settings_pages.currentIndex() == 0
+    draft = ui.edit_pid.text()
+    ui.edit_pid.setText("9990001112223334447")
+    initial_tone = ui.tone_box.currentIndex()
+    with patch.object(page, "refresh") as okx_refresh, patch.object(ui, "force_refresh") as bn_refresh:
+        for width, height in ((980, 600), (1366, 768), (1440, 900)):
+            ui.resize(width, height)
+            app.processEvents()
+            for button in (ui.binance_button, ui.okx_button):
+                center = button.mapTo(ui, button.rect().center())
+                assert ui.childAt(center) is button
+                assert ui._local_hit(center.x(), center.y()) == 1  # HTCLIENT
+            QTest.mouseClick(ui.okx_button, Qt.LeftButton)
+            QTest.mouseClick(ui.okx_button, Qt.LeftButton)
+            app.processEvents()
+            assert ui.okx_button.isChecked() and not ui.binance_button.isChecked()
+            assert page.isVisible() and page.window() is ui and not ui.binance_page.isVisible()
+            assert not ui.terminal.bar.isVisible() and not ui.parameter_panel.isVisible()
+            assert page.navigation.width() == (66 if width < 1260 else 164)
+            assert ui.tone_box.isVisible() and ui.width() == width
+            for index in (0, 2, 1):
+                page.navigation.items[index].click()
+                app.processEvents()
+                assert page.pages.currentIndex() == index
+                assert page.heading.text() == page.pages.tabText(index)
+            page.code.setText("aB12345678901234")
+            ui.tone_box.setCurrentIndex(3)
+            QTest.mouseClick(ui.binance_button, Qt.LeftButton)
+            QTest.mouseClick(ui.binance_button, Qt.LeftButton)
+            app.processEvents()
+            assert ui.binance_button.isChecked() and not ui.okx_button.isChecked()
+            assert ui.nb.currentIndex() == 6 and ui.edit_pid.text() == "9990001112223334447"
+            assert ui.terminal.bar.isVisible() and not page.isVisible()
+        okx_refresh.assert_not_called()
+        bn_refresh.assert_not_called()
+        if ui.testAttribute(Qt.WA_DontShowOnScreen):
+            app.setActiveWindow(ui)
+        else:
+            ui.activateWindow()
+        app.processEvents()
+        QTest.keyClick(ui, Qt.Key_8, Qt.ControlModifier)
+        app.processEvents()
+        assert page.isVisible() and page.pages.currentIndex() == 1
+        assert page.code.text() == "aB12345678901234"
+        QTest.keyClick(ui, Qt.Key_F5)
+        okx_refresh.assert_called_once_with()
+        bn_refresh.assert_not_called()
+        page.code.clear()
+        page.pages.setCurrentIndex(0)
+        QTest.keyClick(ui, Qt.Key_2, Qt.ControlModifier)
+        app.processEvents()
+        assert ui.nb.currentIndex() == 1 and ui.tone_box.isVisible()
+        assert ui.tone_box.currentIndex() == 3
+        QTest.keyClick(ui, Qt.Key_F5)
+        bn_refresh.assert_called_once_with()
+    ui.tone_box.setCurrentIndex(initial_tone)
+    ui.edit_pid.setText(draft)
+    ui.nb.setCurrentIndex(0)
+
+
+def verify_ui(ui, app):
+    assert ui._offline and ui.store is None
+    verify_markets(ui, app)
+    nav = ui.navigation.items
+    assert len(nav) == ui.nb.count() == 7
+    for width, height in ((980, 600), (1366, 768), (1440, 900)):
+        ui.resize(width, height)
+        app.processEvents()
+        assert ui.width() == width and ui.height() == height
+        assert ui.navigation.width() == (66 if width < 1260 else 164)
+        for index, button in enumerate(nav):
+            button.click()
+            app.processEvents()
+            assert ui.nb.currentIndex() == index and button.isChecked()
+            assert ui.page_heading.text() == ui.nb.tabText(index)
+            assert ui.view_switch.isVisible() == (index == 0)
+            assert ui.settings_switch.isVisible() == (index == 6)
+            for control in (ui.poll_btn, ui.refresh_btn):
+                assert control.isVisible()
+                assert ui.rect().contains(control.mapTo(ui, control.rect().bottomRight()))
+        for i, btn in enumerate(ui.settings_buttons):
+            btn.click()
+            app.processEvents()
+            assert ui.settings_pages.currentIndex() == i and btn.isChecked()
+        nav[0].click()
+        for i in (1, 2, 0):
+            ui.views[i].click()
+            app.processEvents()
+            assert ui.pnl_tabs.currentIndex() == i and ui.views[i].isChecked()
+        if height >= 768:
+            assert ui.pnl_tabs.widget(0).verticalScrollBar().maximum() == 0
+        ui.terminal.toggle.click()
+        assert ui.parameter_panel.isHidden()
+        ui.terminal.toggle.click()
+        assert ui.parameter_panel.isVisible()
+
+    verify_frame(ui, app)
+    saved = ui.cfg["portfolio_id"]
+    ui.edit_pid.setText("9990001112223334447")
+    with patch.object(ui, "_switch_lead") as switch:
+        ui._save_config()
+        assert ui.cfg["portfolio_id"] == ui._collect_config()["portfolio_id"] == saved
+        switch.assert_not_called()
+        ui._apply_lead()
+        switch.assert_called_once_with(ui.edit_pid.text(), saved)
+    ui.edit_pid.setText(saved)
+
+    # A testnet key must not be reused just because both selectors were changed.
+    with (patch.dict("os.environ", BINANCE_API_KEY="key", BINANCE_API_SECRET="secret",
+                     BINANCE_TESTNET="true"),
+          patch.object(ui, "_account_credentials", return_value=("key", "secret")),
+          patch.object(ui, "_explain") as explain,
+          patch.object(ui.mode_box, "currentData", return_value="live"),
+          patch.object(ui.probe_env, "currentData", return_value="live")):
+        assert ui._collect_config() is None
+        explain.assert_called_once()
+
+    # Exercise the non-simulation save path without creating a trading client.
+    with (patch.object(ui.mode_box, "currentData", return_value="testnet"),
+          patch.object(ui, "_wallet_equity", 100.0, create=True),
+          patch.object(ui, "_config_writable", False),
+          patch.object(ui, "_has_credentials", return_value=True),
+          patch.dict(ui.cfg)):
+        ui._save_config()
+        assert 0 < ui.rule.my_equity <= 100
+
+    chart = ui.pnl_curve
+    chart.set_data([(200, 130), (10, 100), (20, 90)])
+    rect = chart.bounds()
+    chart.mouseMoveEvent(SimpleNamespace(
+        position=lambda: QPointF(rect.left() + rect.width() * .1, rect.center().y())))
+    assert chart._hover == 1 and not chart.grab().isNull()
+    chart.set_data([(10, 100)])
+    assert chart._hover is None and not chart.grab().isNull()
+    chart.set_data([])
+    assert not chart.grab().isNull()
+
+    i18n.set_language("en")
+    i18n.apply_widget(ui)
+    ui.okx_button.click()
+    ui.okx_page.navigation.items[1].click()
+    assert ui.okx_page.heading.text() == "Closed Positions"
+    assert ui.tone_box.itemText(1) == "Chimes"
+    ui.binance_button.click()
+    nav[5].click()
+    ui.pnl_metrics["net"].setText("1234.56")
+    i18n.apply_widget(ui)
+    assert ui.page_heading.text() == "Risk Center"
+    assert ui.pnl_metrics["net"].text() == "1234.56"
+    i18n.set_language("zh")
+    i18n.apply_widget(ui)
+    assert ui.okx_page.heading.text() == "历史平仓"
+    assert ui.tone_box.itemText(1) == "玻璃风铃"
+    ui.okx_page.pages.setCurrentIndex(0)
+    assert ui.page_heading.text() == "风控中心"
+    assert ui.pnl_metrics["net"].text() == "1234.56"
+
+    # A pending change must stop before the real-account confirmation or worker.
+    assert ui.mode_box.currentData() == "dry-run"
+    operation = Mock()
+    assert ui._account_matches()
+    with patch.object(ui, "_broker_epoch", ui._shown_epoch + 1):
+        assert not ui._account_matches()
+    with patch.object(ui, "_confirm_live", return_value=False) as confirm:
+        ui._manual_async(operation, "过期确认", epoch=ui._shown_epoch - 1)
+        confirm.assert_not_called()
+    with (patch.object(ui, "_broker_sig", ("live", "", "")),
+          patch.object(ui, "_confirm_live", return_value=False) as confirm):
+        ui._manual_async(operation, "测试")
+        confirm.assert_not_called()
+        operation.assert_not_called()
+        ui.terminal.refresh(ui)
+        assert ui.terminal.values[0].text() == "实盘"
+    with (patch.object(ui.mode_box, "currentData", return_value="testnet"),
+          patch.object(ui, "_broker_sig", ("testnet", "previous", "")),
+          patch.object(ui, "_account_credentials", return_value=("new", ""))):
+        assert not ui._account_matches()
+    verify_events(ui, app)
+
+
+def verify_events(ui, app):
+    import threading
+    import time
+    ui._timer.stop()
+    app.processEvents()
+    marker = "qt-worker-delivery"
+    producer = threading.Thread(target=ui.events.put, args=(("log", "INFO", marker),))
+    producer.start()
+    producer.join()
+    app.processEvents()
+    assert any(item[2] == marker for item in ui.log_records)
+
+    with patch.object(ui, "_engine_worker") as worker:
+        ui._engine_busy = True
+        ui.events.put(("batch", ["old"], ui._cfg, {}))
+        ui.events.put(("batch", ["latest"], ui._cfg, {}))
+        ui.events.put(("engine_done",))
+        app.processEvents()
+        for _ in range(50):
+            if worker.called:
+                break
+            time.sleep(.01)
+        worker.assert_called_once_with(["latest"], ui._cfg, {})
+        ui._engine_busy = False
+        assert ui._waiting_batch is None
+
+    ui.running.set()
+    ui._set_poll_button(True)
+    ui.rule.signal_max_age_s = int(ui._inputs["signal_max_age_s"].text())
+    ui._process_sync([])
+    with patch.dict(ui.cfg, user_stream=True), patch.object(ui, "_render_pnl") as render:
+        previous = ui._snapshot_time
+        epoch, generation, cfg = ui._broker_epoch, ui._generation, ui._cfg
+        for session in ((epoch-1, generation, cfg), (epoch, generation-1, cfg),
+                        (epoch, generation, dict(cfg))):
+            ui.events.put(("account_positions", session, [], 0, ui._comparison))
+        app.processEvents()
+        render.assert_not_called()
+        ui.events.put(("account_positions", (epoch, generation, cfg), [], 0, ui._comparison))
+        app.processEvents()
+        render.assert_called_once()
+        assert ui._snapshot_time == previous
+    assert not ui._preflight_issue(ui._collect_config()), ui._preflight_issue(ui._collect_config())
+    with patch.object(ui, "_confirm_start", return_value=False) as confirm:
+        ui.toggle_follow()
+        confirm.assert_called_once()
+        assert not ui.following
+    with patch.object(ui, "_snapshot_time", time.monotonic()-3600):
+        assert ui._preflight_issue(ui._collect_config())
+    with patch.object(ui, "_confirm_start", return_value=True):
+        ui.toggle_follow()
+        assert ui.following and not ui._inputs["signal_max_age_s"].isEnabled()
+        with patch.object(ui, "run_once") as sync:
+            ui.force_refresh()
+            sync.assert_not_called()
+    ui.stop_polling()
+    assert not ui.following and not ui.running.is_set()
+
+
+def verify_frame(ui, app):
+    def assert_corners(rounded):
+        app.processEvents()
+        image = ui.grab().toImage()
+        edge = 0 if rounded else 255
+        for x in (0, image.width() - 1):
+            for y in (0, image.height() - 1):
+                assert image.pixelColor(x, y).alpha() == edge, (x, y, rounded)
+        assert image.pixelColor(image.width() // 2, image.height() // 2).alpha() == 255
+        if rounded:
+            span = int(ui.radius * image.devicePixelRatio())
+            assert any(0 < image.pixelColor(x, y).alpha() < 255
+                       for x in range(span) for y in range(span)), "rounded edge must be antialiased"
+
+    assert_corners(True)
+    w, h = ui.width(), ui.height()
+    # WM_NCHITTEST diagonal resize codes at the visible edges of each arc.
+    assert [ui._local_hit(x, y) for x, y in (
+        (12, 3), (w - 12, 3), (12, h - 3), (w - 12, h - 3))] == [13, 14, 16, 17]
+    assert ui._local_hit(w // 3, 24) == 2  # HTCAPTION
+    for button in (ui.btn_min, ui.btn_max, ui.btn_close):
+        center = button.mapTo(ui, button.rect().center())
+        assert ui._local_hit(center.x(), center.y()) == 1  # HTCLIENT
+        assert button.accessibleName()
+    ui._toggle_theme()
+    assert_corners(True)
+    ui.btn_max.click()
+    assert_corners(False)
+    assert ui.btn_max.kind == "restore" and ui._local_hit(12, 3) == 2
+    ui.btn_max.click()
+    assert_corners(True)
+    assert ui.btn_max.kind == "max"
+    ui._toggle_theme()
+    assert_corners(True)

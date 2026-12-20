@@ -19,24 +19,26 @@ from string import Template
 # 按钮 9 / 输入框 8。改一处要连着改同组的描边宽度，否则边会发虚。
 
 DARK = {
-    "BG": "#0B0E11", "PANEL": "#181A20", "ROW_ALT": "#1D2028",
-    "FIELD": "#2B3139", "HOVER": "#3A4149", "BORDER": "#2E333B",
-    "TEXT": "#EAECEF", "MUTED": "#B7BDC6", "FAINT": "#848E9C",
-    "ACCENT": "#F0B90B", "ACCENT_HOVER": "#F8D12F", "PRESS": "#C99406",
-    "ON_ACCENT": "#0B0E11", "SEL_BG": "#3A3520",
-    "POS": "#DC5B50", "NEG": "#2EBD85", "WARN": "#E0AE4E",
+    "BG": "#0B0E11", "PANEL": "#171B21", "ROW_ALT": "#1F242C",
+    "SIDE": "#12161C", "INK": "#FCD535", "GOOD": "#0ECB81", "BAD": "#F9697F",
+    "FIELD": "#242A33", "HOVER": "#343D49", "BORDER": "#282F39",
+    "TEXT": "#EAECEF", "MUTED": "#A7B1BF", "FAINT": "#8C98AA",
+    "ACCENT": "#FCD535", "ACCENT_HOVER": "#FFE16C", "PRESS": "#C99406",
+    "ON_ACCENT": "#0B0E11", "SEL_BG": "#302A19",
+    "POS": "#F9697F", "NEG": "#0ECB81", "WARN": "#E0AE4E",
     "DANGER": "#B5453C", "DANGER_HOVER": "#C95147", "DANGER_PRESS": "#98362F",
     "ON_DANGER": "#FFF3F1", "WIN_CLOSE": "#E81123",
     "DIM_BG": "#0B0E11", "DIM_FG": "#555C66",
     "DIM_BD": "#23272E", "DIM_CAP": "#525A65",
 }
 LIGHT = {
-    "BG": "#FFFFFF", "PANEL": "#FAFAFA", "ROW_ALT": "#F5F6F8",
+    "BG": "#F3F5F8", "PANEL": "#FFFFFF", "ROW_ALT": "#F5F6F8",
+    "SIDE": "#FFFFFF", "INK": "#906700", "GOOD": "#087554", "BAD": "#C0344F",
     "FIELD": "#F1F2F4", "HOVER": "#E4E7EB", "BORDER": "#E3E6EA",
-    "TEXT": "#1E2026", "MUTED": "#5E6672", "FAINT": "#929AA5",
+    "TEXT": "#1E2026", "MUTED": "#5E6672", "FAINT": "#697487",
     "ACCENT": "#F0B90B", "ACCENT_HOVER": "#E1AC00", "PRESS": "#C99406",
     "ON_ACCENT": "#1E2026", "SEL_BG": "#FFF4CC",
-    "POS": "#C4453E", "NEG": "#0E9F6E", "WARN": "#B7791F",
+    "POS": "#C0344F", "NEG": "#087554", "WARN": "#B7791F",
     "DANGER": "#C4453E", "DANGER_HOVER": "#B03A34", "DANGER_PRESS": "#9A322C",
     "ON_DANGER": "#FFFFFF", "WIN_CLOSE": "#E81123",
     "DIM_BG": "#F7F8F9", "DIM_FG": "#AEB5BE",
@@ -53,35 +55,33 @@ _QSS = Template("""
 QWidget {
     color: $TEXT;
     font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
-    font-size: 10pt;
+    font-size: 13px;
 }
 
 /* 底色只给顶层容器。若把 background-color 挂在通配的 QWidget 上，
    每个普通容器（布局格子、滚动视口）都会被刷成窗口底色，放进卡片里
    就是一块块深色补丁。留空则由父级透上来，才是想要的效果。 */
-QMainWindow, QDialog, QWidget#root { background-color: $BG; }
+QMainWindow, QDialog { background-color: $BG; }
+QMainWindow#terminalWindow, QWidget#root { background-color: transparent; }
 
-/* ---------- 卡片 ----------
-   2px 描边 + HOVER 色（比 BORDER 亮一档）。
-   1px BORDER 会让卡片失去轮廓，看起来「薄」且和背景糊在一起。 */
 QFrame#card {
     background-color: $PANEL;
-    border: 2px solid $HOVER;
-    border-radius: 14px;
+    border: 1px solid $BORDER;
+    border-radius: 13px;
 }
 QFrame#hline { background-color: $BORDER; border: none; }
 
 /* ---------- 文字 ---------- */
 QLabel { background-color: transparent; color: $TEXT; }
-QLabel[role="h1"] { font-size: 15pt; font-weight: 600; letter-spacing: 0.5px; }
+QLabel[role="h1"] { font-size: 18px; font-weight: 600; letter-spacing: 0.5px; }
 QLabel[role="section"] { font-weight: 600; letter-spacing: 0.2px; }
-QLabel[role="caption"] { color: $MUTED; font-size: 9pt; }
-QLabel[role="help"] { color: $FAINT; font-size: 9pt; }
+QLabel[role="caption"] { color: $MUTED; font-size: 12px; }
+QLabel[role="help"] { color: $FAINT; font-size: 12px; }
 QLabel[role="metric"] {
     font-family: Consolas, "Courier New", monospace;
-    font-size: 14pt; font-weight: 600;
+    font-size: 19px; font-weight: 600;
 }
-QLabel[role="accent"] { color: $ACCENT; font-weight: 600; }
+QLabel[role="accent"] { color: $INK; font-weight: 600; }
 QLabel[role="pos"] { color: $POS; }
 QLabel[role="neg"] { color: $NEG; }
 QLabel[role="warn"] { color: $WARN; }
@@ -92,8 +92,8 @@ QPushButton {
     background-color: $FIELD;
     color: $TEXT;
     border: 1px solid $BORDER;
-    border-radius: 9px;
-    padding: 6px 14px;
+    border-radius: 8px;
+    padding: 6px 12px;
     min-height: 20px;
 }
 QPushButton:hover {
@@ -142,7 +142,7 @@ QPushButton[role="danger"]:pressed {
    底色跟窗口同色，只用一条下边框和内容区分。拖动 / 双击最大化 / 四边缩放
    由 gui.App.nativeEvent() 的 WM_NCHITTEST 交回系统。 */
 QWidget#titlebar {
-    background-color: $BG;
+    background-color: transparent;
     border-bottom: 1px solid $BORDER;
 }
 /* 最小化 / 最大化 / 关闭：无底无边，符号由 WinButton.paintEvent 画。
@@ -150,7 +150,7 @@ QWidget#titlebar {
 QPushButton[role="winbtn"], QPushButton[role="winclose"] {
     background-color: transparent;
     border: none;
-    border-radius: 0;
+    border-radius: 9px;
     padding: 0;
     min-height: 0;
 }
@@ -217,22 +217,22 @@ QCheckBox::indicator:disabled {
 /* ---------- tab ---------- */
 QTabWidget::pane {
     border: none;
-    border-top: 1px solid $BORDER;
+    border-top: none;
     background-color: transparent;
 }
 QTabBar { background-color: transparent; }
 QTabBar::tab {
-    background: transparent;
+    background-color: transparent;
     color: $MUTED;
-    padding: 8px 18px;
-    margin-right: 4px;
+    padding: 9px 9px;
+    margin-right: 2px;
     border: none;
     border-bottom: 2px solid transparent;
-    min-width: 66px;
+    min-width: 58px;
 }
 QTabBar::tab:hover { color: $TEXT; }
 QTabBar::tab:selected {
-    color: $ACCENT;
+    color: $INK;
     border-bottom: 2px solid $ACCENT;
     font-weight: 600;
 }
@@ -243,26 +243,26 @@ QTableWidget {
     alternate-background-color: $ROW_ALT;
     color: $TEXT;
     border: 1px solid $BORDER;
-    border-radius: 12px;
+    border-radius: 8px;
     gridline-color: $BORDER;
     selection-background-color: $SEL_BG;
     selection-color: $TEXT;
 }
-QTableWidget::item { padding: 6px 8px; border: none; }
+QTableWidget::item { padding: 4px 5px; border: none; }
 QTableWidget::item:hover { background-color: $HOVER; }
 QTableWidget::item:selected { background-color: $SEL_BG; color: $TEXT; }
 QHeaderView { background-color: transparent; }
 QHeaderView::section {
-    background-color: $BG;
+    background-color: $ROW_ALT;
     color: $MUTED;
     border: none;
     border-bottom: 1px solid $BORDER;
-    padding: 8px 10px;
+    padding: 6px 6px;
     font-weight: 600;
-    font-size: 9pt;
+    font-size: 12px;
 }
-QHeaderView::section:first { border-top-left-radius: 11px; }
-QHeaderView::section:last { border-top-right-radius: 11px; }
+QHeaderView::section:first { border-top-left-radius: 7px; }
+QHeaderView::section:last { border-top-right-radius: 7px; }
 QTableCornerButton::section { background-color: $BG; border: none; }
 
 /* ---------- 文本区 ---------- */
@@ -270,7 +270,7 @@ QTextEdit, QPlainTextEdit {
     background-color: $PANEL;
     color: $TEXT;
     border: 1px solid $BORDER;
-    border-radius: 12px;
+    border-radius: 8px;
     padding: 8px;
     selection-background-color: $SEL_BG;
     selection-color: $TEXT;
@@ -280,18 +280,18 @@ QTextEdit, QPlainTextEdit {
 QScrollArea { background-color: transparent; border: none; }
 QScrollArea > QWidget > QWidget { background-color: transparent; }
 
-QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar:vertical { background: transparent; width: 6px; margin: 0; }
 QScrollBar::handle:vertical {
-    background: $HOVER; border-radius: 5px; min-height: 32px;
+    background: $HOVER; border-radius: 3px; min-height: 32px;
 }
 QScrollBar::handle:vertical:hover { background: $FAINT; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
     background-color: transparent;
 }
-QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+QScrollBar:horizontal { background: transparent; height: 6px; margin: 0; }
 QScrollBar::handle:horizontal {
-    background: $HOVER; border-radius: 5px; min-width: 32px;
+    background: $HOVER; border-radius: 3px; min-width: 32px;
 }
 QScrollBar::handle:horizontal:hover { background: $FAINT; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
@@ -302,7 +302,7 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
 /* ---------- 状态栏 ---------- */
 QStatusBar { background-color: $BG; border-top: 1px solid $BORDER; }
 QStatusBar::item { border: none; }
-QStatusBar QLabel { color: $MUTED; font-size: 9pt; }
+QStatusBar QLabel { color: $MUTED; font-size: 12px; }
 
 QProgressBar {
     background-color: $FIELD;
@@ -312,13 +312,77 @@ QProgressBar {
     text-align: center;
     color: transparent;
 }
+QFrame#navigation, QFrame#params {
+    background-color: $SIDE;
+}
+QFrame#navigation { border-right: 1px solid $BORDER; }
+QFrame#params { border-left: 1px solid $BORDER; }
+QPushButton#navItem { background-color: transparent; border: none; padding: 0; min-height: 43px; }
+QFrame#segments { background-color: $PANEL; border-radius: 7px; }
+QFrame#segments QPushButton {
+    background-color: transparent; border: none; color: $MUTED; padding: 4px 13px;
+    min-height: 19px; font-size: 12px; border-radius: 5px;
+}
+QFrame#segments QPushButton:hover { color: $INK; }
+QFrame#segments QPushButton:checked { background-color: $HOVER; color: $TEXT; font-weight: 600; }
+QFrame#segments[marketSwitch="true"] QPushButton:checked {
+    background-color: $ACCENT; color: $ON_ACCENT; font-weight: 600;
+}
+QLabel[role="groupTitle"] { color: $FAINT; font-size: 12px; padding: 4px 12px 7px; }
+QLabel[role="pageTitle"] { font-weight: 600; font-size: 21px; }
+QLabel[role="h2"] { font-size: 16px; font-weight: 600; }
+QLabel[role="section"] { font-size: 13px; }
+QLabel#environment { background-color: $SEL_BG; color: $INK; padding: 4px 10px; border-radius: 5px; font-weight: 600; }
+QLabel#environment[state="live"] { background-color: $DANGER; color: $ON_DANGER; }
+QLabel[state="danger"] { color: $BAD; }
+QLabel[state="ok"] { color: $GOOD; }
+QLabel[role="help"] { font-size: 12px; }
+QPushButton#themeButton, QPushButton#panelToggle, QPushButton#textAction {
+    background-color: transparent; color: $MUTED; border: none;
+    padding: 4px 8px; font-size: 12px;
+}
+QPushButton#themeButton:hover, QPushButton#panelToggle:hover, QPushButton#textAction:hover {
+    background-color: $FIELD; color: $TEXT;
+}
+QPushButton#closeAll { color: $BAD; background-color: transparent; border-color: $BORDER; }
+QPushButton#closeAll:hover { color: $ON_DANGER; background-color: $DANGER; }
+QPushButton#poll[role="secondary"] { background-color: $FIELD; color: $TEXT; border: 1px solid $HOVER; }
+QPushButton#poll[role="secondary"]:hover { background-color: $HOVER; }
+QPushButton#follow, QPushButton#poll { font-weight: 600; font-size: 14px; }
+QLineEdit#numeric { font-family: Consolas, monospace; font-size: 15px; padding: 7px 12px; }
+QComboBox#small { font-size: 12px; padding: 3px 26px 3px 10px; min-height: 18px; }
+QLabel[metric="true"] { font-family: Consolas, monospace; font-size: 17px; font-weight: 600; }
+QLabel[metric="true"][role="pos"] { color: $POS; }
+QLabel[metric="true"][role="neg"] { color: $NEG; }
+QLabel#equity { font-family: Consolas, monospace; font-size: 34px; font-weight: 600; }
+QLabel[metric="true"][sizeClass="small"] { font-size: 15px; }
+QFrame#positions { background-color: $PANEL; border: 1px solid $BORDER; border-radius: 13px; }
+QTableWidget#embedded { border: none; border-radius: 0px; }
+QTabWidget#workspace::pane { border: none; padding: 0; }
+QTabBar::tab { font-size: 13px; padding: 7px 14px; }
+QStatusBar#terminalStatus { background-color: transparent; min-height: 31px; }
+QStatusBar QLabel { font-size: 11px; }
+QFrame#rangePicker { border-radius: 8px; background-color: $SIDE; }
+QFrame#rangePicker QPushButton {
+    background-color: transparent; color: $MUTED; border: 1px solid transparent;
+    border-radius: 8px; min-width: 32px; padding: 3px 8px; font-size: 12px;
+}
+QFrame#rangePicker QPushButton:hover { color: $INK; }
+QFrame#rangePicker QPushButton:checked { color: $TEXT; background-color: $HOVER; font-weight: 600; }
+QPushButton:focus, QComboBox:focus, QLineEdit:focus, QTableWidget:focus,
+QPushButton#textAction:focus, QPushButton#panelToggle:focus, QPushButton#themeButton:focus,
+QFrame#segments QPushButton:focus, QFrame#rangePicker QPushButton:focus {
+    border: 1px solid $INK;
+}
+QCheckBox:focus { color: $INK; }
+QPushButton#closeAll:disabled { color: $FAINT; }
 QProgressBar::chunk { background-color: $ACCENT; border-radius: 3px; }
 
 QToolTip {
     background-color: $PANEL;
     color: $TEXT;
     border: 1px solid $HOVER;
-    border-radius: 6px;
+    border-radius: 8px;
     padding: 5px 8px;
 }
 """)

@@ -1,4 +1,7 @@
-"""币安请求网络层：直连优先 / 系统代理兜底 + 退避重试。
+"""桌面端由 network.routes 统一指定网络策略，优先于以下 CLI 兼容逻辑。
+代理或直连模式一旦指定，桌面请求不会在重试期间切换路径。
+
+币安请求网络层：直连优先 / 系统代理兜底 + 退避重试。
 
 两个币安域名的可达性不同，不能用同一套通道顺序：
 
@@ -40,6 +43,7 @@ import time
 from pathlib import Path
 
 import requests
+from network import routes
 
 CONNECT_TIMEOUT = 3.05
 MODES = ("auto", "direct", "proxy", "proxy_first")
@@ -134,7 +138,8 @@ class BinanceHttp:
         except ValueError:
             self.read_timeout = read_timeout
         self.timeout = (CONNECT_TIMEOUT, self.read_timeout)
-        if proxy_url is None and not self.proxy_url:
+        self._route = None
+        if routes.current is None and self.mode != "direct" and proxy_url is None and not self.proxy_url:
             self.proxy_url = detect_proxy(min(self.read_timeout, 3.0))
 
         self.direct = requests.Session()
@@ -147,6 +152,20 @@ class BinanceHttp:
         self.headers: dict[str, str] = {}
         # 记住上次成功的通道，后续请求直接走它，不必每轮都先撞一次不通的路。
         self._preferred: str | None = None
+
+    def _sync_route(self):
+        route = routes.current
+        if route is None:
+            return
+        proxy = route.resolve()
+        if self._route == (route, proxy):
+            return
+        self._route = (route, proxy)
+        self._preferred = None
+        self.mode = "proxy" if proxy else "direct"
+        self.proxy_url = proxy or ""
+        self.proxied.trust_env = False
+        self.proxied.proxies = {"http": proxy, "https": proxy} if proxy else {}
 
     def set_headers(self, headers: dict) -> None:
         self.headers = dict(headers)
@@ -177,6 +196,7 @@ class BinanceHttp:
 
     def request(self, method: str, url: str, *, attempts: int = 3, **kw):
         """返回 Response；全部轮次失败则抛 ConnectionError 或返回最后的 5xx。"""
+        self._sync_route()
         kw.setdefault("timeout", self.timeout)
         errors: list[str] = []
         last_response = None
@@ -203,7 +223,7 @@ class BinanceHttp:
         return (f"net={self.mode} timeout={self.timeout} "
                 f"direct={not self.direct.trust_env} "
                 f"proxied={self.proxied.trust_env} "
-                f"explicit_proxy={self.proxy_url or '-'}")
+                f"explicit_proxy={bool(self.proxy_url)}")
 
 
 def selftest() -> int:

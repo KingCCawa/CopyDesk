@@ -123,12 +123,13 @@ class BinanceService:
             params["recvWindow"] = 5000
             params["signature"] = self._sign_request(params)
 
+        self.last_error = None
         attempts = self._retry_attempts(method, endpoint, params)
         try:
             # 超时拆成 (连接, 读)：连不上 3 秒就换通道，不卡满 10 秒。
             response = self.http.request(
                 method, url, params=params, headers=headers,
-                timeout=(3.05, 10), attempts=attempts)
+                timeout=(3.05, 10), attempts=attempts, allow_redirects=False)
             response.raise_for_status()
             return response.json()
 
@@ -139,8 +140,7 @@ class BinanceService:
                 logger.error("测试网返回 401：实盘 API Key 不能用于 testnet。"
                              "请在测试网另建 Key，或把执行模式切回 dry-run / live")
             else:
-                logger.error(f"Binance API error: {e}, Response: "
-                             f"{resp.text if resp is not None else 'N/A'}")
+                logger.error("Binance %s HTTP %s", endpoint, getattr(resp, "status_code", "?"))
             # 把错误码留给调用方判断：保证金模式/杠杆这类接口，「已经是这个值」
             # 也返回 4xx（-4046 / -4028 的部分场景），不能一律当失败。
             self.last_error = None
@@ -203,13 +203,15 @@ class BinanceService:
     def get_positions(self) -> List[Dict]:
         """Get all open positions."""
         data = self._request("GET", "/fapi/v2/positionRisk", signed=True)
+        if not isinstance(data, list):
+            raise ConnectionError("持仓查询失败，禁止将未知仓位视为空仓")
         if not data:
             return []
 
         # Filter only positions with non-zero quantity
         positions = []
         for pos in data:
-            qty = float(pos.get("positionAmt", 0))
+            qty = float(pos["positionAmt"])
             if qty != 0:
                 positions.append({
                     "symbol": pos["symbol"],
@@ -240,7 +242,7 @@ class BinanceService:
             params["symbol"] = symbol
 
         data = self._request("GET", "/fapi/v1/openOrders", params, signed=True)
-        if data is None:
+        if not isinstance(data, list):
             return None if strict else []
         if not data:
             return []
@@ -252,6 +254,7 @@ class BinanceService:
             "type": order["type"],
             "price": float(order.get("price", 0)),
             "quantity": float(order["origQty"]),
+            "executed": float(order["executedQty"]),
             "stop_price": float(order.get("stopPrice", 0)),
             "client_order_id": order.get("clientOrderId", ""),
         } for order in data]
@@ -371,7 +374,7 @@ class BinanceService:
 
     def place_market_order(self, symbol: str, side: str, quantity: float,
                            reduce_only: bool = False,
-                           ref_price: float = 0.0) -> Optional[Dict]:
+                           ref_price: float = 0.0, client_order_id=None) -> Optional[Dict]:
         """Place a market order. ref_price 仅模拟盘用，实盘忽略（真实市价成交）。"""
         quantity = self.format_quantity(symbol, quantity)
 
@@ -380,7 +383,10 @@ class BinanceService:
             "side": side.upper(),  # BUY or SELL
             "type": "MARKET",
             "quantity": quantity,
+            "newOrderRespType": "RESULT",
         }
+        if client_order_id:
+            params["newClientOrderId"] = client_order_id
         self._apply_position_side(params, side, reduce_only)
 
         logger.info(f"Placing market order: {side} {quantity} {symbol}")
@@ -391,7 +397,7 @@ class BinanceService:
                 "order_id": result["orderId"],
                 "symbol": result["symbol"],
                 "side": result["side"],
-                "quantity": float(result["origQty"]),
+                "quantity": float(result.get("executedQty", result["origQty"])),
                 "status": result["status"],
             }
         return None
@@ -464,6 +470,14 @@ class BinanceService:
             }
         return None
 
+    def query_order(self, symbol, *, order_id=None, client_id=None):
+        params = {"symbol": symbol}
+        if client_id:
+            params["origClientOrderId"] = client_id
+        else:
+            params["orderId"] = order_id
+        return self._request("GET", "/fapi/v1/order", params, signed=True)
+
     def cancel_order(self, symbol: str, order_id: int) -> bool:
         """Cancel an order."""
         params = {"symbol": symbol, "orderId": order_id}
@@ -483,6 +497,9 @@ class BinanceService:
         部分平仓必须带 reduceOnly，否则数量算错时会反向开出一个新仓位。
         """
         positions = self.get_positions()
+        if sum(pos["symbol"] == symbol for pos in positions) > 1:
+            logger.error("同品种双向持仓，无法唯一确认平仓方向 %s", symbol)
+            return False
         for pos in positions:
             if pos["symbol"] == symbol:
                 side = "SELL" if pos["side"] == "LONG" else "BUY"

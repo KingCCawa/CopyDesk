@@ -154,6 +154,16 @@ class StateStore:
             self.db.execute("DELETE FROM pending")
             self.db.commit()
 
+    def settle_pending(self, symbol, side, value):
+        import json
+        with self._lock, self.db:
+            row = self.db.execute("SELECT v FROM meta WHERE k='filled_json'").fetchone()
+            book = json.loads(row[0] or "{}") if row else {}
+            book[f"{symbol}|{side}"] = value
+            self.db.execute("INSERT OR REPLACE INTO meta(k,v) VALUES('filled_json',?)",
+                            (json.dumps(book),))
+            self.db.execute("DELETE FROM pending WHERE symbol=?", (symbol,))
+
     def remove_pending(self, symbol: str) -> None:
         with self._lock:
             self.db.execute("DELETE FROM pending WHERE symbol=?", (symbol,))

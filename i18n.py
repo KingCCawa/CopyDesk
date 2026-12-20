@@ -22,6 +22,34 @@ _lang = "zh"
 
 # 精确整句/标签映射（优先匹配）。键是界面上的中文原文。
 TEXT: dict[str, str] = {
+    "风控中心": "Risk Center",
+    "交易": "Trading",
+    "管理": "Manage",
+    "跟单参数": "Copy settings",
+    "交易接入": "Account",
+    "网络代理": "Network",
+    "风控限制": "Limits",
+    "偏好设置": "General",
+    "账户净值  (USDT)": "Equity  (USDT)",
+    "止损线": "Stop loss",
+    "收起参数": "Hide panel",
+    "展开参数": "Show panel",
+    "当前持仓": "Positions",
+    "区间盈亏": "Period P&L",
+    "带单员余额  (USDT)": "Trader balance  (USDT)",
+    "模拟盘": "Simulation",
+    "●   已暂停": "●   Paused",
+    "●   仅监控": "●   Monitoring",
+    "●   跟单中": "●   Copying",
+    "●   账户未同步": "●   Account not synced",
+    "●   风控锁定": "●   Risk lock",
+    "●   委托待核实": "●   Order unconfirmed",
+    "●   跟单已开 · 待轮询": "●   Copy on · Polling off",
+    "全平操作包括表内手动仓位。": "Includes manual positions shown here.",
+    "暂无成交事件 · 点击「强制刷新」取数": "No fills yet. Click Refresh.",
+    "入场挂单": "Entries",
+    "待核实": "Unconfirmed",
+    "自动": "Auto",
     # ---- 主导航 / 页签 ----
     "跟单盈亏": "Copy P&L",
     "操作播报": "Activity Feed",
@@ -32,7 +60,56 @@ TEXT: dict[str, str] = {
     "概览": "Overview",
     "交易员仓位": "Trader Positions",
     "仓位对账": "Position Recon",
-    "币安跟单": "Binance Copy Trade",
+    "CopyDesk": "CopyDesk",
+    "币安": "Binance",
+    "币安带单员": "Binance Lead Trader",
+    "币安合约账户": "Binance Futures Account",
+    "币安跟单参数": "Binance Settings",
+    "验证环境": "Verify on",
+    "币安测试网": "Binance Testnet",
+    "币安实盘": "Binance Live",
+    "选择带单员": "Select Trader",
+    "应用带单员": "Apply Trader",
+    "从榜单选择": "Browse Traders",
+    "粘贴带单链接或数字 ID": "Paste trader link or ID",
+    "尚未设置带单员": "No trader selected",
+    "仅验证连接，不会启动跟单。": "Verifies the account without starting copy trading.",
+    "从榜单按昵称搜索，或粘贴币安合约带单主页链接、数字 ID。模拟盘无需绑定账户。":
+        "Search by name or paste a Binance Futures trader link or ID. Simulation requires no API key.",
+    "当前带单": "Open Positions",
+    "历史平仓": "Closed Positions",
+    "OKX 官方跟单": "OKX Copy Trading",
+    "公开查询": "Public Data",
+    "获取榜单": "Load Traders",
+    "查询仓位": "Get Positions",
+    "粘贴 OKX 带单链接或 uniqueCode": "OKX trader link or uniqueCode",
+    "每 15 秒刷新": "Refresh 15s",
+    "停止刷新": "Stop Refresh",
+    "30 天胜率": "30D Win Rate",
+    "当前仓位": "Open Positions",
+    "信息不完整": "Incomplete",
+    "已平仓样本": "Closed Trades",
+    "账户验证": "Account Check",
+    "OKX 模拟环境": "OKX Demo",
+    "OKX 实盘 · 真实资金": "OKX Live · Real Funds",
+    "核对跟单状态": "Check Copy Status",
+    "清空凭证": "Clear Credentials",
+    "逐仓固定金额跟单": "Fixed Amount · Isolated",
+    "每单金额": "Per Order",
+    "总额度": "Total Budget",
+    "总止损": "Total Stop Loss",
+    "检查并启动跟单": "Review & Start",
+    "停止跟单并保留仓位": "Stop Copying and Keep Positions",
+    "浏览公开带单员，无需 API Key": "Browse traders without an API key",
+    "请先核对当前带单员的跟单状态": "Check the selected trader’s copy status first.",
+    "播报提示音": "Alert Tone",
+    "试听": "Play",
+    "经典双音": "Two Notes",
+    "玻璃风铃": "Chimes",
+    "水滴": "Droplet",
+    "木琴": "Marimba",
+    "短脉冲": "Pulse",
+    "暮色": "Dusk",
     "语言": "Language",
     "中文": "Chinese",
     "English": "English",
@@ -98,6 +175,29 @@ TEXT: dict[str, str] = {
     "清空": "Reset",
     "按实盘权益": "Use Live Equity",
     "保存并连接": "Save & Connect",
+    "开始监控": "Monitor",
+    "停止监控": "Stop monitor",
+    "检查并跟单": "Review & start",
+    "同步一次": "Sync once",
+    "启动后自动开始监控": "Start monitoring on launch",
+    "暂无成交事件 · 点击「同步一次」取数": "No events yet. Click Sync once.",
+    "首见延迟": "First seen",
+    "创建到首见": "Order age",
+    "更新到首见": "Update age",
+    "中位数": "Median",
+    "本轮取数": "Fetch",
+    "收到至引擎": "To engine",
+    "试算": "Preview",
+    "应用模拟本金": "Apply capital",
+    "开仓信号有效期（秒）": "Entry validity (s)",
+    "开仓有效期": "Entry validity",
+    "仓位差异": "Differences",
+    "只看差异": "Differences only",
+    "本机流水": "Local trades",
+    "目标数量": "Target qty",
+    "已跟账本": "Booked",
+    "实际持仓": "Position",
+    "目标差额": "Gap",
     "开始轮询": "Start Polling",
     "停止轮询": "Stop Polling",
     "开始跟单": "Start Following",
@@ -505,20 +605,23 @@ _SRC = "_i18n_src"   # Qt property：翻译前的原文
 
 def _restore_or_translate(widget, key: str, getter, setter) -> None:
     # QTableWidgetItem 不是 QWidget，没有 property()；用 Qt.UserRole 存原文。
-    if isinstance(widget, type(None)):
-        return
-    is_item = hasattr(widget, "data") and hasattr(widget, "setData")
-    if is_item:
-        src = widget.data(Qt.UserRole)
-        if src is None:
-            src = getter()
-            widget.setData(Qt.UserRole, src)
+    # Refresh the source when the app updates a price, status or action.
+    # Keep Qt.UserRole available for the table's business data.
+    item = hasattr(widget, "data") and hasattr(widget, "setData")
+    current = getter()
+    cache = widget.data(Qt.UserRole + 101) if item else widget.property(_SRC + "_" + key)
+    if isinstance(cache, list) and len(cache) == 2 and cache[1] == current:
+        src = cache[0]
     else:
-        src = widget.property(_SRC)
-        if src is None:
-            src = getter()
-            widget.setProperty(_SRC, src)
-    setter(translate(src) if _lang == "en" else src)
+        src = current
+    shown = translate(src)
+    if current != shown:
+        setter(shown)
+    if cache != [src, shown]:
+        if item:
+            widget.setData(Qt.UserRole + 101, [src, shown])
+        else:
+            widget.setProperty(_SRC + "_" + key, [src, shown])
 
 
 def apply_widget(root: QWidget) -> None:
@@ -536,7 +639,7 @@ def apply_widget(root: QWidget) -> None:
                     w.setTabText(i, translate(src[i]) if _lang == "en" else src[i])
         if isinstance(w, QComboBox):
             src = w.property(_SRC + "_items")
-            if not isinstance(src, list):
+            if not isinstance(src, list) or len(src) != w.count():
                 src = [w.itemText(i) for i in range(w.count())]
                 w.setProperty(_SRC + "_items", src)
             for i in range(min(len(src), w.count())):

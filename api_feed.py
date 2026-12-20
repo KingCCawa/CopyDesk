@@ -83,6 +83,30 @@ def mark_prices(ttl: float = 5.0) -> dict[str, float]:
     return out
 
 
+def public_portfolios(keyword="", page=1):
+    """Public Binance futures directory. No account headers or saved credentials."""
+    from core.targets import binance_id
+    http = BinanceHttp(mode="proxy_first", read_timeout=10.0)
+    http.set_headers({"User-Agent": UA, "clienttype": "web", "lang": "zh-CN",
+                      "Origin": "https://www.binance.com",
+                      "Referer": "https://www.binance.com/zh-CN/copy-trading"})
+    params = dict(pageNumber=page, pageSize=20, timeRange="30D", dataType="AUM",
+                  favoriteOnly=False, hideFull=False, nickname=keyword.strip(), order="DESC",
+                  userAsset=0, portfolioType="PUBLIC")
+    with http.request("POST", BASE + "friendly/future/copy-trade/home-page/query-list",
+                      json=params, attempts=2, timeout=(4, 9)) as response:
+        response.raise_for_status()
+        result = response.json()
+    if result.get("code") != "000000":
+        raise RuntimeError("带单员列表暂时不可用")
+    data = result["data"]
+    rows = []
+    for row in data["list"]:
+        pid = binance_id(str(row["leadPortfolioId"]))
+        rows.append((str(row["nickname"]), f"{row['currentCopyCount']}/{row['maxCopyCount']}", pid))
+    return rows, int(data["total"])
+
+
 class LeadApi:
     def __init__(self, portfolio_id: str,
                  timeout: tuple[float, float] = (3.05, 10)):
@@ -270,6 +294,8 @@ class LeadApi:
             pnl = row.get("totalPnl")
             out.append(Fill(
                 ts=_ts(row.get("orderTime") or row.get("orderUpdateTime")),
+                order_ms=int(row["orderTime"]) if row.get("orderTime") else None,
+                updated_ms=int(row["orderUpdateTime"]) if row.get("orderUpdateTime") else None,
                 action="OPEN" if is_open else "CLOSE",
                 side=side,
                 symbol=row["symbol"],
@@ -301,6 +327,8 @@ class LeadApi:
                 ts=ts, action=action, side=side, symbol=symbol,
                 price=notional / qty if qty else 0.0,
                 qty=qty, notional=notional,
+                order_ms=min((x.order_ms for x in group if x.order_ms), default=None),
+                updated_ms=max((x.updated_ms for x in group if x.updated_ms), default=None),
                 realized_pnl=sum(pnls) if pnls else None))
         out.sort(key=lambda x: (x.ts, x.action != "OPEN"))
         return out

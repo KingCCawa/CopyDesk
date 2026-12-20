@@ -2,6 +2,10 @@
 # API 凭证。发布到 GitHub 前必须确认这里被忽略 —— 一旦进了历史，
 # 删文件是没用的，必须 rewrite-history 或换 key。
 .env
+.tmp.env
+.env.tmp
+gui-config.json.tmp
+*.bak_*
 
 # 个人运行配置：带单员 portfolioId、昵称缓存、执行模式
 gui-config.json

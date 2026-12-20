@@ -1,4 +1,4 @@
-"""币安跟单 · 桌面界面（PySide6）。
+"""CopyDesk（跟单台） · 桌面界面（PySide6）。
 
 分层：`feed` / `api_feed` 取数，`copy_engine` 决策，`position_ledger` 重放，
 `pnl_tracker` 记账，`state_store` 持久化；本文件只做界面与线程编排，
@@ -52,19 +52,17 @@ except ImportError:      # pragma: no cover
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import (QColor, QFont, QLinearGradient, QPainter,
                            QPainterPath, QPen, QTextCharFormat, QTextCursor)
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication,
                                QComboBox, QFrame, QGridLayout, QHBoxLayout,
-                               QHeaderView, QLabel, QLineEdit, QMainWindow,
+                               QHeaderView, QLabel, QLineEdit,
                                QInputDialog, QMessageBox, QProgressBar,
                                QPushButton, QScrollArea,
                                QSizePolicy, QStatusBar, QTabWidget,
                                QTableWidget, QTableWidgetItem, QTextEdit,
                                QVBoxLayout, QWidget)
 
-try:                       # Windows 标准库，零依赖；其他平台降级为静音
-    import winsound
-except ImportError:
-    winsound = None
+from ui import sounds
+from core.targets import binance_id
 
 try:                       # 同上：非 Windows 上 ctypes.wintypes 会抛 ValueError
     import ctypes.wintypes
@@ -82,6 +80,16 @@ from pnl_tracker import trades_from_actions
 from sim_portfolio import SimPortfolio
 from theme_qss import CURRENT, THEMES, ThemeManager
 import i18n
+from network import routes
+from risk.monitor import Monitor
+from risk.limits import Limits
+from ui.network_panel import NetworkPanel
+from ui.terminal import Terminal
+from ui.navigation import Navigation, icon
+from ui.table import DataTable
+from ui.session import SessionMixin
+from core.lead import LeadFeedMixin
+from PySide6.QtGui import QKeySequence, QShortcut
 
 CONFIG_FILE = ROOT / "gui-config.json"
 ENV_FILE = ROOT / ".env"
@@ -91,11 +99,9 @@ STATE_FILE = ROOT / "state.db"
 LOG_DIR = ROOT / "logs"
 LOG_FILE = LOG_DIR / "gui.log"
 
-MONO_FAMILY = "Consolas"
-NUM_FONT = QFont(MONO_FAMILY, 10)
 
 # 自绘标题栏高度（逻辑像素）。WM_NCHITTEST 要用它判断「这一下是不是在拖窗口」
-TITLEBAR_H = 46
+TITLEBAR_H = 56
 # 无边框窗口的四边缩放热区
 RESIZE_MARGIN = 5
 
@@ -114,13 +120,16 @@ HTTOPRIGHT, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT = 14, 15, 16, 17
 # _checks / _combos、在 _load_config() 补合法性校验。少一步旧配置文件就会
 # 静默缺键。
 DEFAULTS = {
+    "symbol_limit": "0", "total_limit": "0", "leverage_limit": "125",
+    "route_mode": "auto", "route_address": "", "user_stream": False,
     # 跟单目标：币安带单本链接里的纯数字 portfolioId，可在「运行配置」里改。
     "portfolio_id": EXAMPLE_PORTFOLIO_ID,
     # 昵称是 detail 接口的自动缓存，附带它所属的 portfolioId 防止换人后串名。
     "lead_nickname": "",
     "lead_nickname_pid": "",
     "sound_enabled": True,
-    "poll_interval_s": "30",
+    "sound_tone": sounds.DEFAULT,
+    "poll_interval_s": "30", "signal_max_age_s": "240",
     "log_max_rows": "500",
     "improve_pct": "0.3",
     "slippage_tol_pct": "0.3",
@@ -135,7 +144,7 @@ DEFAULTS = {
     "theme": "dark",
     # 界面语言：zh=中文，en=English。设置页可切换，即时生效。
     "language": "zh",
-    # 程序启动后自动开始轮询。关掉的话每次都要手点「开始轮询」，
+    # 程序启动后自动开始监控。关掉的话每次都要手点「开始监控」，
     # 忘了就是整夜不跟 —— 2026-11-14 凌晨那次漏单就是这么来的。
     "auto_poll": True,
     # 开机自启：由配置写/删启动文件夹里的快捷方式，不要去手工改那个目录
@@ -153,69 +162,6 @@ DEFAULTS = {
     # 实际阈值再被杠杆压一道：20x 下最多 2.5%（开仓距离 4.6% 的一半）。
     "liq_guard_pct": "90",
 }
-MODES = ("dry-run", "testnet", "live")
-PCT_TEXT = {
-    True: ("更优幅度 %", "仅当价格优于带单员成交价时挂单。"),
-    False: ("可接受滑点 %", "允许更差的进场价，超出容差则漏单。"),
-}
-MODE_TEXT = {
-    "dry-run": "本地模拟，不下单。",
-    "testnet": "测试网 Key 与实盘不通用，实盘 Key 会报 -2015。",
-    "live": "走币安合约实盘，真实下单。",
-}
-# 状态栏用的短标签：不能直接拿 MODE_TEXT，那是整句说明
-MODE_SHORT = {"dry-run": "本地模拟", "testnet": "测试网", "live": "实盘"}
-
-
-def as_bool(value, default: bool = True) -> bool:
-    if isinstance(value, bool):
-        return value
-    if value is None:
-        return default
-    return str(value).strip().lower() in ("1", "true", "yes", "on")
-
-
-# ---------------------------------------------------------------- 小工具
-def label(text: str = "", role: str = "") -> QLabel:
-    lab = QLabel(text)
-    if role:
-        lab.setProperty("role", role)
-    return lab
-
-
-def hline() -> QFrame:
-    f = QFrame()
-    f.setObjectName("hline")
-    f.setFixedHeight(1)
-    return f
-
-
-def card(pad: int = 18) -> tuple[QFrame, QVBoxLayout]:
-    """圆角卡片：QSS 只认 #card 这个 objectName。"""
-    box = QFrame()
-    box.setObjectName("card")
-    lay = QVBoxLayout(box)
-    lay.setContentsMargins(pad, pad, pad, pad)
-    lay.setSpacing(0)
-    return box, lay
-
-
-def scroll_host() -> tuple[QScrollArea, QWidget]:
-    area = QScrollArea()
-    area.setWidgetResizable(True)
-    area.setFrameShape(QFrame.NoFrame)
-    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-    inner = QWidget()
-    area.setWidget(inner)
-    return area, inner
-
-
-def repolish(widget: QWidget) -> None:
-    """动态属性改完必须重新 polish，否则 QSS 不会重新求值。"""
-    style = widget.style()
-    style.unpolish(widget)
-    style.polish(widget)
-
 
 # ---------------------------------------------------------------- 电源
 # 需求只有一条：**系统别睡**。系统一睡 socket 全断、定时器全停，醒来时信号
@@ -270,7 +216,7 @@ def _power_request(on: bool) -> bool:
         ctx = _PowerReasonContext()
         ctx.Version = POWER_REQUEST_CONTEXT_VERSION
         ctx.Flags = POWER_REQUEST_CONTEXT_SIMPLE_STRING
-        ctx.Reason.SimpleReasonString = "币安跟单：轮询期间保持系统唤醒"
+        ctx.Reason.SimpleReasonString = "CopyDesk：轮询期间保持系统唤醒"
         k32.PowerCreateRequest.restype = ctypes.c_void_p
         h = k32.PowerCreateRequest(ctypes.byref(ctx))
         if not h:
@@ -338,101 +284,6 @@ def set_keep_awake(on: bool) -> str:
     return "on" if on else "off"
 
 
-# ---------------------------------------------------------------- 窗口边框
-# 窗口是无边框的，标题栏由我们画。Windows 默认不会给无边框窗口加投影，
-# 用 DWM 的「扩展边框」补 1px 把它换回来，否则窗口贴在桌面上没有边界感。
-def apply_frame_shadow(hwnd) -> str:
-    if sys.platform != "win32" or not hwnd:
-        return "skip"
-
-    class MARGINS(ctypes.Structure):
-        _fields_ = [("l", ctypes.c_int), ("r", ctypes.c_int),
-                    ("t", ctypes.c_int), ("b", ctypes.c_int)]
-
-    try:
-        hr = ctypes.windll.dwmapi.DwmExtendFrameIntoClientArea(
-            ctypes.c_void_p(int(hwnd)), ctypes.byref(MARGINS(1, 1, 1, 1)))
-    except (AttributeError, OSError) as e:
-        return f"fail {type(e).__name__}"
-    return f"ok hr={hr}"
-
-
-class ComboBox(QComboBox):
-    """带自绘箭头的下拉框。
-
-    QSS 画不出箭头：CSS 那套 border 三角在 Qt 里会塌成一个实心方块，
-    塞 SVG 又依赖 qsvg 插件。这里在 super().paintEvent() 之后补一笔折线，
-    颜色取自当前色板，所以切主题时箭头跟着变（setStyleSheet 会触发重绘）。
-    """
-
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        color = QColor(CURRENT.get("MUTED", "#B7BDC6"))
-        if not self.isEnabled():
-            color = QColor(CURRENT.get("DIM_FG", "#555C66"))
-        pen = QPen(color, 1.6)
-        pen.setCapStyle(Qt.RoundCap)
-        pen.setJoinStyle(Qt.RoundJoin)
-        painter.setPen(pen)
-        cx = self.width() - 15.0
-        cy = self.height() / 2.0 - 1.5
-        path = QPainterPath()
-        path.moveTo(cx - 3.5, cy)
-        path.lineTo(cx, cy + 3.5)
-        path.lineTo(cx + 3.5, cy)
-        painter.drawPath(path)
-        painter.end()
-
-
-class WinButton(QPushButton):
-    """标题栏的最小化 / 最大化 / 关闭。
-
-    背景和 hover 交给 QSS（它本来就是 QPushButton），只把符号用 QPainter 画：
-    「□」「✕」这类字符在中文字体里字宽和基线都不稳，画线更可控。
-    """
-
-    def __init__(self, kind: str, parent=None):
-        super().__init__(parent)
-        self.kind = kind
-        self.setFixedSize(46, 34)
-        self.setFocusPolicy(Qt.NoFocus)
-        # hover 交给 QSS 上色；WA_Hover 让 underMouse() 在重绘时是准的
-        self.setAttribute(Qt.WA_Hover, True)
-        self.setProperty("role", "winclose" if kind == "close" else "winbtn")
-
-    def set_kind(self, kind: str) -> None:
-        self.kind = kind
-        self.update()
-
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        color = QColor(CURRENT.get("TEXT", "#EAECEF"))
-        if self.kind == "close" and self.underMouse():
-            # 关闭按钮 hover 是红底，深色符号在上面看不清
-            color = QColor("#FFFFFF")
-        pen = QPen(color, 1.2)
-        pen.setCapStyle(Qt.FlatCap)
-        painter.setPen(pen)
-        cx, cy = self.width() / 2.0, self.height() / 2.0
-        s = 4.5
-        if self.kind == "min":
-            painter.drawLine(QPointF(cx - s, cy + 0.5),
-                             QPointF(cx + s, cy + 0.5))
-        elif self.kind == "max":
-            painter.drawRect(QRectF(cx - s, cy - s, s * 2, s * 2))
-        elif self.kind == "restore":
-            painter.drawRect(QRectF(cx - s + 1.5, cy - s, s * 1.8, s * 1.8))
-            painter.drawRect(QRectF(cx - s, cy - s + 1.5, s * 1.8, s * 1.8))
-        else:  # close
-            painter.drawLine(QPointF(cx - s, cy - s), QPointF(cx + s, cy + s))
-            painter.drawLine(QPointF(cx - s, cy + s), QPointF(cx + s, cy - s))
-        painter.end()
-
-
 class QueueLogHandler(logging.Handler):
     def __init__(self, out: queue.Queue):
         super().__init__(level=logging.INFO)
@@ -444,160 +295,48 @@ class QueueLogHandler(logging.Handler):
         self.out.put(("log", record.levelname, self.format(record)))
 
 
-def norm_capital(raw) -> str:
-    """把管理额度输入规范成合法字符串。
-
-    `abc` / `nan` / 负数 / 空串一律当 0（= 用全部权益）。**不能**让 `nan`
-    透到 `rule.my_equity`：`floor(nan)` 会抛异常，引擎每轮都失败，
-    而界面上看不出任何异常。上限 1e9 只是防手滑打出天文数字。
-    """
-    try:
-        v = float(str(raw if raw is not None else "0").strip() or 0)
-    except (TypeError, ValueError):
-        return "0"
-    if v != v or v in (float("inf"), float("-inf")):   # nan / inf
-        return "0"
-    if v < 0:
-        return "0"
-    if v > 1e9:
-        return "1e9"
-    return f"{v:g}"
+from ui.events import EventChannel
+from ui.window_frame import TerminalWindow
+from core.timing import next_poll_wait
+from core.entry_window import parse_age_limit
+from ui.widgets import (MONO_FAMILY, NUM_FONT, MODES, PCT_TEXT, MODE_TEXT, MODE_SHORT, as_bool, label, hline, card, scroll_host, repolish, ComboBox, WinButton, norm_capital, basis_of, _wall_of, EquityCurve, _price, _qty)
+from ui.portfolio import PortfolioMixin
+from ui.operations import OperationsMixin
+from core.execution import ExecutionMixin
+from ui.settings import SettingsMixin
 
 
-def basis_of(wallet: float, cap: float) -> float:
-    """仓位基数 = 管理额度（0 表示用全部权益），且不超过账户权益。
-
-    这是「可用余额 100 U，只划 50 U 给本程序」的唯一实现：
-    额度 > 0 时按额度等比，超额时按账户权益封顶 —— 不能凭空放大仓位。
-    """
-    wallet = max(0.0, float(wallet or 0.0))
-    cap = float(cap or 0.0)
-    if cap <= 0:
-        return wallet
-    return min(cap, wallet)
-
-
-def _wall_of(ts: str) -> float:
-    """流水时间戳 → 挂钟秒。两种格式都要认：带年份和不带年份。"""
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
-        try:
-            return time.mktime(time.strptime(ts.strip(), fmt))
-        except (ValueError, TypeError):
-            continue
-    return 0.0
-
-
-class EquityCurve(QWidget):
-    """净值曲线。QPainter 自绘 —— requirements 里只有 requests + PySide6，
-    为一条折线引 matplotlib 不划算，而 QChart 又要单独装 QtCharts 组件。"""
-
-    def __init__(self):
-        super().__init__()
-        self._pts: list[tuple[float, float]] = []
-        self._tok: dict = {}
-        self.setMinimumHeight(110)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-
-    def set_data(self, pts, tok) -> None:
-        self._pts = list(pts or [])
-        self._tok = dict(tok or {})
-        self.update()
-
-    def paintEvent(self, _e):                      # noqa: N802 (Qt 命名)
-        tok = self._tok or {}
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(QPen(QColor(tok.get("BORDER", "#333")), 1))
-        p.setBrush(QColor(tok.get("PANEL", "#1b1b1f")))
-        p.drawRoundedRect(r, 12, 12)
-        inner = r.adjusted(12, 12, -12, -12)
-
-        if len(self._pts) < 2:
-            p.setPen(QColor(tok.get("FAINT", "#666")))
-            p.drawText(inner, Qt.AlignCenter,
-                       "暂无曲线 · 开始轮询后按轮记录净值"
-                       if not self._pts else "再积累一条快照就出曲线")
-            p.end()
-            return
-
-        vals = [v for _, v in self._pts]
-        lo, hi = min(vals), max(vals)
-        span = max(hi - lo, 1e-9)
-        # 上下各留 12% 余量，否则线会贴着边框
-        lo, hi = lo - span * 0.12, hi + span * 0.12
-        n = len(self._pts)
-
-        def xy(i: int, v: float) -> QPointF:
-            return QPointF(
-                inner.left() + inner.width() * (i / (n - 1)),
-                inner.bottom() - inner.height() * ((v - lo) / (hi - lo)))
-
-        p.setPen(QPen(QColor(tok.get("BORDER", "#333")), 1, Qt.DashLine))
-        for k in range(1, 4):
-            y = inner.top() + inner.height() * k / 4
-            p.drawLine(QPointF(inner.left(), y), QPointF(inner.right(), y))
-
-        path = QPainterPath(xy(0, vals[0]))
-        for i, v in enumerate(vals[1:], 1):
-            path.lineTo(xy(i, v))
-
-        # 涨用 POS、跌用 NEG —— 本项目色板是 A 股习惯（红涨绿跌），
-        # 和 theme_qss 的 POS/NEG 定义一致，别在这里反过来。
-        up = vals[-1] >= vals[0]
-        col = QColor(tok.get("POS" if up else "NEG", "#e05"))
-
-        fill = QPainterPath(path)
-        fill.lineTo(QPointF(inner.right(), inner.bottom()))
-        fill.lineTo(QPointF(inner.left(), inner.bottom()))
-        fill.closeSubpath()
-        grad = QLinearGradient(0, inner.top(), 0, inner.bottom())
-        c1, c2 = QColor(col), QColor(col)
-        c1.setAlpha(64)
-        c2.setAlpha(4)
-        grad.setColorAt(0.0, c1)
-        grad.setColorAt(1.0, c2)
-        p.setPen(Qt.NoPen)
-        p.setBrush(grad)
-        p.drawPath(fill)
-
-        p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(col, 1.8))
-        p.drawPath(path)
-
-        p.setPen(QColor(tok.get("MUTED", "#888")))
-        p.drawText(inner, Qt.AlignTop | Qt.AlignLeft, f"{hi:.2f}")
-        p.drawText(inner, Qt.AlignBottom | Qt.AlignLeft, f"{lo:.2f}")
-        p.drawText(inner, Qt.AlignTop | Qt.AlignRight, f"{vals[-1]:.2f}")
-        p.end()
-
-
-class App(QMainWindow):
+class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, SettingsMixin, TerminalWindow):
     def __init__(self, enable_store: bool = True):
         super().__init__()
-        self.setWindowTitle("币安跟单 · 等比复刻")
-        # 无边框 + 自绘标题栏：Windows 的标题栏颜色归 DWM 管，Win10 上
-        # 只能切深/浅两档、切主题时还会被系统缓存住，做不到跟 QSS 同步。
-        # 自己画就彻底没有这个问题。拖动/双击最大化/四边缩放通过
-        # WM_NCHITTEST 交回系统，贴边吸附（Aero Snap）照样有效。
-        self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
-        self.resize(1180, 740)
+        self.setWindowTitle("CopyDesk（跟单台）")
+        area = self.screen().availableGeometry()
+        self.resize(min(1380, area.width()-40), min(860, area.height()-48))
         self.setMinimumSize(980, 600)
 
         self.theme = ThemeManager(QApplication.instance())
         self.theme.apply("dark")
 
-        self.events: queue.Queue = queue.Queue()
+        self.events = EventChannel(self)
+        self.events.ready.connect(self._drain_events, Qt.QueuedConnection)
+        self._waiting_batch = None
+        self._last_perf_fetch = None
         self.running = threading.Event()
         # 跟单开关：与 running（轮询）独立。默认只监控、不下单，必须用户
-        # 手动点「开始跟单」才跟。改这个标志不需要动轮询线程。
+        # 手动点「检查并跟单」才跟。改这个标志不需要动轮询线程。
         self.following = False
         # running 是「是否轮询中」的标志，轮询期间一直 set；不能用它来 wait，
         # Event.wait() 在已 set 时会立刻返回。等待要用这个独立的唤醒事件。
         self._poll_wake = threading.Event()
+        self._generation = 0
+        self._snapshot_generation = -1
+        self._snapshot_time = 0
+        self._snapshot_pid = self._snapshot_config = None
 
         self.env_keys = load_env()
         self.cfg = self._load_config()
+        routes.configure(routes.Route(self.cfg["route_mode"], self.cfg["route_address"]))
+        self.monitor = Monitor(self)
         self.log_records: deque[tuple[str, str, str]] = deque(
             maxlen=int(self.cfg["log_max_rows"]))
         self.theme.set_scheme(self.cfg.get("color_scheme", "binance"))
@@ -632,13 +371,14 @@ class App(QMainWindow):
         self._cfg: dict = {}
         # 真实模式下必须读到账户余额才允许开仓，见 _apply_runtime()。
         self._equity_verified = False
+        self._sync_failed = self._fetch_busy = False
         self._engine_busy = False
         self._dropped_batches = 0
         # 手动操作后请求刷新：若引擎正忙就置位，engine_done 时补刷，
         # 避免「追单/平仓后没即时反馈，切页才更新」。
         self._pending_refresh = False
         self.api = None
-        self._api_lock = threading.Lock()
+        self._api_lock = threading.RLock()
         self._detail_cache: dict | None = None
         self._detail_ts = 0.0
         # 带单员区间表现（来自平台 performance 接口，不自己算）。
@@ -667,6 +407,12 @@ class App(QMainWindow):
         self._offline = False
 
         self._build_widgets()
+        for i, button in enumerate(self.navigation.items):
+            key = f"Ctrl+{i+1}"
+            button.setAccessibleName(button.text())
+            QShortcut(QKeySequence(key), self, activated=lambda i=i: self._binance_tab(i))
+        self.terminal.toggle.setShortcut(QKeySequence("Ctrl+B"))
+        QShortcut(QKeySequence("F5"), self, activated=self._refresh_active)
         self._wire_logging()
         # 去重表要从库里恢复：只用内存 deque 的话，重启后会把历史事件
         # 重新当成新操作播一遍。
@@ -683,13 +429,16 @@ class App(QMainWindow):
         i18n.apply_widget(self)
 
         self._timer = QTimer(self)
-        self._timer.setInterval(300)
-        self._timer.timeout.connect(self._drain_events)
+        self._timer.setInterval(1000)
+        self._timer.timeout.connect(self._refresh_clock)
         self._timer.start()
+        self.terminal.refresh(self)
+        if enable_store:
+            self.monitor.worker.start()
 
         self._log("INFO", "就绪" + ("，已恢复上次运行状态"
                                   if not self.engine.needs_baseline
-                                  else "，首轮建立基线，历史仓位不跟"))
+                                  else "，首轮建立基线，仅监控"))
         self._log("INFO", f"跟单目标 portfolioId={self.cfg['portfolio_id']}")
         # 开机自启：配置说「开」就保证快捷方式在。正常情况只是读几个文件，
         # 只有缺失 / 指错 / 有历史残留时才起 PowerShell 重建。
@@ -721,7 +470,7 @@ class App(QMainWindow):
         return {"BINANCE_API_KEY", "BINANCE_API_SECRET"} <= found
 
     def _setup_ready(self) -> tuple[bool, str]:
-        """轮询前置门禁：带单员 ID 已填、API Key 已绑定才允许开始。
+        """轮询前置门禁：模拟盘只要求带单员 ID，交易账户另需绑定凭证。
 
         首次打开程序时 AE 的 portfolioId 还是示例值、也没有 Key，直接轮询
         只会一轮轮取数失败 / 空跑。这里给出明确原因，让界面把用户带到
@@ -731,28 +480,26 @@ class App(QMainWindow):
         pid = str(self.cfg.get("portfolio_id") or "").strip()
         if (not pid.isdigit() or len(pid) < 10
                 or pid == EXAMPLE_PORTFOLIO_ID):
-            return False, "请先在「运行配置」填写带单员 ID（带单本链接里的纯数字）"
-        if not self._has_credentials():
-            return False, ("请先在「运行配置 → 添加 API Key」绑定 "
+            return False, "在设置中选择币安带单员，或切换至 OKX"
+        if self.cfg.get("mode") != "dry-run" and not self._has_credentials():
+            return False, ("请先在「运行配置 → 交易接入」绑定 "
                            "API Key / Secret 并点「保存并连接」")
         return True, ""
 
     def _prompt_setup(self, reason: str) -> None:
         """配置未就绪：切到「运行配置」页，状态栏和日志都给出指引。"""
-        self._log("WARN", f"未开始轮询：{reason}")
+        self._log("WARN", f"未开始监控：{reason}")
         if hasattr(self, "status"):
             self.status.setText(f"未就绪 · {reason}")
         if hasattr(self, "nb"):
-            for i in range(self.nb.count()):
-                if self.nb.tabText(i) == "运行配置":
-                    self.nb.setCurrentIndex(i)
-                    break
+            self.nb.setCurrentWidget(self.settings_pages)
+            self.settings_pages.setCurrentIndex(0)
 
     def _note_setup_ready(self) -> None:
-        """配置刚变就绪时提示一次，告诉用户现在可以点「开始轮询」。"""
+        """配置刚变就绪时提示一次，告诉用户现在可以点「开始监控」。"""
         ready, _ = self._setup_ready()
         if ready and not self.running.is_set() and hasattr(self, "status"):
-            self.status.setText("配置就绪 · 点「开始轮询」即可开始跟单")
+            self.status.setText("配置就绪 · 点「开始监控」获取数据")
 
     def _load_config(self) -> dict:
         cfg = dict(DEFAULTS)
@@ -775,6 +522,8 @@ class App(QMainWindow):
             cfg["mode"] = DEFAULTS["mode"]
         cfg["better_price_enabled"] = as_bool(cfg["better_price_enabled"], True)
         cfg["sound_enabled"] = as_bool(cfg["sound_enabled"], True)
+        if str(cfg["sound_tone"]) not in sounds.TONES:
+            cfg["sound_tone"] = sounds.DEFAULT
         for k in ("auto_poll", "autostart", "keep_awake", "rebalance"):
             cfg[k] = as_bool(cfg[k], DEFAULTS[k])
         if str(cfg.get("color_scheme")).lower() not in ("binance", "cn"):
@@ -794,9 +543,31 @@ class App(QMainWindow):
             cfg["log_max_rows"] = str(max(100, int(float(cfg["log_max_rows"]))))
         except (ValueError, TypeError):
             cfg["log_max_rows"] = DEFAULTS["log_max_rows"]
+        try:
+            cfg["signal_max_age_s"] = str(parse_age_limit(cfg["signal_max_age_s"]))
+        except ValueError:
+            cfg["signal_max_age_s"] = DEFAULTS["signal_max_age_s"]
         return cfg
 
-    def _save_config(self):
+    def _save_config(self, *, lead_id=None):
+        route = self.network_panel.route()
+        try:
+            route.resolve()
+        except ValueError as exc:
+            self.nb.setCurrentWidget(self.settings_pages)
+            self.settings_pages.setCurrentIndex(1)
+            self.network_panel.show_result(str(exc))
+            self._log("ERROR", str(exc))
+            return
+        try:
+            age_limit = parse_age_limit(self._inputs["signal_max_age_s"].text())
+            Limits.parse({key: self._inputs[key].text() for key in ("symbol_limit", "total_limit", "leverage_limit")})
+        except (ValueError, OverflowError) as exc:
+            self.nb.setCurrentWidget(self.settings_pages)
+            self.settings_pages.setCurrentIndex(2)
+            self.statusBar().showMessage(f"限制设置无效 · {exc}", 5000)
+            self._log("ERROR", str(exc))
+            return
         data = {}
         for k in DEFAULTS:
             if k == "theme":
@@ -839,16 +610,14 @@ class App(QMainWindow):
                 self._log("WARN", "实盘模式禁止修改跟单金额，已保留原值 "
                                   f"{kept} U（如需调整请先切到模拟模式）")
             data["managed_capital"] = kept
-        pid = str(data.get("portfolio_id", "")).strip()
-        if not (pid.isdigit() and len(pid) >= 10):
-            # 绝不允许把 portfolioId 写空：下次加载会被重置成默认占位 ID，
-            # 于是凭空多出一个「假交易员」的引擎和 state-<占位>.db。
-            data["portfolio_id"] = str(self.cfg.get("portfolio_id") or "")
-            pid = data["portfolio_id"]
-        if pid.isdigit() and len(pid) >= 10 and pid != self.cfg["portfolio_id"]:
-            # 在别的卡片点「保存」时也可能改了 ID，别让配置和运行态对不上。
-            self._switch_lead(pid, self.cfg["portfolio_id"])
-        # 息屏保持：正在轮询时改配置要立刻生效，不用等下次开始
+        # An unrelated save must never adopt a half-edited portfolio ID.
+        if lead_id is not None and lead_id != self.cfg["portfolio_id"]:
+            if not self._switch_lead(lead_id, self.cfg["portfolio_id"]):
+                self.statusBar().showMessage("带单员切换失败，请查看事件日志", 5000)
+                return
+        for key in ("portfolio_id", "lead_nickname", "lead_nickname_pid"):
+            data[key] = self.cfg.get(key, "")
+
         if self.running.is_set():
             set_keep_awake(as_bool(data.get("keep_awake"), True))
         # 开机自启：只在值变了才去动启动文件夹（要起 PowerShell，别每次都调）
@@ -857,7 +626,14 @@ class App(QMainWindow):
             state = sync_autostart(want_auto)
             self._log("INFO" if not state.startswith("fail") else "WARN",
                       f"开机自启：{state}")
+        if route.mode != "custom":
+            data["route_address"] = self.cfg.get("route_address", "")
+        routes.configure(route)
+        if str(age_limit) != str(self.cfg["signal_max_age_s"]):
+            self.rule.signal_max_age_s = age_limit
+        data["signal_max_age_s"] = str(age_limit)
         self.cfg.update({k: v for k, v in data.items() if k in DEFAULTS})
+        self.monitor.changed.set()
         # 配色是「立即生效」的东西：保存完还要等下一轮才变，用户会以为没生效。
         self.theme.set_scheme(self.cfg.get("color_scheme", "binance"))
         self._recolor()
@@ -875,13 +651,6 @@ class App(QMainWindow):
             self.rule.leverage = 20
         # 管理额度也立刻生效：等下一轮才变的话，用户会以为没保存上。
         try:
-            _cap = float(self.cfg.get("managed_capital") or 0)
-        except (TypeError, ValueError):
-            _cap = 0.0
-        _wallet = float(getattr(self, "_wallet_equity", 0.0) or 0.0)
-        if self.mode_box.currentText() != "dry-run" and _wallet > 0:
-            self.rule.my_equity = basis_of(_wallet, _cap)
-        try:
             self.engine.liq_guard_pct = float(
                 self.cfg.get("liq_guard_pct") or 0)
         except (TypeError, ValueError):
@@ -891,8 +660,10 @@ class App(QMainWindow):
             _cap = float(self.cfg.get("managed_capital") or 0)
         except (TypeError, ValueError):
             _cap = 0.0
-        if self.mode_box.currentText() != "dry-run" and _wallet > 0:
+        _wallet = float(getattr(self, "_wallet_equity", 0.0) or 0.0)
+        if self.mode_box.currentData() != "dry-run" and _wallet > 0:
             self.rule.my_equity = basis_of(_wallet, _cap)
+        self.engine.limits = Limits.parse(data)
         self.engine.margin_budget = _cap if _cap > 0 else self.rule.my_equity
         self._refresh_sim()
         if not self._config_writable:
@@ -901,7 +672,12 @@ class App(QMainWindow):
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2),
                        encoding="utf-8")
         tmp.replace(CONFIG_FILE)
-        self._refresh_cfg()
+        if self._refresh_cfg():
+            draft = self.edit_pid.text().strip()
+            message = ("设置已保存，带单员 ID 需单独应用"
+                       if draft and draft != self.cfg["portfolio_id"] else "设置已保存")
+            self.statusBar().showMessage(message, 3500)
+            return True
 
     # ---------- 取值适配 ----------
     # ---------- 界面 ----------
@@ -995,14 +771,66 @@ class App(QMainWindow):
         self.titlebar.setAttribute(Qt.WA_StyledBackground, True)
         self.titlebar.setFixedHeight(TITLEBAR_H)
         head = QHBoxLayout(self.titlebar)
-        head.setContentsMargins(18, 0, 0, 0)
+        head.setContentsMargins(18, 0, 10, 0)
         head.setSpacing(10)
-        head.addWidget(label("币安跟单", "h1"))
-        self.lead_title = label(self._lead_display(), "accent")
+        mark = QLabel()
+        mark.setPixmap(icon("mark", CURRENT["ACCENT"]).pixmap(26, 26))
+        self.setWindowIcon(icon("mark", CURRENT["ACCENT"]))
+        head.addWidget(mark)
+        head.addWidget(label("CopyDesk", "h1"))
+        from PySide6.QtWidgets import QStackedWidget
+        from ui.okx_page import OkxPage
+        markets = QFrame()
+        markets.setFixedHeight(34)
+        markets.setProperty("marketSwitch", True)
+        markets.setObjectName("segments")
+        switches = QHBoxLayout(markets)
+        switches.setContentsMargins(3, 3, 3, 3)
+        switches.setSpacing(2)
+        self.binance_button = QPushButton("币安")
+        self.binance_button.setToolTip("币安 · Ctrl+1 至 Ctrl+7")
+        self.okx_button = QPushButton("OKX")
+        self.okx_button.setToolTip("OKX · Ctrl+8")
+        QShortcut(QKeySequence("Ctrl+8"), self, activated=lambda: self.okx_button.setChecked(True))
+        for market in (self.binance_button, self.okx_button):
+            market.setFocusPolicy(Qt.NoFocus)
+            market.setCheckable(True)
+            market.setAutoExclusive(True)
+            market.setMinimumWidth(64)
+            market.setCursor(Qt.PointingHandCursor)
+            switches.addWidget(market)
+        self.binance_button.setChecked(True)
+        head.addWidget(markets)
+        head.addSpacing(12)
+        sep = QFrame()
+        sep.setObjectName("hline")
+        sep.setFixedSize(1, 20)
+        head.addWidget(sep)
+        head.addSpacing(8)
+        self.lead_caption = QPushButton("选择带单员")
+        self.lead_caption.setObjectName("textAction")
+        self.lead_caption.setCursor(Qt.PointingHandCursor)
+        self.lead_caption.clicked.connect(self._lead_settings)
+        head.addWidget(self.lead_caption)
+        self.okx_header = label("", "section")
+        self.okx_header.setTextFormat(Qt.PlainText)
+        self.okx_header.setMinimumWidth(0)
+        head.addWidget(self.okx_header)
+        self.lead_title = label(self._lead_display(), "section")
+        self.lead_title.setTextFormat(Qt.PlainText)
+        self.lead_title.setMinimumWidth(0)
+        self.lead_title.setMaximumWidth(284)
+        self.lead_title.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         head.addWidget(self.lead_title)
         head.addStretch(1)
+        self.parameter_panel = QFrame()
+        self.parameter_panel.setObjectName("params")
+        self.terminal = Terminal(self, self.parameter_panel)
+        head.addWidget(self.terminal.bar)
+        head.addSpacing(8)
         self.theme_btn = QPushButton()
-        self.theme_btn.setFixedWidth(104)
+        self.theme_btn.setObjectName("themeButton")
+        self.theme_btn.setFixedWidth(38)
         self.theme_btn.setFocusPolicy(Qt.NoFocus)
         self.theme_btn.clicked.connect(self._toggle_theme)
         head.addWidget(self.theme_btn)
@@ -1010,7 +838,7 @@ class App(QMainWindow):
         # 三个窗口按钮紧贴右上角，彼此之间不留缝
         wins = QHBoxLayout()
         wins.setContentsMargins(0, 0, 0, 0)
-        wins.setSpacing(0)
+        wins.setSpacing(3)
         self.btn_min = WinButton("min")
         self.btn_max = WinButton("max")
         self.btn_close = WinButton("close")
@@ -1022,47 +850,77 @@ class App(QMainWindow):
         head.addLayout(wins)
         root.addWidget(self.titlebar)
 
-        body_wrap = QWidget()
-        root.addWidget(body_wrap, 1)
-        body_root = QVBoxLayout(body_wrap)
-        body_root.setContentsMargins(18, 12, 18, 8)
-        body_root.setSpacing(12)
-
-        # 主体：左固定 300，右自适应
-        body = QHBoxLayout()
-        body.setSpacing(16)
-        left_area, left_inner = scroll_host()
-        left_area.setFixedWidth(300)
-        self._build_left(left_inner)
-        body.addWidget(left_area)
-
-        right = QWidget()
-        right_lay = QVBoxLayout(right)
-        right_lay.setContentsMargins(0, 0, 0, 0)
-        right_lay.setSpacing(8)
+        self.market_stack = QStackedWidget()
+        root.addWidget(self.market_stack, 1)
+        self.binance_page = QWidget()
+        self.market_stack.addWidget(self.binance_page)
+        body = QHBoxLayout(self.binance_page)
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        self._build_left(self.parameter_panel)
         self.nb = QTabWidget()
+        self.nb.setObjectName("workspace")
         self.nb.setDocumentMode(True)
-        right_lay.addWidget(self.nb)
-        body.addWidget(right, 1)
-        body_root.addLayout(body, 1)
-
-        # 顺序按「先看结果，再看过程，最后才是设置」排：
-        # 盈亏 → 播报 → 成交事件 → 挂单 → 日志 → 配置（含凭证）。
+        self.nb.tabBar().hide()
         self._build_pnl_tab()
         self._build_announce_tab()
         self._build_fills_tab()
         self._build_pending_tab()
         self._build_log_tab()
+        self.nb.addTab(self.terminal.page, "风控中心")
         self._build_config_tab()
         self.nb.setCurrentIndex(0)
+        self.navigation = Navigation(self.nb)
+        body.addWidget(self.navigation)
+        work = QWidget()
+        columns = QVBoxLayout(work)
+        columns.setContentsMargins(20, 16, 20, 14)
+        columns.setSpacing(14)
+        top = QHBoxLayout()
+        self.page_heading = label("", "pageTitle")
+        top.addWidget(self.page_heading)
+        top.addSpacing(14)
+        def switcher(pages):
+            frame = QFrame()
+            frame.setObjectName("segments")
+            options = QHBoxLayout(frame)
+            options.setContentsMargins(3, 3, 3, 3)
+            options.setSpacing(2)
+            buttons = []
+            for index in range(pages.count()):
+                button = QPushButton(pages.tabText(index))
+                button.setCheckable(True)
+                button.setAutoExclusive(True)
+                button.setCursor(Qt.PointingHandCursor)
+                button.clicked.connect(lambda checked=False, i=index: pages.setCurrentIndex(i))
+                buttons.append(button)
+                options.addWidget(button)
+            buttons[0].setChecked(True)
+            pages.currentChanged.connect(lambda i: buttons[i].setChecked(True))
+            top.addWidget(frame)
+            return frame, buttons
+
+        self.view_switch, self.views = switcher(self.pnl_tabs)
+        self.settings_switch, self.settings_buttons = switcher(self.settings_pages)
+        top.addStretch()
+        top.addWidget(self.terminal.toggle)
+        columns.addLayout(top)
+        columns.addWidget(self.nb, 1)
+        body.addWidget(work, 1)
+        body.addWidget(self.parameter_panel)
+        self.nb.currentChanged.connect(self._change_section)
+        self._change_section(0)
 
         sb = QStatusBar()
+        sb.setObjectName("terminalStatus")
+        sb.setContentsMargins(14, 0, 14, 0)
         sb.setSizeGripEnabled(False)
         self.setStatusBar(sb)
         self.status = label("未运行 · dry-run 本地模拟")
         sb.addWidget(self.status, 1)
         self.load_label = label("")
         sb.addPermanentWidget(self.load_label)
+        sb.addPermanentWidget(self.terminal.footer)
         self.progress = QProgressBar()
         self.progress.setFixedWidth(110)
         self.progress.setRange(0, 0)          # 不确定进度 = 来回滚动
@@ -1070,237 +928,62 @@ class App(QMainWindow):
         self.progress.hide()
         sb.addPermanentWidget(self.progress)
 
+        self.okx_page = OkxPage(self)
+        self.market_stack.addWidget(self.okx_page)
+        self.okx_page.pages.currentChanged.connect(self._market_header)
+        self.okx_page.mode.currentIndexChanged.connect(self._market_header)
+        self.okx_button.toggled.connect(self._switch_market)
+        self.okx_header.hide()
         self._sync_theme_button()
 
-    def _build_left(self, host: QWidget):
-        lay = QVBoxLayout(host)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(16)
+    def _lead_settings(self):
+        self._binance_tab(6)
+        self.settings_pages.setCurrentIndex(0)
+        self.edit_pid.setFocus()
 
-        box, bl = card(18)
-        bl.addWidget(label("参数", "section"))
-
-        self._checks = {}
-        self._inputs = {}
-        self._combos = {}
-        self.cb_better = QCheckBox("只在更优价挂单")
-        self.cb_better.setChecked(bool(self.cfg["better_price_enabled"]))
-        self.cb_better.toggled.connect(self._on_price_mode_change)
-        self._checks["better_price_enabled"] = self.cb_better
-        bl.addSpacing(14)
-        bl.addWidget(self.cb_better)
-
-        # 两个输入框叠在同一位置，只显示当前口径对应的那个。
-        # 不用一个框切 textvariable：切回来时要保住另一边的值。
-        self._pct_cap = label("", "caption")
-        bl.addSpacing(14)
-        bl.addWidget(self._pct_cap)
-        bl.addSpacing(5)
-        self.edit_improve = QLineEdit(str(self.cfg["improve_pct"]))
-        self.edit_improve.setFont(NUM_FONT)
-        self.edit_improve.setFixedWidth(110)
-        self.edit_slip = QLineEdit(str(self.cfg["slippage_tol_pct"]))
-        self.edit_slip.setFont(NUM_FONT)
-        self.edit_slip.setFixedWidth(110)
-        self._inputs["improve_pct"] = self.edit_improve
-        self._inputs["slippage_tol_pct"] = self.edit_slip
-        bl.addWidget(self.edit_improve)
-        bl.addWidget(self.edit_slip)
-        bl.addSpacing(6)
-        self._pct_help = label("", "help")
-        self._pct_help.setWordWrap(True)
-        bl.addWidget(self._pct_help)
-        bl.addSpacing(16)
-        bl.addWidget(label("爆仓保护 · 止损线", "caption"))
-        bl.addSpacing(4)
-        crow2 = QHBoxLayout()
-        crow2.setSpacing(6)
-        self.edit_liq_guard = QLineEdit(str(self.cfg.get("liq_guard_pct") or "90"))
-        self.edit_liq_guard.setFont(NUM_FONT)
-        self.edit_liq_guard.setFixedWidth(96)
-        self.edit_liq_guard.setAlignment(Qt.AlignRight)
-        self.edit_liq_guard.setToolTip(
-            "累计亏损（回撤）达到本程序份额的这个百分比，"
-            "就一键平掉本程序全部仓位；0 = 关闭。")
-        self._inputs["liq_guard_pct"] = self.edit_liq_guard
-        crow2.addWidget(self.edit_liq_guard)
-        crow2.addWidget(label("% · 0 = 关闭", "help"))
-        crow2.addStretch(1)
-        bl.addLayout(crow2)
-        bl.addSpacing(4)
-        self.liq_guard_note = label(
-            "累计亏损（回撤）达到份额的这个比例，就一键平掉本程序"
-            "所有仓位，不影响带单员。", "help")
-        self.liq_guard_note.setWordWrap(True)
-        bl.addWidget(self.liq_guard_note)
-        bl.addSpacing(12)
-        self.mode_badge = label("", "accent")
-        bl.addWidget(self.mode_badge)
-
-        # 杠杆和上面两个价格参数是同一类东西（都影响这一单怎么下），
-        # 放同一张卡里，不另开一页。
-        bl.addSpacing(22)
-        bl.addWidget(label("下单杠杆", "section"))
-        bl.addSpacing(6)
-        lev_row = QHBoxLayout()
-        lev_row.setSpacing(6)
-        self.edit_leverage = QLineEdit(str(self.cfg["leverage"]))
-        self.edit_leverage.setFont(NUM_FONT)
-        self.edit_leverage.setFixedWidth(72)
-        self.edit_leverage.setAlignment(Qt.AlignRight)
-        self._inputs["leverage"] = self.edit_leverage
-        lev_row.addWidget(self.edit_leverage)
-        lev_row.addWidget(label("x", "help"))
-        lev_row.addStretch(1)
-        bl.addLayout(lev_row)
-        bl.addSpacing(6)
-        lev_help = label("只影响保证金占用，不改变仓位大小 —— 仓位永远按"
-                         "「他的数量 × 权益比」算。品种最大杠杆低于设定值时"
-                         "会被拒单（-4028），调小即可。", "help")
-        lev_help.setWordWrap(True)
-        bl.addWidget(lev_help)
-
-        bl.addSpacing(22)
-        bl.addWidget(label("执行模式", "section"))
-        bl.addSpacing(8)
-        self.mode_box = ComboBox()
-        self.mode_box.setFixedWidth(150)
-        self.mode_box.addItems(["dry-run"])
-        self.mode_box.setCurrentText(self.cfg["mode"])
-        self.mode_box.currentTextChanged.connect(lambda _: self._on_mode_change())
-        self._combos["mode"] = self.mode_box
-        bl.addWidget(self.mode_box)
-        bl.addSpacing(6)
-        self._mode_help = label("", "help")
-        self._mode_help.setWordWrap(True)
-        bl.addWidget(self._mode_help)
-        lay.addWidget(box)
-
-        btns = QWidget()
-        blay = QVBoxLayout(btns)
-        blay.setContentsMargins(0, 0, 0, 0)
-        blay.setSpacing(8)
-        # 开始/停止合成一个开关按钮：状态唯一，不会误点两次。
-        self.poll_btn = QPushButton("开始轮询")
-        self.poll_btn.setProperty("role", "accent")
-        self.poll_btn.setMinimumHeight(34)
-        self.poll_btn.clicked.connect(self.toggle_polling)
-        blay.addWidget(self.poll_btn)
-        # 轮询与跟单彻底分开：轮询只管取数/播报，跟单才按下单。
-        # 关掉跟单后仍可持续监控交易员操作（例如止损后先只看不动）。
-        self.follow_btn = QPushButton("停止跟单")
-        self.follow_btn.setMinimumHeight(30)
-        self.follow_btn.clicked.connect(self.toggle_follow)
-        self.follow_btn.setToolTip(
-            "只停跟单，不影响轮询监控：仍会取数、播报交易员操作，"
-            "但不再按信号开平仓 / 止损 / 补单。")
-        # 初始 following=True，这里必须同步按钮文字与配色，否则创建时是
-        # 默认白底、文字却是「停止跟单」，跟实际状态对不上。
-        self._set_follow(True, log=False)
-        blay.addWidget(self.follow_btn)
-
-        grid = QHBoxLayout()
-        grid.setSpacing(8)
-        col_a = QVBoxLayout()
-        col_a.setSpacing(8)
-        col_b = QVBoxLayout()
-        col_b.setSpacing(8)
-        # 「单次运行」删了：轮询才是正常用法，单次取数属于调试动作，
-        # 「强制刷新」已经覆盖。清日志在日志页自己有按钮，左栏不该重复。
-        for i, (text, cmd) in enumerate((("强制刷新", self.force_refresh),
-                                         ("保存配置", self._save_config))):
-            btn = QPushButton(text)
-            btn.setMinimumHeight(32)
-            btn.clicked.connect(cmd)
-            (col_a if i % 2 == 0 else col_b).addWidget(btn)
-        grid.addLayout(col_a, 1)
-        grid.addLayout(col_b, 1)
-        blay.addLayout(grid)
-        lay.addWidget(btns)
-        lay.addStretch(1)
-
-    def _on_mode_change(self):
-        has = self._has_credentials()
-        values = list(MODES) if has else ["dry-run"]
-        self.mode_box.blockSignals(True)
-        current = self.mode_box.currentText()
-        self.mode_box.clear()
-        self.mode_box.addItems(values)
-        if current in values:
-            self.mode_box.setCurrentText(current)
+    def _switch_market(self, okx):
+        if okx:
+            self.okx_page.header.addWidget(self.sound_controls)
         else:
-            self.mode_box.setCurrentIndex(0)
-        self.mode_box.blockSignals(False)
-        mode = self.mode_box.currentText()
-        tip = MODE_TEXT.get(mode, "")
-        if not has:
-            tip += " 填写 API Key 后可切换测试网 / 实盘。"
-        self._mode_help.setText(tip)
-        # 状态栏原本硬编码「未运行 · dry-run 本地模拟」，只有跑过一轮才会被
-        # 覆盖。切到 live 但还没运行时这里会一直显示 dry-run，看着像没生效。
-        if hasattr(self, "status") and not self.running.is_set():
-            self.status.setText(
-                f"未运行 · {mode} {MODE_SHORT.get(mode, '')}".strip())
-        # 口径要跟着模式立刻变：切到 live 还显示「模拟资金 1000」正是
-        # 之前那个老毛病。切换当下就重算一次，不等下一轮快照。
-        if hasattr(self, "_sim_rows"):
-            self._refresh_sim()
-        # 手动操作按钮在 dry-run 下作用于模拟撮合，必须说清楚，
-        # 否则点「一键全平」会以为真平了交易所的仓。
-        if hasattr(self, "_manual_hint"):
-            self._manual_hint.setText(
-                "模拟盘：手动平仓/撤单只作用于本地模拟仓，不会碰交易所"
-                if mode == "dry-run" else
-                "平仓只影响本程序这一笔，不会影响带单员")
+            self.announcement_header.insertWidget(1, self.sound_controls)
+        self.sound_controls.show()
+        self.market_stack.setCurrentWidget(self.okx_page if okx else self.binance_page)
+        for widget in (self.lead_caption, self.lead_title, self.terminal.bar, self.statusBar()):
+            widget.setVisible(not okx)
+        self.okx_header.setVisible(okx)
+        self._market_header()
 
-    def _build_account_into(self, lay):
-        """账户状态 + API 凭证。并进「运行配置」页，不再单独占一个 tab ——
-        凭证本来就是配置的一部分，单开一页只会让人多切一次。"""
+    def _market_header(self, *_):
+        if not self.okx_button.isChecked():
+            return
+        page = self.okx_page
+        mode = page.mode.currentText() if page.pages.currentIndex() == 2 else "公开查询"
+        background = "币安跟单中" if self.following else "币安监控中" if self.running.is_set() else ""
+        self.okx_header.setText("   ·   ".join(filter(None, (mode, background))))
 
-        # 只在盈亏页显示指标，这里不再重复一张「运行概览」：
-        # 权益/带单员钱包/浮盈亏在跟单盈亏页都有，挂单数在未成交挂单页。
-        # 这一页只留「凭证」这一件事。
-        self.metrics: dict[str, QLabel] = {}
+    def _binance_tab(self, index):
+        self.binance_button.setChecked(True)
+        self.nb.setCurrentIndex(index)
 
-        form_box, fl = card(16)
-        fl.addWidget(label("添加 API Key", "section"))
-        fl.addSpacing(14)
-        fl.addWidget(label("API Key", "caption"))
-        fl.addSpacing(5)
-        self.edit_key = QLineEdit(os.getenv("BINANCE_API_KEY", ""))
-        self.edit_key.setEchoMode(QLineEdit.Password)
-        self.edit_key.setFont(NUM_FONT)
-        self._inputs["api_key"] = self.edit_key
-        fl.addWidget(self.edit_key)
-        fl.addSpacing(10)
-        fl.addWidget(label("API Secret", "caption"))
-        fl.addSpacing(5)
-        self.edit_secret = QLineEdit(os.getenv("BINANCE_API_SECRET", ""))
-        self.edit_secret.setEchoMode(QLineEdit.Password)
-        self.edit_secret.setFont(NUM_FONT)
-        self._inputs["api_secret"] = self.edit_secret
-        fl.addWidget(self.edit_secret)
-        fl.addSpacing(14)
-        connect_btn = QPushButton("保存并连接")
-        connect_btn.setProperty("role", "accent")
-        connect_btn.setFixedWidth(120)
-        connect_btn.setMinimumHeight(32)
-        connect_btn.clicked.connect(self._connect_account)
-        wrap = QHBoxLayout()
-        wrap.addWidget(connect_btn)
-        wrap.addStretch(1)
-        fl.addLayout(wrap)
-        fl.addSpacing(12)
-        self.account_label = label("未连接 — 填入 Key 后点「保存并连接」。")
-        self.account_label.setWordWrap(True)
-        fl.addWidget(self.account_label)
-        fl.addSpacing(12)
-        tip = label("币安网页 → 头像 → 账户 → API 管理 → 创建 API Key。"
-                    "权限勾「允许读取」+「允许合约」，IP 白名单填本机公网 IP。"
-                    "凭证只写入本机 .env。", "help")
-        tip.setWordWrap(True)
-        fl.addWidget(tip)
-        lay.addWidget(form_box)
+    def _refresh_active(self):
+        if self.okx_button.isChecked():
+            self.okx_page.refresh()
+        else:
+            self.force_refresh()
+
+    def _change_section(self, index):
+        titles = self.nb.property("_i18n_src_tab")
+        self.page_heading.setText(titles[index] if titles else self.nb.tabText(index))
+        if i18n.get_language() == "en":
+            i18n.apply_widget(self.page_heading)
+        self.view_switch.setVisible(index == 0)
+        self.settings_switch.setVisible(index == 6)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "navigation"):
+            self.navigation.adapt(self.width())
+            self.parameter_panel.setFixedWidth(268 if self.width() < 1180 else 284)
 
     def _metric(self, key: str, text: str) -> None:
         """指标卡可能不存在（「运行概览」已并入盈亏页），一律走这里。"""
@@ -1310,14 +993,14 @@ class App(QMainWindow):
 
     def _table(self, heads, widths, aligns,
                stretch_last: bool = True) -> QTableWidget:
-        t = QTableWidget(0, len(heads))
+        t = DataTable(heads, widths, stretch_last)
         t.setHorizontalHeaderLabels(list(heads))
         t.verticalHeader().setVisible(False)
-        t.verticalHeader().setDefaultSectionSize(32)
+        t.verticalHeader().setDefaultSectionSize(36)
         t.setEditTriggers(QAbstractItemView.NoEditTriggers)
         t.setSelectionBehavior(QAbstractItemView.SelectRows)
         t.setSelectionMode(QAbstractItemView.SingleSelection)
-        t.setAlternatingRowColors(True)
+        t.setAlternatingRowColors(False)
         t.setShowGrid(False)
         t.setWordWrap(False)
         # item:hover 要高亮整行就得开鼠标跟踪，否则只有按住才触发
@@ -1357,1174 +1040,13 @@ class App(QMainWindow):
         it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
         return it
 
-    def _build_fills_tab(self):
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(12, 10, 12, 10)
-        lay.setSpacing(8)
-        self.fills_summary = label("暂无成交事件 · 点击「单次运行」取数")
-        lay.addWidget(self.fills_summary)
-        lay.addWidget(hline())
-        self.tree_fills = self._table(
-            ("时间", "开/平", "方向", "品种", "均价", "数量", "名义 USDT",
-             "应开 USDT", "实开 USDT"),
-            (124, 56, 46, 96, 96, 88, 96, 88, 88),
-            (Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignHCenter, Qt.AlignLeft,
-             Qt.AlignRight, Qt.AlignRight, Qt.AlignRight,
-             Qt.AlignRight, Qt.AlignRight),
-            stretch_last=False)
-        lay.addWidget(self.tree_fills, 1)
-        self.nb.addTab(page, "成交事件")
-
-    def _build_sim_page(self) -> QWidget:
-        """仓位管理：用模拟资金把「应开 / 实开」摊开算一遍。
-
-        实盘上验证等比缩放要么真下单、要么把资金调大，都有代价。这里用
-        固定假资金离线重放，和引擎调同一个 `target_position()`，所以算出来
-        的就是实盘会下的数；真实列取自交易所，差额一眼能看出该开没开。
-        """
-        # 不用 scroll_host()：外面再套一层滚动区，表格拿到的是滚动区内容宽，
-        # 比可见宽度窄一截，列会被挤成省略号。这里和「成交事件」页一样直接铺。
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(12, 10, 12, 10)
-        lay.setSpacing(8)
-
-        box, bl = card(14)
-        self.sim_title = label("仓位对账", "h2")
-        bl.addWidget(self.sim_title)
-        bl.addSpacing(6)
-
-        row = QHBoxLayout()
-        row.setSpacing(8)
-        self.sim_eq_cap = label("模拟资金", "caption")
-        # 固定宽度：「模拟资金」4 字、「本程序权益」5 字，宽度一变输入框就位移
-        self.sim_eq_cap.setFixedWidth(78)
-        row.addWidget(self.sim_eq_cap)
-        self.edit_sim_equity = QLineEdit("1000")
-        self.edit_sim_equity.setFixedWidth(96)
-        self.edit_sim_equity.setAlignment(Qt.AlignRight)
-        self.edit_sim_equity.editingFinished.connect(self._apply_sim_equity_input)
-        # 手动改数字 = 放弃跟随实盘权益；dry-run 下则等于「换本金重新跟」
-        self.edit_sim_equity.textEdited.connect(self._sim_unpin)
-        row.addWidget(self.edit_sim_equity)
-        row.addWidget(label("USDT", "help"))
-        row.addSpacing(12)
-        btn_sim = QPushButton("重算")
-        btn_sim.setFixedWidth(72)
-        btn_sim.clicked.connect(self._recalc_sim)
-        row.addWidget(btn_sim)
-        btn_real = QPushButton("按实盘权益")
-        btn_real.setFixedWidth(96)
-        btn_real.setToolTip("把模拟资金设成当前实盘权益，这时「差额」列才是"
-                            "真正可比的")
-        btn_real.clicked.connect(self._sim_use_real_equity)
-        row.addWidget(btn_real)
-        btn_reset = QPushButton("清空")
-        btn_reset.setFixedWidth(72)
-        btn_reset.clicked.connect(self._reset_sim)
-        row.addWidget(btn_reset)
-        row.addStretch(1)
-        bl.addLayout(row)
-        bl.addSpacing(8)
-
-        self.sim_summary = label("等待数据 · 点「单次运行」或开始轮询", "caption")
-        # 摘要一行放不下（要带缩放系数、保证金、权益差异），必须允许换行，
-        # 否则卡片右侧会把它直接截掉。
-        self.sim_summary.setWordWrap(True)
-        # 行数固定：文案在「模拟 / 实盘」之间切换时长度不同，按内容撑高会让
-        # 下面整张表跟着上下跳 —— 点一次「重算」跳一次，很难看。
-        _fm = self.sim_summary.fontMetrics()
-        self.sim_summary.setFixedHeight(_fm.lineSpacing() * 3 + 6)
-        bl.addWidget(self.sim_summary)
-        bl.addSpacing(4)
-        self.sim_help = label("", "help")
-        self.sim_help.setWordWrap(True)
-        _fmh = self.sim_help.fontMetrics()
-        self.sim_help.setFixedHeight(_fmh.lineSpacing() * 3 + 6)
-        bl.addWidget(self.sim_help)
-        lay.addWidget(box)
-        lay.addSpacing(4)
-
-        # 历史开单：本账号（实盘 / 模拟仓）实际下过的单，不掺带单员数据。
-        # 带单员的应开/实开对账已并入上方摘要，不再单独占一张表。
-        self.tree_sim = self._table(
-            ("时间", "动作", "品种", "方向", "数量", "价格", "盈亏"),
-            (132, 60, 104, 52, 92, 110, 96),
-            (Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignLeft,
-             Qt.AlignHCenter, Qt.AlignRight, Qt.AlignRight, Qt.AlignRight),
-            stretch_last=False)
-        self.tree_sim.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        lay.addWidget(self.tree_sim, 1)
-        lay.addStretch(1)
-
-        self._sim_pin_real = False      # 是否锁定为「跟随本程序权益」
-        self._sim_fit_width = 0         # 上次自适应列宽时的视口宽度
-        self._sim_rows: list = []
-        self._last_fills: list = []
-        self._sim_ticks: dict = {}
-        return page
-
-    def _build_lead_pos_page(self) -> QWidget:
-        """交易员当前仓位：由成交历史重放得出（他公开接口不显示仓位）。"""
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(12, 10, 12, 10)
-        lay.setSpacing(8)
-
-        box, bl = card(14)
-        bl.addWidget(label("交易员当前仓位", "h2"))
-        bl.addSpacing(4)
-        self.lead_pos_note = label(
-            "按成交历史重放得出（该交易员未公开实时持仓接口）。",
-            "help")
-        self.lead_pos_note.setWordWrap(True)
-        bl.addWidget(self.lead_pos_note)
-        lay.addWidget(box)
-
-        self.tree_lead_pos = self._table(
-            ("品种", "方向", "数量", "开仓均价", "持仓名义", "占余额"),
-            (116, 56, 104, 112, 124, 88),
-            (Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignRight,
-             Qt.AlignRight, Qt.AlignRight, Qt.AlignRight),
-            stretch_last=True)
-        self.tree_lead_pos.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        lay.addWidget(self.tree_lead_pos, 1)
-        self.lead_pos_summary = label("", "caption")
-        self.lead_pos_summary.setWordWrap(True)
-        lay.addWidget(self.lead_pos_summary)
-        return page
-
-    def _render_lead_pos(self) -> None:
-        """用引擎本轮重放结果刷新交易员仓位表。"""
-        if not hasattr(self, "tree_lead_pos"):
-            return
-        rep = getattr(self.engine, "_replay", None)
-        totals = getattr(rep, "totals", {}) or {} if rep is not None else {}
-        rows = []
-        for (symbol, side), t in totals.items():
-            qty = float(t.get("qty") or 0.0)
-            notional = float(t.get("notional") or 0.0)
-            if qty <= 0 or notional <= 0:
-                continue
-            avg = float(t.get("avg_price") or 0.0)
-            rows.append((symbol, "多" if side == "LONG" else "空",
-                         _qty(qty), _price(avg), f"{notional:,.2f}", symbol))
-        # 名义大的排前面
-        rows.sort(key=lambda r: -float(r[4].replace(",", "")))
-        wallet = (self.engine.lead_wallet or self.rule.lead_balance or 0.0)
-        self.tree_lead_pos.setRowCount(len(rows))
-        aligns = self.tree_lead_pos._aligns
-        for r, row in enumerate(rows):
-            symbol = row[5]
-            notional = float(row[4].replace(",", ""))
-            pct = f"{notional / wallet * 100:.1f}%" if wallet > 0 else "—"
-            cells = (row[0], row[1], row[2], row[3], row[4], pct)
-            for c, text in enumerate(cells):
-                self.tree_lead_pos.setItem(
-                    r, c, self._mk_item(text, aligns[c], mono=c >= 2))
-        total = sum(float(r[4].replace(",", "")) for r in rows)
-        lev = f"{total / wallet:.2f}×" if wallet > 0 else "—"
-        self.lead_pos_summary.setText(
-            f"{len(rows)} 个在持仓位 · 总名义 {total:,.2f} U · "
-            f"余额 {wallet:,.2f} U · 总敞口 {lev}")
-
-    # ---------- 模拟仓 ----------
-    def _recalc_sim(self, *_):
-        """重算：从零重建盈亏曲线与对账表（用户要求「清空并重算」）。"""
-        self._clear_pnl_and_redraw()
-        self._refresh_sim()
-        self.sim_summary.setText("已重算 · 净值与回撤从零重新记录")
-
-    def _reset_sim(self):
-        """清空：抹掉本模式的盈亏账本，概览的净值/回撤/累计盈亏从零重来。"""
-        self._clear_pnl_and_redraw()
-        self._sim_ticks.clear()
-        self._set_sim_trade_rows()
-        self.sim_summary.setText("已清空 · 从零重新记录")
-
-    def _clear_pnl_and_redraw(self) -> None:
-        """清空当前模式的盈亏曲线/持仓/动作流水，并立即重画概览。"""
-        mode = str(self.cfg.get("mode") or "dry-run")
-        if self.store is not None:
-            self.store.clear_pnl(mode)
-            # 清水位：否则 since_ts 还指着旧时间点，重画的曲线仍被过滤。
-            self.store.set("sim_rebased_at", "0")
-            self.store.set("live_rebased_at", "0")
-        self._pnl_curve = []
-        self._pnl_hist = []
-        self._pnl_realized = 0.0
-        self._pnl_last_equity = 0.0
-        self._pnl_last_write = 0.0
-        self._pnl_last_prune = 0.0
-        self._pnl_avail = 0.0
-        # 清空后概览指标归零：喂一份空曲线，net/total/mdd 都变 "-"。
-        self._render_pnl({"mode": mode, "curve": [], "pos_rows": [],
-                          "trades": [], "realized": 0.0, "unreal": 0.0})
-
-    def _sim_use_real_equity(self, *_):
-        """把资金基数对齐本程序权益，并**锁定跟随**。
-
-        资金不一样时「差额」列没有可比性 —— 1000 U 的模拟仓对 92 U 的实盘，
-        差额永远是正的，那是资金差不是漏单。
-
-        锁定而不是只改一次数字：权益每轮都在变（浮盈），写死一个 92.63 之后
-        只要权益波动超过 1%，口径判断就会切回「模拟资金」，看起来像按钮失效。
-        锁定后每轮直接取最新权益，口径恒定。想手动填数字，编辑输入框即可解锁。
-        """
-        equity = float(self.rule.my_equity or 0.0)
-        if equity <= 0:
-            self.sim_summary.setText("读不到本程序权益，请先取一次数")
-            return
-        self._sim_pin_real = True
-        self.edit_sim_equity.setText(f"{equity:.2f}")
-        self._refresh_sim()
-
-    def _apply_sim_equity_input(self):
-        """输入框改的是「本金」。dry-run 下走重置（历史段保留），
-        实盘口径下输入框只是展示，改它没有意义。"""
-        text = self.edit_sim_equity.text().strip()
-        try:
-            value = float(text)
-        except ValueError:
-            self._refresh_sim()
-            return
-        if self.mode_box.currentText() != "dry-run":
-            self._refresh_sim()
-            return
-        self._set_sim_principal(value)
-
-    def _sim_unpin(self, *_):
-        """手动改资金 = 切回模拟口径。"""
-        if self._sim_pin_real:
-            self._sim_pin_real = False
-            self._refresh_sim()
-
-    def _symbol_steps(self, symbol: str) -> tuple[float, float]:
-        """(tick, step)。取不到就退回 0.01 / 0.001 —— 宁可粗一点，也别让
-        整张表因为一个品种的精度查不到就空白。"""
-        if symbol in self._sim_ticks:
-            return self._sim_ticks[symbol]
-        tick, step = 0.01, 0.001
-        try:
-            tick = self.executor.price_step_of(symbol) or tick
-        except Exception:
-            pass
-        try:
-            _, qp = self.broker.get_symbol_precision(symbol)
-            step = 10.0 ** (-qp)
-        except Exception:
-            pass
-        self._sim_ticks[symbol] = (tick, step)
-        return tick, step
-
-    # 旧名保留：面板里还有引用
-    _sim_step_of = _symbol_steps
-
-    def _note_capital_change(self, cap: float) -> None:
-        """额度变了就给净值曲线打一个水位。
-
-        **只认配置值变化，不认权益波动**：权益本身每轮都在动，按它
-        rebase 的话曲线永远只有一个点。第一次运行只记基准、不打水位。
-        """
-        if self.store is None:
-            return
-        try:
-            seen = self.store.get("pnl_cap", "")
-            if seen == "":
-                self.store.set("pnl_cap", f"{float(cap):g}")
-                return
-            if abs(float(seen) - float(cap)) > 1e-9:
-                self.store.set("pnl_cap", f"{float(cap):g}")
-                self.store.set("live_rebased_at", time.time())
-                self._pnl_curve = []
-                self.events.put(("log", "INFO",
-                                 "管理额度已变更，净值曲线从此刻重新起算"
-                                 "（历史快照保留在库里，不再混画一条线）"))
-        except (TypeError, ValueError, OSError):
-            pass
-
-    def _current_capital(self) -> str:
-        """当前跟单金额。全仓交给程序管理，恒为配置值（默认 0 = 全部权益）。"""
-        return norm_capital(self.cfg.get("managed_capital") or "0")
-
-    def _refresh_sim(self, *_):
-        fills = self._last_fills
-        wallet = (self.engine.lead_wallet or self.rule.lead_balance or 0.0)
-        real_eq_now = float(self.rule.my_equity or 0.0)
-        # 口径不只看「有没有点按实盘权益」：执行模式一旦不是 dry-run，
-        # 仓位就是真实仓位，再显示「模拟资金 1000」就是错的。
-        live_mode = self._sim_pin_real or self.mode_box.currentText() != "dry-run"
-        if live_mode:
-            equity = max(0.0, real_eq_now)
-            # 输入框在实盘口径下只做展示（本金由交易所决定）
-            self.edit_sim_equity.blockSignals(True)
-            self.edit_sim_equity.setText(f"{equity:.2f}")
-            self.edit_sim_equity.blockSignals(False)
-        else:
-            # dry-run：口径来自模拟账户，不是输入框的即时文本 ——
-            # 输入框只代表「本金」，净值还要加上已实现盈亏。
-            equity = max(0.0, self.sim_state()["equity"])
-            self.edit_sim_equity.blockSignals(True)
-            self.edit_sim_equity.setText(f"{self.sim_state()['principal']:g}")
-            self.edit_sim_equity.blockSignals(False)
-        if not fills or wallet <= 0 or equity <= 0:
-            # 没有带单员数据时摘要等待，但历史开单是本地记录，照常显示。
-            self._set_sim_trade_rows()
-            self.sim_summary.setText(
-                "等待数据 · 需要一次成功取数（带单员成交与余额）")
-            return
-        real_eq = float(self.rule.my_equity or 0.0)
-        # 口径由上一步算好的 live_mode 决定，不再靠数值接近去猜 —— 猜的后果
-        # 是权益波动 1% 就来回切换，用户看到的就是「刚开成实盘又变回模拟」。
-        base_name = "本程序权益" if live_mode else "模拟资金"
-        self.sim_title.setText("仓位对账 · 实盘口径" if live_mode
-                               else "仓位对账 · 模拟资金")
-        self.sim_eq_cap.setText("本程序权益" if live_mode else "模拟资金")
-        self.sim_help.setText(
-            f"应开数量按带单员持仓 ×（{base_name} ÷ 带单员余额）等比换算；"
-            f"待补差额 = 应开 − 已跟（正数还该补、负数超配），"
-            f"已跟按事件累计，手动平仓不减。")
-        sim = SimPortfolio(equity, self.rule.leverage)
-        res = sim.replay(fills, wallet,
-                         lambda s: self._sim_step_of(s)[0],
-                         lambda s: self._sim_step_of(s)[1],
-                         self.rule, marks=getattr(self, "_last_marks", {}))
-        # 用引擎线程取回来的那份持仓，不在界面线程再打一次网络
-        real = {}
-        for p in (self._last_positions or []):
-            qty = abs(float(p.get("quantity", 0) or 0))
-            px = abs(float(p.get("entry_price", 0) or 0))
-            real[p["symbol"]] = (qty, px, qty * px, p.get("side"))
-        real_eq = float(self.rule.my_equity or 0.0)
-
-        def share(notional: float) -> str:
-            """名义占本程序权益的比例，和带单员那列同一个口径。"""
-            return f"{notional / real_eq * 100:.1f}%" if real_eq > 0 else "—"
-
-        # 对账表已改为「历史开单」：下方只显示本账号（实盘 / 模拟仓）实际
-        # 下过的单，不掺带单员数据。带单员的应开/差额仍留在上方摘要里。
-        # 这里仍走一遍 legs 只为算 drift（真实持仓与账本不一致的提示）。
-        seen = set()
-        drift: list[str] = []
-        for leg in res.legs:
-            if leg.lead_notional <= 0:
-                continue
-            seen.add(leg.symbol)
-            r_qty, _px, r_notional, _sd = real.get(
-                leg.symbol, (0.0, 0.0, 0.0, None))
-            book = self.engine.filled_of(leg.symbol, leg.side)
-            manual = r_qty - book
-            if live_mode and abs(manual) > 1e-9 \
-                    and leg.symbol not in self.engine.pending:
-                drift.append(f"{leg.symbol} {'+' if manual > 0 else ''}"
-                             f"{manual:.6g}")
-        for symbol, (qty, px, notional, side) in real.items():
-            if symbol in seen or notional <= 0:
-                continue
-            if live_mode and symbol not in self.engine.pending:
-                drift.append(f"{symbol} +{qty:.6g}（带单员账本里没有）")
-
-        # 历史开单：本账号（实盘 / 模拟仓）实际下过的单。
-        self._set_sim_trade_rows()
-        used = res.margin_used(self.rule.leverage)
-        gap_note = ""
-        if not live_mode and real_eq > 0:
-            gap_note = (f" · ⚠ 实盘权益 {real_eq:.2f} U，与模拟资金差 "
-                        f"{abs(equity - real_eq):.2f} U，仅供参照")
-        # 两边总敞口放在同一行，比逐个品种看更快判断是否超配
-        lead_total = sum(l.lead_notional for l in res.legs)
-        mine_total = sum(v[2] for v in real.values())
-        lead_lev = f"{lead_total / wallet:.2f}×" if wallet > 0 else "—"
-        mine_lev = f"{mine_total / real_eq:.2f}×" if real_eq > 0 else "—"
-        if drift:
-            gap_note += (f" · 真实持仓与已跟账本不一致：{', '.join(drift[:4])}"
-                         "（手动平仓/加仓，不会被自动补回）")
-        # 逐仓预算占用 = 「最坏情况亏多少」。这是用户最关心的数字，
-        # 直接写在摘要里，不用去每行加总。
-        budget = float(getattr(self.engine, "margin_budget", 0.0) or 0.0)
-        used = 0.0
-        try:
-            used = self.engine.margin_used(self._last_positions or [])
-        except Exception:
-            used = 0.0
-        risk_note = ""
-        if budget > 0:
-            full = str(getattr(self.rule, "margin_type", "")).upper() != "ISOLATED"
-            if full:
-                # 全仓：保证金共享，「占用」不代表风险，要盯的是已亏多少。
-                used_all = 0.0
-                try:
-                    used_all = self.engine.loss_used(self._last_positions or [])
-                except Exception:
-                    used_all = 0.0
-                pct = used_all / budget * 100.0 if budget > 0 else 0.0
-                line = float(getattr(self.engine, "liq_guard_pct", 0) or 0)
-                risk_note = (f" · 份额 {budget:.2f} U · 累计亏损 {used_all:.2f} U"
-                             f"（{pct:.0f}%）· 止损线 {line:.0f}%")
-            else:
-                pct = (used / budget * 100.0) if budget > 0 else 0.0
-                risk_note = (f" · 额度 {budget:.2f} U · 同时爆仓最多亏 "
-                             f"{used:.2f} U（额度用 {pct:.0f}%）")
-        blocked = str(getattr(self.engine, "margin_blocked", "") or "")
-        if blocked:
-            risk_note += f" · ⚠ {blocked}"
-        self.sim_summary.setToolTip(
-            "总敞口 = 仓位名义 ÷ 余额，用来对比你和带单员的杠杆水平。")
-        self.sim_summary.setText(
-            f"{base_name} {equity:.2f} U · 带单员余额 {wallet:.2f} U · "
-            f"缩放 {equity / wallet:.6f} · 总敞口 带单员 {lead_lev} / "
-            f"本程序 {mine_lev} · "
-            f"{'应开' if live_mode else '模拟'}总名义 "
-            f"{res.total_notional:.2f} U · "
-            f"占用保证金 {used:.2f} U · 可用 {equity - used:.2f} U"
-            f"{risk_note}{gap_note}")
-
-    def _set_sim_trade_rows(self) -> None:
-        """把本账号的历史开单（实盘/模拟仓，按 mode 隔离）画进表格。"""
-        trades = (self._last_pnl or {}).get("trades") or []
-        rows: list[tuple[tuple, str]] = []
-        for t in trades:
-            rz = t.get("realized")
-            col = ""
-            if rz is not None:
-                col = "pos" if rz > 0 else ("neg" if rz < 0 else "")
-            rows.append(((
-                datetime.fromtimestamp(t["ts"]).strftime("%m-%d %H:%M:%S")
-                if t.get("ts") else "",
-                {"OPEN": "开仓", "CLOSE": "平仓",
-                 "CANCEL": "撤单"}.get(t.get("kind"), t.get("kind") or ""),
-                t.get("symbol") or "",
-                "多" if t.get("side") == "LONG" else "空",
-                "—" if not (t.get("qty") or 0) else _qty(t.get("qty")),
-                _price(t.get("price")),
-                "—" if rz is None else f"{rz:+.2f}"), col))
-        self._sim_rows = rows
-        self._render_sim()
-
-    def _render_sim(self):
-        t = self.theme.tokens()
-        self.tree_sim.setRowCount(len(self._sim_rows))
-        aligns = self.tree_sim._aligns
-        for r, (vals, role) in enumerate(self._sim_rows):
-            color = t.get(role) if role else None
-            for c, v in enumerate(vals):
-                self.tree_sim.setItem(
-                    r, c, self._mk_item(v, aligns[c], mono=c >= 2,
-                                        color=color))
-        # 列宽**固定**，不做自适应，也不按视口压缩：
-        # 压缩会把「带单员占比」「待补差额」这些表头和 9 位数字挤成「…」，
-        # 而按内容重排又会让点「重算」时整张表横向抖。
-        # 窗口放不下就横向滚动（ScrollBarAsNeeded），比截断更好读。
-
-    # ---------- 跟单盈亏 ----------
-    def _build_pnl_tab(self):
-        """盈亏页：净值曲线 + 持仓浮盈 + 平仓明细。
-
-        数据全部来自 state.db 的 `pnl_*` 三张表，按 `mode` 隔离 ——
-        dry-run 的持仓是 MemoryBroker 模拟出来的，和实盘混在一条曲线上
-        就是假数据，切模式时曲线必须重画而不是接上。
-        """
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(12, 10, 12, 10)
-        lay.setSpacing(8)
-
-        box, bl = card(14)
-        head = QHBoxLayout()
-        head.addWidget(label("跟单盈亏", "h2"))
-        head.addStretch(1)
-        self.pnl_span = QComboBox()
-        self.pnl_span.setFixedWidth(132)
-        for _cap, _days in (("最近 7 天", 7), ("最近 30 天", 30),
-                            ("最近 90 天", 90), ("最近 1 年", 365),
-                            ("全部", 0)):
-            self.pnl_span.addItem(_cap, _days)
-        self.pnl_span.setCurrentIndex(4)          # 默认「全部」
-        self.pnl_span.setToolTip(
-            "只筛显示区间，不删数据。区间内快照不足时会在下方注明"
-            "「程序只记录了 X 天」，不会拿更早的点冒充。")
-        self.pnl_span.currentIndexChanged.connect(
-            lambda *_: self._render_pnl(self._last_pnl))
-        head.addWidget(self.pnl_span)
-        head.addSpacing(8)
-        self.pnl_mode = label("", "caption")
-        head.addWidget(self.pnl_mode)
-        bl.addLayout(head)
-        bl.addSpacing(8)
-
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(10)
-        self.pnl_metrics: dict[str, QLabel] = {}
-        # 第一行：我方指标。第二行：带单员余额与盈亏（分开）。
-        for i, (key, cap) in enumerate(
-                (("net", "净值"), ("unreal", "浮动盈亏"),
-                 ("realized", "已实现盈亏"), ("total", "累计盈亏"),
-                 ("rate", "收益率"), ("mdd", "最大回撤"))):
-            cell = QWidget()
-            cl = QVBoxLayout(cell)
-            cl.setContentsMargins(0, 0, 0, 0)
-            cl.setSpacing(2)
-            cl.addWidget(label(cap, "caption"))
-            lab = label("-", "metric")
-            cl.addWidget(lab)
-            self.pnl_metrics[key] = lab
-            grid.addWidget(cell, 0, i)
-            grid.setColumnStretch(i, 1)
-        # 带单员：余额 / 盈亏分开，数值来自平台表现接口（不实时计算）。
-        lead_row = QHBoxLayout()
-        lead_row.setSpacing(14)
-        for key, cap in (("lead_bal", "带单员余额"),
-                         ("lead_pnl", "带单员盈亏"),
-                         ("lead_rate", "带单员收益率")):
-            cell = QWidget()
-            cl = QVBoxLayout(cell)
-            cl.setContentsMargins(0, 0, 0, 0)
-            cl.setSpacing(2)
-            cl.addWidget(label(cap, "caption"))
-            lab = label("-", "metric")
-            cl.addWidget(lab)
-            self.pnl_metrics[key] = lab
-            lead_row.addWidget(cell)
-        self.lead_period = QComboBox()
-        self.lead_period.addItems(["近 7 天", "近 30 天", "近 90 天", "近 1 年"])
-        self.lead_period.setItemData(0, "7D")
-        self.lead_period.setItemData(1, "30D")
-        self.lead_period.setItemData(2, "90D")
-        self.lead_period.setItemData(3, "365D")
-        self.lead_period.setCurrentIndex(1)
-        self.lead_period.setFixedWidth(96)
-        self.lead_period.currentIndexChanged.connect(self._on_lead_period)
-        lead_row.addWidget(self.lead_period)
-        lead_row.addStretch(1)
-        grid.addLayout(lead_row, 1, 0, 1, 5)
-        bl.addLayout(grid)
-        bl.addSpacing(6)
-        self.pnl_note = label("", "help")
-        self.pnl_note.setWordWrap(True)
-        self.pnl_note.setFixedHeight(
-            self.pnl_note.fontMetrics().lineSpacing() * 2 + 6)
-        bl.addWidget(self.pnl_note)
-        lay.addWidget(box)
-
-        self.pnl_curve = EquityCurve()
-        # 曲线 2 : 持仓 3 : 成交明细 4。曲线原来占 3，两张表各 2，
-        # 760 高的窗口里每张表只剩三行，明细看着像被压扁的。
-        lay.addWidget(self.pnl_curve, 2)
-
-        # 两张表上下排，不并排：并排时左右各只有 300 多像素，7 列宽度
-        # 放不下就会出横向滚动条，数字全被挤成「…」。
-        # 表头标题 + 一句提示位：挂单没成交时本表为空（真实持仓=0），
-        # 但用户会以为「没跟」。这里明确提示已挂几笔未成交单，去哪看。
-        _pos_head = QHBoxLayout()
-        _pos_head.setSpacing(8)
-        _pos_head.addWidget(label("当前持仓浮盈", "caption"))
-        self.pnl_pos_hint = label("", "caption")
-        self.pnl_pos_hint.setWordWrap(True)
-        _pos_head.addWidget(self.pnl_pos_hint)
-        _pos_head.addStretch(1)
-        lay.addLayout(_pos_head)
-        # 9 列，不带「名义」：窗口宽 1180 时表格区只有 ~810px，
-        # 塞 10 列会把「爆仓价」挤成 `64986.86...`。名义进 tooltip。
-        self.tree_pnl_pos = self._table(
-            ("品种", "方向", "数量", "开仓价", "标记价", "爆仓价",
-             "距爆仓", "爆仓亏损", "浮盈"),
-            (92, 40, 74, 88, 88, 88, 72, 86, 86),
-            (Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignRight, Qt.AlignRight,
-             Qt.AlignRight, Qt.AlignRight, Qt.AlignRight, Qt.AlignRight,
-             Qt.AlignRight),
-            stretch_last=True)
-        # 概览页整体放进滚动区，表格不再靠 stretch 分配剩余空间 ——
-        # 直接给「N 行」的固定高度，10 条明细就是 10 行，不用把窗口拉高。
-        self.tree_pnl_pos.setFixedHeight(34 + 5 * 32 + 2)
-        lay.addWidget(self.tree_pnl_pos)
-
-        # 手动干预。平掉的仓位不会被补回来（引擎按事件记账），
-        # 所以这里可以放心做「平一半 / 全平 / 自定义数量」。
-        act = QHBoxLayout()
-        act.setSpacing(8)
-        self.btn_close_sel = QPushButton("平选中")
-        self.btn_close_all = QPushButton("一键全平")
-        self.btn_close_custom = QPushButton("部分平仓…")
-        for b, w in ((self.btn_close_sel, 96), (self.btn_close_all, 104),
-                     (self.btn_close_custom, 112)):
-            b.setFixedWidth(w)
-            b.setMinimumHeight(30)
-            act.addWidget(b)
-        # clicked 会发 checked=False；不能直接连到带 ratio 默认参数的方法，
-        # 否则 False 会覆盖 ratio=1.0，平仓量被算成 0。用 lambda 吞掉它。
-        self.btn_close_sel.clicked.connect(lambda: self._close_selected())
-        self.btn_close_all.clicked.connect(self._close_all_positions)
-        self.btn_close_custom.clicked.connect(self._close_custom)
-        self._manual_hint = label("平仓只影响本程序这一笔，不会影响带单员",
-                                  "help")
-        act.addWidget(self._manual_hint)
-        act.addStretch(1)
-        lay.addLayout(act)
-
-        # 概览与「仓位对账」合成一个 tab 的两个子页：
-        # 上面看盈亏，切一格看「应开 / 实开」的差值，符合「一个仓位页」
-        # 的心智，不再让人在两个 tab 之间来回跳。
-        # 概览内容比一屏高（曲线 + 两张表），外面套一层滚动区：
-        # 表格拿固定高度，窗口矮的时候整体上下滑，而不是把表格压成三行。
-        overview = QScrollArea()
-        overview.setWidgetResizable(True)
-        overview.setFrameShape(QFrame.NoFrame)
-        overview.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        overview.setWidget(page)
-
-        self.pnl_tabs = QTabWidget()
-        self.pnl_tabs.setDocumentMode(True)
-        self.pnl_tabs.addTab(overview, "概览")
-        self.pnl_tabs.addTab(self._build_lead_pos_page(), "交易员仓位")
-        self.pnl_tabs.addTab(self._build_sim_page(), "仓位对账")
-        outer = QWidget()
-        ol = QVBoxLayout(outer)
-        ol.setContentsMargins(0, 0, 0, 0)
-        ol.addWidget(self.pnl_tabs)
-        self.nb.addTab(outer, "跟单盈亏")
-
-    # ---------- 手动干预 ----------
-    def _selected_symbol(self, tree) -> str:
-        row = tree.currentRow()
-        if row < 0:
-            return ""
-        item = tree.item(row, 0)
-        return item.text().strip() if item else ""
-
-    def _is_managed_symbol(self, symbol: str) -> bool:
-        """账本里有没有跟过这个品种；查不到按「没跟过」处理，
-        宁可多弹一次确认，也别默默平掉用户自己的仓。"""
-        try:
-            filled = getattr(self.engine, "filled", {}) or {}
-            return any(k[0] == symbol and float(v) > 0
-                       for k, v in filled.items())
-        except Exception:
-            return False
-
-    def _confirm_unmanaged(self, symbol: str) -> bool:
-        """单笔平仓时，账本外的仓位要先问一句。一键全平不走这里。"""
-        if self._is_managed_symbol(symbol):
-            return True
-        return QMessageBox.question(
-            self, "确认平掉手动仓",
-            f"{symbol} 这一笔不是本程序跟单开的，账本里没有记录。\n"
-            "确认要平掉你自己持有的这一仓吗？\n"
-            "只平这个品种，其他仓位不动；「一键全平」仍只平本程序跟过的仓。",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No) == QMessageBox.Yes
-
-    def _confirm_live(self, what: str) -> bool:
-        """实盘要二次确认；dry-run / testnet 直接做。"""
-        if self.mode_box.currentText() != "live":
-            return True
-        return QMessageBox.question(
-            self, "确认实盘操作",
-            f"即将在实盘账户{what}。\n这一步会真实下单，确定吗？",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No) == QMessageBox.Yes
-
-    def _manual_async(self, fn, what: str) -> None:
-        """网络请求放后台线程；完成后主动刷新一次界面，不等下一轮轮询。"""
-        if not self._confirm_live(what):
-            return
-
-        def work():
-            try:
-                ok, msg = fn()
-            except Exception as e:
-                ok, msg = False, f"{what}失败：{type(e).__name__}: {e}"
-            self.events.put(("log", "INFO" if ok else "ERROR", msg))
-            # 追单/平仓改了引擎与交易所状态，但挂单表/持仓表只在快照时重绘。
-            # 这里主动请求一次刷新，否则用户要等下一轮轮询、或切个页面才看到
-            # 变化 —— 感觉就是「点了没反应」。失败也刷：全平可能部分成功。
-            self.events.put(("refresh_ui",))
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def _cancel_selected_pending(self):
-        symbol = self._selected_symbol(self.tree_pending)
-        if not symbol:
-            self._log("WARN", "先在挂单表里选一行再撤")
-            return
-        self._manual_async(lambda: self.engine.cancel_entry(symbol),
-                           f"撤销 {symbol} 的入场挂单")
-
-    def _chase_selected_pending(self):
-        symbol = self._selected_symbol(self.tree_pending)
-        if not symbol:
-            self._log("WARN", "先在挂单表里选一行再追单")
-            return
-        self._manual_async(lambda: self.engine.chase_entry(symbol),
-                           f"市价追单 {symbol}")
-
-    def _close_selected(self, ratio: float = 1.0):
-        symbol = self._selected_symbol(self.tree_pnl_pos)
-        if not symbol:
-            self._log("WARN", "先在持仓表里选一个品种再平")
-            return
-        if not self._confirm_unmanaged(symbol):
-            return
-        self._manual_async(
-            lambda: self.engine.close_manual(symbol, ratio=ratio,
-                                             allow_unmanaged=True),
-            f"平掉 {symbol} 的仓位")
-
-    def _close_all_positions(self):
-        rows = (self._last_pnl or {}).get("pos_rows") or []
-        symbols = [r.get("symbol") for r in rows if r.get("symbol")]
-        if not symbols:
-            self._log("WARN", "当前没有持仓")
-            return
-        # 一键全平现在也覆盖账本外的手动仓，先把范围说清楚再动手。
-        if QMessageBox.question(
-                self, "确认一键全平",
-                f"将平掉概览里全部 {len(symbols)} 个品种的仓位，"
-                "包括不是本程序跟单开的手动仓。\n"
-                "只处理表格里列出的品种，账户里其他仓位不动。确定吗？",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No) != QMessageBox.Yes:
-            return
-
-        def run():
-            done, fails = [], []
-            for sym in symbols:
-                ok, msg = self.engine.close_manual(sym, ratio=1.0,
-                                                   allow_unmanaged=True)
-                (done if ok else fails).append(msg)
-            if not done:
-                return False, "全平失败：" + "；".join(fails[:3])
-            tail = f"；失败 {len(fails)} 笔：{fails[0]}" if fails else ""
-            return True, f"已全平 {len(done)} 个品种{tail}"
-
-        self._manual_async(run, f"一键平掉 {len(symbols)} 个品种")
-
-    def _close_custom(self):
-        symbol = self._selected_symbol(self.tree_pnl_pos)
-        if not symbol:
-            self._log("WARN", "先在持仓表里选一个品种再平")
-            return
-        have = 0.0
-        for r in (self._last_pnl or {}).get("pos_rows") or []:
-            if r.get("symbol") == symbol:
-                have = float(r.get("qty") or 0.0)
-                break
-        if have <= 0:
-            self._log("WARN", f"{symbol} 当前没有持仓")
-            return
-        qty, ok = QInputDialog.getDouble(
-            self, "平仓数量", f"{symbol} 当前持有 {have:g} 张，平掉多少：",
-            have / 2.0, 0.0, have, 6)
-        if not ok or qty <= 0:
-            return
-        if not self._confirm_unmanaged(symbol):
-            return
-        self._manual_async(
-            lambda: self.engine.close_manual(symbol, qty=qty,
-                                             allow_unmanaged=True),
-            f"平掉 {symbol} 的 {qty:g} 张")
-
-    def _render_pnl(self, pnl: dict | None):
-        pnl = pnl or {}
-        # 让「历史开单」等依赖 pnl.trades 的视图拿到同一份数据；
-        # 真实运行时 _render_snapshot 已先设过 _last_pnl，这里幂等。
-        self._last_pnl = pnl
-        tok = self.theme.tokens()
-        curve = pnl.get("curve") or []
-        # 周期筛选：只影响显示与区间统计，不动库里的数据。
-        # 程序跑不满这个周期时如实说明覆盖了多少天，不拿更早的点凑数。
-        days = int(self.pnl_span.currentData() or 0)
-        span_note = ""
-        if days and curve:
-            stamped = [p for p in curve if p.get("ts")]
-            if stamped:
-                span_days = (stamped[-1]["ts"] - stamped[0]["ts"]) / 86400.0
-                cut = time.time() - days * 86400.0
-                curve = [p for p in stamped if p["ts"] >= cut]
-                if span_days < days:
-                    span_note = f" · 程序只记录了 {span_days:.1f} 天数据"
-                elif len(curve) < 2:
-                    span_note = " · 该区间内没有成交或权益变化，曲线不足两点"
-        # 曲线画净值：钱包余额 + 浮动盈亏。只画余额的话，一次平仓会让曲线
-        # 凭空下蹲（浮盈消失、钱进了钱包），看着像亏了。
-        self.pnl_curve.set_data(
-            [(p.get("ts") or 0.0,
-              (p.get("equity") or 0.0) + (p.get("unreal") or 0.0))
-             for p in curve], tok)
-        st = curve_stats(curve)
-        realized = float(pnl.get("realized") or 0.0)
-        # 累计盈亏 = 区间净值变化。净值（钱包 + 浮盈）里已经含了已实现，
-        # 再叠加一次 `realized` 就是双算 —— 之前那版就多算了一遍。
-        total = st["pnl"] if st["n"] else 0.0
-        mode = pnl.get("mode") or "dry-run"
-        self.pnl_mode.setText(
-            {"dry-run": "模拟盘 · 不入实盘账",
-             "testnet": "测试网", "live": "实盘"}.get(mode, mode))
-
-        def put(key: str, text: str, val: float | None = None):
-            lab = self.pnl_metrics[key]
-            lab.setText(text)
-            if val is not None:
-                lab.setProperty("role", "pos" if val > 0 else
-                                ("neg" if val < 0 else ""))
-                repolish(lab)
-
-        put("net", f"{st['last']:.2f}" if st["n"] else "-")
-        put("unreal", f"{(pnl.get('unreal') or 0.0):+.2f}",
-            float(pnl.get("unreal") or 0.0))
-        put("realized", f"{realized:+.2f}", realized)
-        put("total", f"{total:+.2f}" if st["n"] else "-",
-            total if st["n"] else None)
-        # 收益率：当前显示区间的净值变化率（跟随上方周期下拉）。
-        rate = float(st.get("pnl_pct") or 0.0) if st["n"] else 0.0
-        put("rate", f"{rate:+.2f}%" if st["n"] else "-", rate)
-        put("mdd", f"{st['mdd']:.2f} ({st['mdd_pct']:.1f}%)" if st["n"] else "-")
-        # 带单员：余额、盈亏、收益率三列，数值来自平台 performance 接口
-        # （不自己算）；周期由右侧下拉选，7D/30D/90D/365D。
-        lw = float(curve[-1].get("lead_wallet") or 0.0) if curve else 0.0
-        put("lead_bal", f"{lw:,.0f}" if lw > 0 else "-")
-        perf = getattr(self, "_lead_perf", {}) or {}
-        if perf and perf.get("pnl") is not None:
-            lpnl = float(perf.get("pnl") or 0.0)
-            roi = float(perf.get("roi") or 0.0)
-            put("lead_pnl", f"{lpnl:+,.0f}", lpnl)
-            put("lead_rate", f"{roi:+.2f}%", roi)
-            self.pnl_metrics["lead_rate"].setToolTip(
-                f"最大回撤 {float(perf.get('mdd') or 0):.2f}% · "
-                f"胜率 {float(perf.get('winRate') or 0):.1f}% · "
-                f"交易 {int(perf.get('totalOrder') or 0)} 笔")
-        else:
-            put("lead_pnl", "-")
-            put("lead_rate", "-")
-
-        # 模拟盘把「本金 / 本期 / 历史段」写清楚：改本金不等于清零，
-        # 之前的收益记在历史段里，收益率的分子分母都对得上。
-        sim_clause = ""
-        if mode == "dry-run":
-            sim = self.sim_state()
-            sim_clause = (f" ｜ 模拟账户 本金 {sim['principal']:.2f} U · "
-                          f"本期 {sim['since']:+.2f} U"
-                          f"（{sim['since'] / sim['principal'] * 100:+.2f}%）"
-                          f" · 历史段 {sim['carried']:+.2f} U")
-        if st["n"]:
-            self.pnl_note.setText(
-                f"记录 {st['n']} 个快照 · 期初 {st['first']:.2f} → 现 "
-                f"{st['last']:.2f} · 区间 {st['pnl_pct']:+.2f}% · "
-                f"峰值 {st['peak']:.2f}。区间盈亏按净值算（已含已实现），"
-                f"不重复叠加。"
-                + span_note + sim_clause)
-        else:
-            self.pnl_note.setText(
-                "还没有快照。开始轮询后按「成交 / 权益变化 / 15 分钟锚点」"
-                "记录；dry-run 与实盘分开存，切模式不会串数据。"
-                + span_note)
-
-        rows = pnl.get("pos_rows") or []
-        self.tree_pnl_pos.setRowCount(len(rows))
-        # 本表只显示「已成交的真实持仓」。挂单还没成交时这里是空的，
-        # 但用户会误以为没跟 —— 明确提示已挂几笔、去哪个页看。
-        if hasattr(self, "pnl_pos_hint"):
-            pend_n = len(getattr(self.engine, "pending", {}) or {}) \
-                if hasattr(self, "engine") else 0
-            if not rows and pend_n:
-                self.pnl_pos_hint.setText(
-                    f"（真实持仓为空：已挂 {pend_n} 笔限价单等成交，"
-                    f"见「未成交挂单」页）")
-                self.pnl_pos_hint.setProperty("role", "warn")
-            else:
-                self.pnl_pos_hint.setText("")
-                self.pnl_pos_hint.setProperty("role", "")
-            repolish(self.pnl_pos_hint)
-        aligns = self.tree_pnl_pos._aligns
-        for r, p in enumerate(rows):
-            v = float(p.get("unreal") or 0.0)
-            col = tok["POS"] if v > 0 else (tok["NEG"] if v < 0 else None)
-            liq = float(p.get("liq") or 0.0)
-            dist = float(p.get("liq_dist") or 0.0)
-            loss = float(p.get("liq_loss") or 0.0)
-            cells = [p.get("symbol", ""), "多" if p.get("side") == "LONG"
-                     else "空", _qty(p.get("qty") or 0.0),
-                     _price(p.get("entry")),
-                     _price(p.get("mark")),
-                     _price(liq),
-                     f"{dist:.1f}%" if liq > 0 else "—",
-                     f"-{loss:.2f}", f"{v:+.2f}"]
-            for c, text in enumerate(cells):
-                item = self._mk_item(
-                    text, aligns[c], mono=c >= 2,
-                    color=col if c == 8 else
-                    (tok["NEG"] if c == 6 and 0 < dist < 10 else None))
-                if c in (5, 6, 7):
-                    item.setToolTip(
-                        f"逐仓强平价 {liq:.8g}（交易所值优先，拿不到才用公式估）\n"
-                        f"当前标记价 {float(p.get('mark') or 0):.8g}\n"
-                        f"还有 {dist:.2f}% 空间\n"
-                        f"被扫到就亏 {loss:.2f} U（= 该仓位的逐仓保证金，"
-                        f"{int(p.get('leverage') or 0)}x）\n"
-                        f"占用名义 {float(p.get('notional') or 0):.2f} U\n"
-                        "逐仓保证金在开仓时锁定，所以这个亏损额不随价格变化")
-                self.tree_pnl_pos.setItem(r, c, item)
-
-        # 平仓/撤单明细已移到独立的「成交事件」页，概览不再重复展示。
-
-    def _build_pending_tab(self):
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(12, 10, 12, 10)
-        lay.setSpacing(8)
-        self.pending_summary = label("当前无未成交挂单")
-        lay.addWidget(self.pending_summary)
-        lay.addWidget(hline())
-        self.tree_pending = self._table(
-            ("品种", "方向", "数量", "挂单价", "杠杆", "已挂秒", "模式"),
-            (120, 60, 95, 120, 55, 85, 105),
-            (Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignRight, Qt.AlignRight,
-             Qt.AlignRight, Qt.AlignRight, Qt.AlignLeft))
-        lay.addWidget(self.tree_pending, 1)
-
-        prow = QHBoxLayout()
-        prow.setSpacing(8)
-        self.btn_cancel_pending = QPushButton("撤销选中挂单")
-        self.btn_cancel_pending.setFixedWidth(132)
-        self.btn_cancel_pending.setMinimumHeight(30)
-        self.btn_cancel_pending.clicked.connect(self._cancel_selected_pending)
-        prow.addWidget(self.btn_cancel_pending)
-        self.btn_chase_pending = QPushButton("市价追单")
-        self.btn_chase_pending.setFixedWidth(104)
-        self.btn_chase_pending.setMinimumHeight(30)
-        self.btn_chase_pending.setToolTip(
-            "撤掉这张限价单，按当前市价把同样数量追进去。\n"
-            "适合行情一路走掉、更优价等不到的情况。")
-        self.btn_chase_pending.clicked.connect(self._chase_selected_pending)
-        prow.addWidget(self.btn_chase_pending)
-        prow.addWidget(label("改「更优幅度」不会改已挂的单；追单=不等了，按现价成交",
-                             "help"))
-        prow.addStretch(1)
-        lay.addLayout(prow)
-        self.nb.addTab(page, "未成交挂单")
-
-    def _build_log_tab(self):
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(12, 10, 12, 10)
-        lay.setSpacing(8)
-
-        filt = QHBoxLayout()
-        filt.setSpacing(6)
-        filt.addWidget(label("级别", "caption"))
-        self.log_level = ComboBox()
-        self.log_level.addItems(["ALL", "INFO", "WARN", "ERROR", "ACTION"])
-        self.log_level.setFixedWidth(100)
-        self.log_level.currentTextChanged.connect(lambda _: self._redraw_log())
-        self._combos["log_level"] = self.log_level
-        filt.addWidget(self.log_level)
-        filt.addSpacing(10)
-        filt.addWidget(label("关键字", "caption"))
-        self.log_search = QLineEdit()
-        self.log_search.setFixedWidth(200)
-        self.log_search.textChanged.connect(lambda _: self._redraw_log())
-        filt.addWidget(self.log_search)
-        filt.addStretch(1)
-        clear_btn = QPushButton("清空日志")
-        clear_btn.setFixedWidth(92)
-        clear_btn.clicked.connect(self.clear_log)
-        filt.addWidget(clear_btn)
-        lay.addLayout(filt)
-        lay.addWidget(hline())
-
-        self.tree_log = self._table(
-            ("时间", "级别", "事件"), (85, 82, 620),
-            (Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignLeft))
-        lay.addWidget(self.tree_log, 1)
-        lay.addWidget(hline())
-        self.log_status = label("", "caption")
-        lay.addWidget(self.log_status)
-        self.nb.addTab(page, "事件日志")
-
-    def _build_config_tab(self):
-        area, host = scroll_host()
-        lay = QVBoxLayout(host)
-        lay.setContentsMargins(12, 12, 12, 12)
-        lay.setSpacing(10)
-
-        def make_card(title: str, sub: str) -> QVBoxLayout:
-            box, bl = card(14)
-            bl.addWidget(label(title, "section"))
-            bl.addSpacing(6)
-            help_lab = label(sub, "help")
-            help_lab.setWordWrap(True)
-            bl.addWidget(help_lab)
-            bl.addSpacing(12)
-            lay.addWidget(box)
-            return bl
-
-        self._build_account_into(lay)
-        self._config_lay = lay
-
-        lead = make_card(
-            "跟单目标",
-            "币安带单本链接里的纯数字 portfolioId。")
-        row = QHBoxLayout()
-        row.setSpacing(10)
-        self.edit_pid = QLineEdit(str(self.cfg["portfolio_id"]))
-        self.edit_pid.setFont(NUM_FONT)
-        self.edit_pid.setFixedWidth(230)
-        self._inputs["portfolio_id"] = self.edit_pid
-        row.addWidget(self.edit_pid)
-        apply_btn = QPushButton("应用并重置水位")
-        apply_btn.setProperty("role", "accent")
-        apply_btn.setFixedWidth(146)
-        apply_btn.clicked.connect(self._apply_lead)
-        row.addWidget(apply_btn)
-        row.addStretch(1)
-        lead.addLayout(row)
-        lead.addSpacing(12)
-        self._lead_label = label(f"当前：{self.cfg['portfolio_id']}", "caption")
-        lead.addWidget(self._lead_label)
-        lead.addSpacing(6)
-        note = label("换人后清空去重水位并重新建立基线，不会补开新目标的历史单；"
-                     "我账户里已有的挂单继续由引擎管理。", "help")
-        note.setWordWrap(True)
-        lead.addWidget(note)
-
-        freq = make_card(
-            "抓数频率",
-            "每 N 秒拉一次全量成交历史。币安对 trade-history 有 11012005 限流，"
-            "太快反而拿不到数据；接口忙时程序会自动退避重连，事件靠全量历史补回。")
-        frow = QHBoxLayout()
-        frow.setSpacing(8)
-        self.edit_poll = QLineEdit(str(self.cfg["poll_interval_s"]))
-        self.edit_poll.setFont(NUM_FONT)
-        self.edit_poll.setFixedWidth(72)
-        self._inputs["poll_interval_s"] = self.edit_poll
-        frow.addWidget(self.edit_poll)
-        frow.addWidget(label("秒 · 最小 5 秒 · 保存后立即生效", "caption"))
-        frow.addStretch(1)
-        save_freq = QPushButton("保存")
-        save_freq.setFixedWidth(84)
-        save_freq.clicked.connect(self._save_config)
-        frow.addWidget(save_freq)
-        freq.addLayout(frow)
-
-        logc = make_card(
-            "事件日志",
-            "日志保留条数，改动在下次启动生效。")
-        lrow = QHBoxLayout()
-        lrow.setSpacing(8)
-        self.edit_rows = QLineEdit(str(self.cfg["log_max_rows"]))
-        self.edit_rows.setFont(NUM_FONT)
-        self.edit_rows.setFixedWidth(72)
-        self._inputs["log_max_rows"] = self.edit_rows
-        lrow.addWidget(self.edit_rows)
-        lrow.addWidget(label("条 · 最小 100", "caption"))
-        lrow.addStretch(1)
-        save_rows = QPushButton("保存")
-        save_rows.setFixedWidth(84)
-        save_rows.clicked.connect(self._save_config)
-        lrow.addWidget(save_rows)
-        logc.addLayout(lrow)
-
-        run = make_card("运行方式", "开机自启：登录后自动打开并开始轮询。")
-        self.cb_autostart = QCheckBox("开机自启")
-        self.cb_autostart.setChecked(bool(self.cfg["autostart"]))
-        self._checks["autostart"] = self.cb_autostart
-        run.addWidget(self.cb_autostart)
-        run.addSpacing(6)
-        self.cb_auto_poll = QCheckBox("启动后自动开始轮询")
-        self.cb_auto_poll.setChecked(bool(self.cfg["auto_poll"]))
-        self._checks["auto_poll"] = self.cb_auto_poll
-        run.addWidget(self.cb_auto_poll)
-        run.addSpacing(6)
-        self.cb_keep_awake = QCheckBox("轮询期间阻止系统睡眠（允许息屏）")
-        self.cb_keep_awake.setChecked(bool(self.cfg["keep_awake"]))
-        self._checks["keep_awake"] = self.cb_keep_awake
-        run.addWidget(self.cb_keep_awake)
-        run.addSpacing(6)
-        self.cb_rebalance = QCheckBox("每轮对账补差（漏单自愈）")
-        self.cb_rebalance.setChecked(bool(self.cfg["rebalance"]))
-        self._checks["rebalance"] = self.cb_rebalance
-        run.addWidget(self.cb_rebalance)
-        run.addSpacing(10)
-        srow = QHBoxLayout()
-        srow.setSpacing(8)
-        srow.addWidget(label("涨跌配色", "caption"))
-        self.scheme_box = QComboBox()
-        self.scheme_box.setFixedWidth(176)
-        # 显示用直观中文，内部仍存 binance/cn（兼容已有配置与自检）。
-        # binance = 绿涨红跌，cn = 红涨绿跌（相反）。
-        self.scheme_box.addItem("绿涨红跌", "binance")
-        self.scheme_box.addItem("红涨绿跌", "cn")
-        _cur_scheme = str(self.cfg.get("color_scheme", "binance"))
-        self.scheme_box.setCurrentIndex(
-            1 if _cur_scheme.lower() == "cn" else 0)
-        self._combos["color_scheme"] = self.scheme_box
-        srow.addWidget(self.scheme_box)
-        srow.addStretch(1)
-        run.addLayout(srow)
-        run.addSpacing(10)
-        # 界面语言：zh / en。内部值保持 zh/en（与配置契约一致）。
-        lang_row = QHBoxLayout()
-        lang_row.setSpacing(8)
-        lang_row.addWidget(label("界面语言", "caption"))
-        self.lang_box = QComboBox()
-        self.lang_box.setFixedWidth(176)
-        self.lang_box.addItem("中文", "zh")
-        self.lang_box.addItem("English", "en")
-        self.lang_box.setCurrentIndex(
-            1 if str(self.cfg.get("language", "zh")).lower() == "en" else 0)
-        self._combos["language"] = self.lang_box
-        lang_row.addWidget(self.lang_box)
-        lang_row.addStretch(1)
-        run.addLayout(lang_row)
-        run.addSpacing(10)
-        row2 = QHBoxLayout()
-        row2.addStretch(1)
-        save_run = QPushButton("保存")
-        save_run.setFixedWidth(84)
-        save_run.clicked.connect(self._save_config)
-        row2.addWidget(save_run)
-        run.addLayout(row2)
-
-        lay.addStretch(1)
-        self.nb.addTab(area, "运行配置")
-
-    def _build_announce_tab(self):
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(12, 10, 12, 10)
-        lay.setSpacing(8)
-
-        head = QHBoxLayout()
-        head.setSpacing(10)
-        head.addWidget(label("带单员操作播报", "caption"))
-        self.cb_sound = QCheckBox("声音提示")
-        self.cb_sound.setChecked(bool(self.cfg["sound_enabled"]))
-        self._checks["sound_enabled"] = self.cb_sound
-        head.addWidget(self.cb_sound)
-        test_sound = QPushButton("试听")
-        test_sound.setFixedWidth(56)
-        test_sound.clicked.connect(self._play_sound)
-        head.addWidget(test_sound)
-        head.addStretch(1)
-        clear_btn = QPushButton("清空播报")
-        clear_btn.setFixedWidth(92)
-        clear_btn.clicked.connect(self.clear_announce)
-        head.addWidget(clear_btn)
-        lay.addLayout(head)
-        lay.addWidget(hline())
-
-        self.announce_text = QTextEdit()
-        self.announce_text.setReadOnly(True)
-        self.announce_text.setFont(QFont(MONO_FAMILY, 9))
-        self.announce_text.setLineWrapMode(QTextEdit.WidgetWidth)
-        lay.addWidget(self.announce_text, 1)
-        self.nb.addTab(page, "操作播报")
-
-    # ---------- 主题 ----------
     def _sync_theme_button(self):
-        self.theme_btn.setText("深色模式" if self.theme.current == "light"
-                               else "浅色模式")
+        light = self.theme.current == "light"
+        self.theme_btn.setIcon(icon("moon" if light else "sun", CURRENT["MUTED"]))
+        self.theme_btn.setToolTip("深色模式" if light else "浅色模式")
+        self.theme_btn.setAccessibleName(self.theme_btn.toolTip())
+        self.terminal.toggle.setIcon(icon("panel", CURRENT["MUTED"]))
+        self.navigation.update()
 
     def _toggle_theme(self):
         name = "light" if self.theme.current == "dark" else "dark"
@@ -2554,20 +1076,6 @@ class App(QMainWindow):
         tmp.replace(CONFIG_FILE)
 
     # ---------- 无边框窗口 ----------
-    def _apply_frame_shadow(self):
-        """给无边框窗口补回 DWM 投影。
-
-        句柄要等窗口真正创建才有效，所以排到 show 之后调。
-        """
-        try:
-            hwnd = int(self.winId())
-        except (TypeError, ValueError):
-            return
-        state = apply_frame_shadow(hwnd)
-        if state.startswith("fail") and state != getattr(self, "_frame_state", None):
-            self._log("WARN", f"窗口投影设置失败：{state}")
-        self._frame_state = state
-
     def _sync_max_button(self):
         self.btn_max.set_kind("restore" if self.isMaximized() else "max")
 
@@ -2589,20 +1097,25 @@ class App(QMainWindow):
         user32.GetWindowRect(hwnd, ctypes.byref(rect))
         x = (msg.pt.x - rect.left) / dpr
         y = (msg.pt.y - rect.top) / dpr
+        return self._local_hit(x, y)
+
+    def _local_hit(self, x, y):
         w, h = self.width(), self.height()
         m = RESIZE_MARGIN
 
         # 四边四角：最大化时不留热区，否则边缘点不到任务栏
-        if not self.isMaximized():
+        if not self.square_frame():
             left, right = x < m, x >= w - m
             top, bottom = y < m, y >= h - m
-            if top and left:
+            # 透明尖角收不到鼠标事件，沿弧线两侧扩大斜向缩放范围。
+            corner = self.radius
+            if (top or left) and x < corner and y < corner:
                 return HTTOPLEFT
-            if top and right:
+            if (top or right) and x >= w - corner and y < corner:
                 return HTTOPRIGHT
-            if bottom and left:
+            if (bottom or left) and x < corner and y >= h - corner:
                 return HTBOTTOMLEFT
-            if bottom and right:
+            if (bottom or right) and x >= w - corner and y >= h - corner:
                 return HTBOTTOMRIGHT
             if left:
                 return HTLEFT
@@ -2615,8 +1128,8 @@ class App(QMainWindow):
 
         # 标题栏：空白处当标题栏用（拖动 / 双击最大化 / 右键系统菜单），
         # 按钮上必须还给 Qt，否则按下会变成拖窗口。
-        if y < TITLEBAR_H:
-            child = self.titlebar.childAt(int(x), int(y))
+        if y < self.titlebar.y() + TITLEBAR_H:
+            child = self.titlebar.childAt(int(x) - self.titlebar.x(), int(y) - self.titlebar.y())
             if isinstance(child, QPushButton):
                 return HTCLIENT
             return HTCAPTION
@@ -2693,8 +1206,6 @@ class App(QMainWindow):
 
     def showEvent(self, event):
         super().showEvent(event)
-        # 句柄要等窗口真正创建才有效，排到事件循环末尾再补投影
-        QTimer.singleShot(0, self._apply_frame_shadow)
         self._sync_max_button()
 
     def changeEvent(self, event):
@@ -2707,6 +1218,7 @@ class App(QMainWindow):
     def _recolor(self):
         self._render_fills()
         self._render_sim()
+        self._draw_checks()
         self._render_lead_pos()
         self._render_pnl(getattr(self, "_last_pnl", {}))
         self._render_pending()
@@ -2749,12 +1261,13 @@ class App(QMainWindow):
             better_price_enabled=self.cfg["better_price_enabled"],
             leverage=int(float(self.cfg.get("leverage") or 20)))
         # 超龄开仓信号不跟：避免拿几小时前的价格挂限价。
-        self.rule.signal_max_age_s = 900
+        self.rule.signal_max_age_s = parse_age_limit(self.cfg["signal_max_age_s"])
         # 入场限价单不自动撤：更优价本来就是「等他回到更好的位置」，
         # 撤了就等于主动放弃这一单。只有他平仓才会撤。
         self.rule.entry_timeout_s = 0
         # auto_fill=False：dry-run 也要按真实撮合语义走 ——
         # 限价单挂上去，只有标记价真的穿到限价才成交。
+        self._broker_epoch = self._shown_epoch = 0
         self._broker_sig: tuple | None = ("dry-run", "", "")
         self.broker = MemoryBroker(unfilled=False, auto_fill=False)
         self._restore_sim_broker()
@@ -2796,15 +1309,16 @@ class App(QMainWindow):
         self.engine = CopyEngine(self.executor, self.rule,
                                  store=self.store,
                                  portfolio_id=self.cfg["portfolio_id"])
-        # 引擎 _restore 已把跟单开关归到「只监控」：按钮同步显示「开始跟单」，
+        # 引擎 _restore 已把跟单开关归到「只监控」：按钮同步显示「检查并跟单」，
         # 启动后轮询照跑但不下单，用户必须手动点才开始跟。log=False 避免
         # 在界面初始化阶段刷一条状态变更日志。
-        self.following = bool(getattr(self.engine, "follow_enabled", False))
-        if hasattr(self, "follow_btn"):
-            self.follow_btn.setText("停止跟单" if self.following else "开始跟单")
-            self.follow_btn.setProperty(
-                "role", "danger" if self.following else "accent")
-            repolish(self.follow_btn)
+        try:
+            self.engine.limits = Limits.parse(self.cfg)
+        except (ValueError, TypeError, OverflowError):
+            self.engine.limits = Limits(leverage=0)
+            self._log("ERROR", "风险限制配置无效，禁止开仓。请在运行配置中更正并保存。")
+        self._set_follow(False, log=False)
+        self.engine.entry_permitted = lambda: self.following and not self.monitor.exit.is_set()
 
     def _on_price_mode_change(self, *_):
         on = bool(self.cb_better.isChecked())
@@ -2815,6 +1329,20 @@ class App(QMainWindow):
         self.edit_slip.setVisible(not on)
         if hasattr(self, "rule"):
             self._refresh_cfg()
+
+    def _account_credentials(self) -> tuple[str, str]:
+        return self.edit_key.text().strip(), self.edit_secret.text().strip()
+
+    def _account_matches(self) -> bool:
+        """The form may change before the next worker applies the selection."""
+        mode = self.mode_box.currentData()
+        if self._shown_epoch != self._broker_epoch:
+            return False
+        if not self._broker_sig or self.executor.binance is not self.broker:
+            return False
+        if mode == "dry-run":
+            return self._broker_sig[0] == mode
+        return self._broker_sig == (mode, *self._account_credentials())
 
     def _collect_config(self) -> dict | None:
         try:
@@ -2840,6 +1368,18 @@ class App(QMainWindow):
         except ValueError as e:
             self._log("ERROR", f"参数错误: {e}")
             return None
+        key, secret = self._account_credentials()
+        if self.mode_box.currentData() != "dry-run":
+            if (not key or not secret or key != os.getenv("BINANCE_API_KEY")
+                    or secret != os.getenv("BINANCE_API_SECRET")):
+                self._explain("请先保存并验证币安凭证。")
+                return None
+            saved_env = os.getenv("BINANCE_TESTNET", "").lower()
+            expected = "true" if self.mode_box.currentData() == "testnet" else "false"
+            if (self.mode_box.currentData() != self.probe_env.currentData()
+                    or saved_env != expected):
+                self._explain("验证环境和执行模式不一致，请核对测试网与实盘。")
+                return None
         return {
             "improve_pct": pct / 100.0,
             "slippage_tol_pct": tol / 100.0,
@@ -2849,12 +1389,10 @@ class App(QMainWindow):
             # 失效；漏掉 rebalance 会让「对账补差」勾选项永远无效。
             "liq_guard_pct": g,
             "rebalance": bool(self.cb_rebalance.isChecked()),
-            "mode": self.mode_box.currentText(),
-            "api_key": self.edit_key.text().strip()
-                       or os.getenv("BINANCE_API_KEY", ""),
-            "api_secret": self.edit_secret.text().strip()
-                          or os.getenv("BINANCE_API_SECRET", ""),
-            "portfolio_id": self.edit_pid.text().strip(),
+            "mode": self.mode_box.currentData(),
+            "api_key": key,
+            "api_secret": secret,
+            "portfolio_id": self.cfg["portfolio_id"],
             "poll_interval_s": self.edit_poll.text().strip(),
             "log_max_rows": self.edit_rows.text().strip(),
             "leverage": self.edit_leverage.text().strip(),
@@ -2872,255 +1410,9 @@ class App(QMainWindow):
         mode = ("更优 %.2f%%" % (cfg["improve_pct"] * 100)
                 if cfg["better_price_enabled"]
                 else "容差 %.2f%%" % (cfg["slippage_tol_pct"] * 100))
-        self.mode_badge.setText(f"当前：{mode}")
+        self.refresh_btn.setToolTip(f"同步一次（F5） · 当前参数 {mode}")
         return True
 
-    def _restore_sim_broker(self) -> None:
-        """重启/切回模拟盘时，从 state.db 恢复模拟仓的持仓与挂单。"""
-        if self.store is None or not isinstance(self.broker, MemoryBroker):
-            return
-        try:
-            raw = self.store.get("sim_broker_json", "") or ""
-            state = json.loads(raw) if raw else None
-        except (ValueError, TypeError):
-            state = None
-        self.broker.restore(state)
-
-    def _save_sim_broker(self) -> None:
-        """把模拟仓的持仓/挂单写盘；每轮撮合后调用，重启才能接着跟。"""
-        if self.store is None or not isinstance(self.broker, MemoryBroker):
-            return
-        try:
-            self.store.set("sim_broker_json",
-                           json.dumps(self.broker.snapshot()))
-        except (TypeError, ValueError):
-            pass
-
-    def sim_state(self) -> dict:
-        """模拟账户的三个数：本金、历史段累计、本期已实现。
-
-        为什么要分段：用户改「模拟资金」等于换一个本金重新跟，但之前赚的
-        不能凭空消失。改本金时把「本期已实现」累进 `carried`，并把已实现
-        打一个快照（`epoch`），之后的 `since = realized - epoch` 才算本期。
-        """
-        principal, carried, epoch, realized = 1000.0, 0.0, 0.0, 0.0
-        if self.store is not None:
-            try:
-                if not self.store.get("sim_principal", ""):
-                    # 首次启用模拟账户：把此刻定为新基准，并给曲线打一个
-                    # 「从这以后才算」的水位 —— 旧快照是按 10000 记的，
-                    # 和新的本金口径混在一条线上毫无意义。
-                    self.store.set("sim_principal",
-                                   float(self.cfg.get("sim_equity") or 1000.0))
-                    self.store.set("sim_epoch_realized",
-                                   float(self.store.pnl_realized("dry-run")))
-                    self.store.set("sim_carried", 0.0)
-                    self.store.set("sim_rebased_at", time.time())
-                principal = float(self.store.get("sim_principal", 0) or 0) \
-                    or float(self.cfg.get("sim_equity") or 1000.0)
-                carried = float(self.store.get("sim_carried", 0) or 0)
-                epoch = float(self.store.get("sim_epoch_realized", 0) or 0)
-                realized = float(self.store.pnl_realized("dry-run"))
-            except Exception:
-                pass
-        else:
-            principal = float(self.cfg.get("sim_equity") or 1000.0)
-        return {"principal": principal, "carried": carried,
-                "epoch": epoch, "realized": realized,
-                "since": realized - epoch,
-                # 下单用的权益**不含浮盈**：含浮盈会让比例随行情振荡，
-                # 同一笔加仓每轮算出不同数量。
-                "equity": principal + carried + (realized - epoch)}
-
-    def _set_sim_principal(self, value: float) -> None:
-        """改模拟本金 = 换本金重新跟，历史段盈亏固化保留。"""
-        if value <= 0:
-            return
-        st = self.sim_state()
-        if self.store is not None:
-            self.store.set("sim_principal", value)
-            self.store.set("sim_carried", st["carried"] + st["since"])
-            self.store.set("sim_epoch_realized", st["realized"])
-        self.cfg["sim_equity"] = value
-        self.rule.my_equity = value + st["carried"] + st["since"]
-        self._log("INFO",
-                  f"模拟本金改为 {value:.2f} U；此前累计盈亏 "
-                  f"{st['carried'] + st['since']:+.2f} U 记入历史段，"
-                  f"不会被清零")
-        self._refresh_sim()
-
-    def _switch_broker(self, mode: str, cfg: dict, sig: tuple) -> bool:
-        """切模式 / 换凭证时换掉下单端。返回 False 表示缺凭证、本轮跳过。
-
-        换之前必须先把旧账户上的挂单撤掉：不撤就变成没人管理的幽灵单 ——
-        带单员平仓时 `_close()` 的 `cancel_all_orders` 会打到新 broker 上，
-        旧账户那笔永远留在那里。
-        """
-        prev = self._broker_sig or ("dry-run", "", "")
-        # dry-run → dry-run 不算真正的账户切换：模拟仓不依赖 API Key，
-        # key 变了也不该清空账本/持仓。启动首轮 sig 常因为「填了 key 但仍选
-        # 模拟」而与初值不同，旧代码会走这里清空 filled + sim_broker_json，
-        # 于是重启后账本归零、rebalance 重新挂单（用户报的「成交了重启又
-        # 重新挂单等成交」）。只有真正跨越 模拟↔实盘 边界才做隔离。
-        same_sim = (prev[0] == "dry-run" and mode == "dry-run")
-        if not same_sim:
-            for p in list(self.engine.pending.values()):
-                try:
-                    # 只撤本程序挂的单：用户在账户里自己挂的委托不能动。
-                    self.engine._cancel_ours(p.symbol)
-                except Exception as e:
-                    self.events.put(("log", "WARN",
-                                     f"切换前撤单失败 {p.symbol}："
-                                     f"{type(e).__name__}: {e}"))
-            self.engine.pending.clear()
-            # 「已跟账本」也必须清：dry-run 跑出来的账本会让实盘账户以为已经
-            # 按目标开满（gap<=0），从此永久少开甚至不开。
-            self.engine.filled.clear()
-            self.engine._save_filled()
-            if self.store is not None:
-                self.store.clear_pending()
-                # 离开模拟盘就清掉模拟仓的持久化状态：账本刚被清空，若保留
-                # broker 持仓快照，切回 dry-run 时会「有持仓、账本为空」而重复
-                # 补开。两个账户上下文隔离，切回就是干净空仓。
-                self.store.set("sim_broker_json", "")
-        if mode == "dry-run":
-            # 同为模拟盘时保留已恢复的 broker（里面是本轮启动读回的持仓），
-            # 不要 new 一个空壳把持仓丢了。
-            if not same_sim:
-                self.broker = MemoryBroker(unfilled=False, auto_fill=False)
-                self._restore_sim_broker()
-            self._broker_sig = sig
-            self._pnl_curve = []
-            self._pnl_hist = []
-            self.events.put(("log", "INFO", "执行模式切换：本地模拟（不下单）"))
-            return True
-        # 离开模拟盘：把这一段成绩留档，切回来看盈亏页还能对上。
-        prev = self._broker_sig or ("dry-run", "", "")
-        if prev[0] == "dry-run" and self.store is not None:
-            st = self.sim_state()
-            import json as _json
-            self.store.set("sim_graduation", _json.dumps({
-                "ts": time.time(), "mode": mode,
-                "principal": st["principal"],
-                "pnl": st["carried"] + st["since"],
-                "pct": ((st["carried"] + st["since"]) / st["principal"] * 100.0)
-                if st["principal"] > 0 else 0.0}))
-            self.events.put(("log", "INFO",
-                             f"模拟期成绩已留档：本金 {st['principal']:.2f} U，"
-                             f"盈亏 {st['carried'] + st['since']:+.2f} U"))
-        key, secret = cfg.get("api_key"), cfg.get("api_secret")
-        if not key or not secret:
-            self.broker = MemoryBroker(unfilled=False, auto_fill=False)
-            self._restore_sim_broker()
-            self._broker_sig = None
-            return False
-        from chatdsn.binance import BinanceService
-        self.broker = BinanceService(key, secret, testnet=(mode == "testnet"))
-        self._broker_sig = sig
-        self.events.put(("log", "INFO",
-                         "执行模式切换："
-                         + ("测试网" if mode == "testnet" else "实盘")))
-        return True
-
-    def _apply_runtime(self, cfg: dict) -> bool:
-        """只碰 Python 对象与网络，不碰任何 Qt 控件（可在后台线程跑）。"""
-        self.rule.improve_pct = cfg["improve_pct"]
-        self.rule.slippage_tol_pct = cfg["slippage_tol_pct"]
-        self.rule.better_price_enabled = cfg["better_price_enabled"]
-        self.rule.rebalance = bool(cfg.get("rebalance", True))
-        try:
-            self.rule.leverage = min(125, max(1, int(float(cfg.get("leverage") or 20))))
-        except (TypeError, ValueError):
-            self.rule.leverage = 20
-        # 权益只从交易所读，绝不从 cfg 覆盖：cfg 是 start_polling 时的快照，
-        # 里面那个 my_equity 可能还是默认的 10000，每轮把它写回去等于把
-        # 「按 92 USDT 等比」变成「按 10000 USDT 等比」——仓位放大 100 倍，
-        # 交易所直接以「保证金不足」拒单，表现就是「有成交事件但从不挂单」。
-        self.executor.improve_pct = cfg["improve_pct"]
-        self.executor.slippage_tol_pct = cfg["slippage_tol_pct"]
-        self.executor.better_price_enabled = cfg["better_price_enabled"]
-
-        mode = cfg["mode"]
-        # 换模式或换 Key 都必须重建客户端：`base_url` 在 BinanceService 构造时
-        # 定死，复用旧对象会出现「下拉框写 live、实际还在打 testnet」——
-        # 权益读的是测试网，仓位按错账户等比，账本却按 live 落库。
-        sig = (mode, cfg.get("api_key") or "", cfg.get("api_secret") or "")
-        if sig != self._broker_sig:
-            if not self._switch_broker(mode, cfg, sig):
-                return False
-        if mode == "dry-run":
-            self._pnl_avail = 0.0
-            # 关键：dry-run 的「我的权益」= 模拟账户权益，不再固定 10000。
-            # 以前这里什么都不做，于是输入框写着 1000、引擎按 10000 算、
-            # 盈亏账本又按 10000 记 —— 三个数字互相矛盾。
-            sim = self.sim_state()
-            self.rule.my_equity = max(1.0, sim["equity"])
-            self._sim_equity_live = sim["equity"]
-            # dry-run 的预算 = 模拟本金：逐仓隔离在模拟盘也要生效，
-            # 否则测出来的仓位规模和实盘不是一回事。
-            self.engine.margin_budget = max(1.0, sim["equity"])
-            try:
-                self.engine.liq_guard_pct = float(
-                    cfg.get("liq_guard_pct") or 0)
-            except (TypeError, ValueError):
-                self.engine.liq_guard_pct = 0.0
-        else:
-            # 真实模式下每轮用账户钱包总额刷新权益。不能依赖「保存并连接」
-            # 手动触发：没点过按钮时 Rule.my_equity 会留在默认 10000，
-            # 小账户按 10000 等比算会把仓位放大几十倍。
-            bal = self.broker.get_balance()
-            # 用钱包总额而不是可用余额：可用余额会随持仓占用保证金缩水，
-            # 逐轮刷新会让累计仓位越跟越小。
-            equity = (float(bal.get("total_balance")
-                            or bal.get("available_balance") or 0)
-                      if bal else 0.0)
-            self._pnl_avail = (float(bal.get("available_balance") or 0.0)
-                               if bal else 0.0)
-            if equity > 0:
-                self._wallet_equity = equity
-                # 管理额度：用户可以从账户里「划」一块专门给本程序。
-                # 额度 > 可用余额时按可用封顶 —— 不能凭空放大仓位。
-                try:
-                    cap = float(cfg.get("managed_capital") or 0)
-                except (TypeError, ValueError):
-                    cap = 0.0
-                basis = basis_of(equity, cap)
-                # 逐仓预算 = 本交易员的额度。保证金总和不超过它，
-                # 「爆仓最多亏这么多」才成立。
-                self.engine.margin_budget = basis
-                try:
-                    self.engine.liq_guard_pct = float(
-                        cfg.get("liq_guard_pct") or 0)
-                except (TypeError, ValueError):
-                    self.engine.liq_guard_pct = 0.0
-                self._note_capital_change(cap)
-                if cap > 0 and cap > equity:
-                    self.events.put(("log", "WARN",
-                                     f"管理额度 {cap:.2f} U 超过账户权益 "
-                                     f"{equity:.2f} U，按账户权益封顶"))
-                if abs(self.rule.my_equity - basis) > 0.01:
-                    self.events.put(("log", "INFO",
-                                     (f"仓位基数：管理额度 {basis:.2f} U / "
-                                      f"账户权益 {equity:.2f} U"
-                                      if cap > 0 else
-                                      f"账户权益已同步：{equity:.2f} USDT，"
-                                      "仓位按此等比计算")))
-                self.rule.my_equity = basis
-                self._equity_verified = True
-            else:
-                # 读不到权益就不下单：宁可这一轮不跟，也不能拿旧值/默认值
-                # 去算仓位。以前只在「从未验证过」时拦，验证过一次之后就
-                # 允许用陈旧权益继续，等于给错误留了后门。
-                self.events.put(("error",
-                                 "读不到账户可用余额，本轮跳过，"
-                                 "避免按错误权益放大仓位"))
-                return False
-        if self.executor.binance is not self.broker:
-            self.executor.binance = self.broker
-            self.engine.pending.clear()
-        return True
-
-    # ---------- 账户连接（网络部分在后台线程） ----------
     def _set_account_state(self, kind: str, text: str):
         role = {"idle": "", "loading": "caption", "ok": "accent",
                 "error": "warn"}[kind]
@@ -3129,48 +1421,58 @@ class App(QMainWindow):
         repolish(self.account_label)
 
     def _connect_account(self):
-        load_env()
-        key = self.edit_key.text().strip() or os.getenv("BINANCE_API_KEY", "")
-        secret = self.edit_secret.text().strip() or os.getenv("BINANCE_API_SECRET", "")
+        if self.running.is_set() or self.following:
+            self._explain("请先停止币安监控，再保存账户凭证。")
+            return
+        key, secret = self.edit_key.text().strip(), self.edit_secret.text().strip()
         if not key or not secret:
             self._set_account_state("error", "未填 API Key / Secret")
             self._metric("conn", "未连接")
             self._log("ERROR", "未填 API Key / Secret。扫码登录和 Cookie 都不能下单。")
             return
 
-        existing: dict[str, str] = {}
-        if ENV_FILE.exists():
-            for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-                if "=" in line and not line.strip().startswith("#"):
-                    k, v = line.split("=", 1)
-                    existing[k.strip()] = v.strip()
-        existing["BINANCE_API_KEY"] = key
-        existing["BINANCE_API_SECRET"] = secret
-        existing.setdefault("BINANCE_TESTNET", "false")
-        tmp = ROOT / ".env.tmp"
-        tmp.write_text("\n".join(f"{k}={v}" for k, v in existing.items()) + "\n",
-                       encoding="utf-8")
-        tmp.replace(ENV_FILE)
-        os.environ["BINANCE_API_KEY"] = key
-        os.environ["BINANCE_API_SECRET"] = secret
-        self._log("INFO", "凭证已原子写入 .env")
-
-        mode = self.mode_box.currentText()
+        if any(not value.isascii() or not value.isprintable() or " " in value for value in (key, secret)):
+            self._set_account_state("error", "凭证含空格或无效字符，请重新检查")
+            return
+        mode = self.probe_env.currentData()
+        self._account_revision += 1
+        revision = self._account_revision
         self._set_account_state("loading", "连接中… 正在校准时钟并校验权限")
 
         def probe():
             try:
                 result = AccountProbe(key=key, secret=secret,
                                       testnet=(mode == "testnet")).check()
-                self.events.put(("account", result))
             except Exception as e:
-                self.events.put(("account", {"account_ok": False,
-                                             "error": f"{type(e).__name__}: {e}"}))
+                result = {"account_ok": False, "error": type(e).__name__}
+            self.events.put(("account", result, revision))
 
         threading.Thread(target=probe, daemon=True).start()
 
+    def _store_verified_account(self):
+        if not self._config_writable:
+            return
+        values = {"BINANCE_API_KEY": self.edit_key.text().strip(),
+                  "BINANCE_API_SECRET": self.edit_secret.text().strip(),
+                  "BINANCE_TESTNET": str(self.probe_env.currentData() == "testnet").lower()}
+        lines = ENV_FILE.read_text(encoding="utf-8").splitlines() if ENV_FILE.exists() else []
+        lines = [line for line in lines if line.partition("=")[0].strip() not in values]
+        lines.extend(f"{name}={value}" for name, value in values.items())
+        tmp = ENV_FILE.with_suffix(".tmp.env")
+        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        tmp.replace(ENV_FILE)
+        os.environ.update(values)
+
     def _render_account(self, result: dict):
         if result.get("account_ok"):
+            if self.running.is_set() or self.following:
+                self._set_account_state("error", "监控已启动，未保存新凭证。停止监控后请重试。")
+                return
+            try:
+                self._store_verified_account()
+            except (OSError, ValueError):
+                self._set_account_state("error", "已验证，但无法保存凭证。请检查本地 .env。")
+                return
             equity = float(result.get("total_wallet_balance")
                            or result.get("available_balance") or 0)
             line = (f"已连接 {result['fapi_host']} · 可用 "
@@ -3181,13 +1483,10 @@ class App(QMainWindow):
             self._metric("conn", "已连接")
             # 这里也要过 basis_of：直接写账户全额，会在「轮询 + 手动点保存并
             # 连接」并发时让引擎按全额算一次仓位，额度就白设了。
-            self._wallet_equity = equity
-            try:
-                _cap = float(self.cfg.get("managed_capital") or 0)
-            except (TypeError, ValueError):
-                _cap = 0.0
-            self.rule.my_equity = basis_of(equity, _cap)
-            self._equity_verified = True
+            if self.mode_box.currentData() == self.probe_env.currentData():
+                self._wallet_equity = equity
+                self.rule.my_equity = basis_of(equity, float(self.cfg["managed_capital"]))
+                self._equity_verified = True
             self._metric("equity", f"{equity:.2f}")
             self._on_mode_change()
             self._refresh_cfg()
@@ -3197,7 +1496,7 @@ class App(QMainWindow):
                 self._log("INFO", f"权限 enableFutures={r.get('enableFutures')} "
                                   f"enableWithdrawals={r.get('enableWithdrawals')} "
                                   f"ipRestrict={r.get('ipRestrict')}")
-            # Key 已验证可用；若带单员 ID 也已填好，提示可以开始轮询了。
+            # Key 已验证可用；若带单员 ID 也已填好，提示可以开始监控了。
             self._note_setup_ready()
         else:
             msg = result.get("error") or "账户查询失败"
@@ -3216,353 +1515,65 @@ class App(QMainWindow):
             self._log("WARN", w)
 
     # ---------- 取数 ----------
-    def fetch_events(self, cfg: dict):
-        """带单本接口；detail 60s 缓存，Session 长期复用。"""
-        with self._api_lock:
-            pid = str(cfg.get("portfolio_id") or DEFAULTS["portfolio_id"])
-            if self.api is None or getattr(self, "_api_pid", "") != pid:
-                from api_feed import LeadApi
-                self.api = LeadApi(pid)
-                self._api_pid = pid
-                self._detail_cache = None
-                self._detail_ts = 0.0
-            now = time.monotonic()
-            if self._detail_cache is None or now - self._detail_ts > 60:
-                try:
-                    d = self.api.detail()
-                    self._detail_cache = {
-                        "balance": float(d.get("marginBalance") or 0),
-                        "nickname": d.get("nickname"),
-                        "copiers": f"{d.get('currentCopyCount')}/"
-                                   f"{d.get('maxCopyCount')}",
-                    }
-                except Exception:
-                    if self._detail_cache is None:
-                        raise
-                # 带单员区间表现：平台算好的收益率/盈亏，不实时计算。
-                # 取不到就留空，绝不影响 detail / fills 主链路。
-                self._lead_perf = self.api.performance(
-                    getattr(self, "_lead_perf_range", "30D"))
-                self._detail_ts = now
-            fills = self.api.fills(rows=500)
-
-        detail = self._detail_cache or {}
-        meta = {
-            "balance": detail.get("balance", 0.0),
-            "nickname": detail.get("nickname"),
-            "copiers": detail.get("copiers"),
-            "balance_age_s": round(time.monotonic() - self._detail_ts, 1)
-                             if self._detail_ts else 0,
-        }
-        return fills, meta
-
     def _on_lead_period(self, *_):
         """切换带单员表现周期（7D/30D/90D/365D）：后台取数，不卡界面。"""
         rng = str(self.lead_period.currentData() or "30D")
         self._lead_perf_range = rng
-        api = self.api
-        if api is None:
+        self._last_perf_fetch = time.monotonic()
+        if not self._net_allowed or self._offline or self.api is None:
             return
         pid = str(self.cfg.get("portfolio_id") or "")
 
         def _work():
             try:
-                data = api.performance(rng)
+                from api_feed import LeadApi
+                data = LeadApi(pid).performance(rng)
             except Exception:
                 data = {}
             # 换人后旧请求作废
             if pid == str(self.cfg.get("portfolio_id") or ""):
-                self.events.put(("lead_perf", rng, data))
+                self.events.put(("lead_perf", pid, rng, data))
 
         threading.Thread(target=_work, daemon=True).start()
 
-    def _invalidate_cache(self):
-        self._detail_cache = None
-
-    def _fetch_worker(self, cfg: dict):
-        try:
-            fills, meta = self.fetch_events(cfg)
-            self.events.put(("batch", fills, cfg, meta))
-        except Exception as e:
-            self.events.put(("error", f"取数失败: {type(e).__name__}: {e}"))
-
-    # ---------- 引擎（网络部分全部在后台线程） ----------
-    def _run_engine(self, fills, cfg: dict, meta: dict) -> dict | None:
-        """纯逻辑 + 网络，可在后台线程跑；返回纯数据的 UI 快照。"""
-        if not self._apply_runtime(cfg):
-            return {"error": "配置无效：live / testnet 需要填 API Key 与 Secret"}
-        if meta.get("balance", 0) > 0:
-            self.rule.lead_balance = meta["balance"]
-        self.last_meta = meta
-
-        # 先铺带单员那一侧；「应开 / 实开」两列要等 process() 之后才有准确
-        # 分母（钱包余额）和我方真实持仓，见 _fills_table_rows()。
-        base = []
-        for f in fills:
-            bull = ((f.action == "OPEN" and f.side == "LONG") or
-                    (f.action == "CLOSE" and f.side == "SHORT"))
-            base.append([
-                # 去掉年份：9 列挤在一屏里，全写会截断成「2026-11-13 10:19…」
-                f.ts[5:] if len(f.ts) >= 19 else f.ts,
-                "开" if f.action == "OPEN" else "平",
-                "多" if f.side == "LONG" else "空", f.symbol,
-                f"{f.price:.5f}", f"{f.qty:.5f}", f"{f.notional:.2f}",
-                "POS" if bull else "NEG"])
-
-        # 基线判断下沉到 CopyEngine：它带 portfolio_id，能识别换人并重置起点，
-        # 还能用 follow_start_wall 保证历史事件在 seen TTL 淘汰后不复活。
-        # 标记价用来把 marginBalance 拆成「钱包余额 + 未实现盈亏」：
-        # 敞口比例的分母必须是钱包余额，否则他浮亏越深我方仓位越大。
-        marks = {}
-        # 自检 / 离屏实例置 `_offline=True`：不去打真实行情接口。
-        # 首次 TLS 握手可能十几秒，自检等不起，而且自检本来也不该依赖网络。
-        if getattr(self, "_offline", False):
-            marks = {}
-        else:
-            try:
-                from api_feed import mark_prices
-                marks = mark_prices()
-            except Exception as e:
-                self.events.put(("log", "WARN",
-                                 f"标记价获取失败，本轮按 marginBalance 口径："
-                                 f"{type(e).__name__}: {e}"))
-        # 撮合必须在 process 之前：引擎 _open() 会读 get_positions() 算「还差
-        # 多少」，先撮合才能把本轮成交算进已有仓位，否则会重复挂单。
-        if isinstance(self.broker, MemoryBroker) and marks:
-            got = self.broker.match_orders(marks)
-            if got:
-                self.events.put(("log", "INFO",
-                                 f"模拟撮合成交：{', '.join(got)}"))
-        # 已实现亏损必须在 process 之前回填：engine.realized_loss 只在
-        # _record_pnl（process 之后）更新，重启首轮还是 0，_fit_to_budget
-        # 会按满额预算开仓，把「亏光就停」的约束放宽一轮。先从库里读回。
-        if self.store is not None:
-            try:
-                _mode = str(cfg.get("mode") or "dry-run")
-                self.engine.realized_loss = max(
-                    0.0, -float(self.store.pnl_realized(_mode) or 0.0))
-            except Exception:
-                pass
-        result = self.engine.process(fills,
-                                     lead_balance=meta.get("balance"),
-                                     marks=marks,
-                                     follow=self.following)
-        # 撮合 + 下单都在 process 前后完成了，把模拟仓的持仓/挂单落盘 ——
-        # 否则重启后 engine 的账本恢复了、broker 却空仓，撮合和对账全乱。
-        self._save_sim_broker()
-        ws = (self.engine.state().get("wallet") or {})
-        metrics = {
-            "balance": self.rule.lead_balance,
-            "my_equity": self.rule.my_equity,
-            "wallet": ws.get("wallet", 0.0),
-            "unrealized": ws.get("unrealized", 0.0),
-            "margin_balance": ws.get("margin_balance", 0.0),
-            "anchored": ws.get("anchored", False),
-            "wallet_missing": ws.get("missing") or [],
-            "pending": len(self.engine.pending),
-            "mode": self.executor.price_mode_text(),
-        }
-        pending = self.engine.state()["pending"]
-        # 持仓只读一次：引擎线程读，界面线程（仓位管理）直接用这份快照。
-        # 界面线程里再调一次 get_positions() 就是一次签名 REST，会把界面卡住。
-        try:
-            positions = self.broker.get_positions() or []
-        except Exception:
-            positions = []
-        rows = self._fills_table_rows(fills, base, positions, marks=marks)
-        self._last_marks = dict(marks or {})
-        # 盈亏账本单独兜一层异常：记账失败绝不能把这一轮的跟单结果吞掉。
-        try:
-            pnl = self._record_pnl(cfg, result["actions"], positions,
-                                   marks, ws, fills)
-        except Exception as e:
-            pnl = self._last_pnl
-            self.events.put(("log", "WARN",
-                             f"盈亏记录失败（不影响跟单）："
-                             f"{type(e).__name__}: {e}"))
-        return {"baseline": result.get("baseline", False),
-                "baseline_count": result.get("baseline_count", 0),
-                "result": result, "rows": rows, "fills": fills,
-                "positions": positions,
-                "actions": result["actions"],
-                "signals": result.get("signals", []),
-                "pending": pending, "pid": cfg.get("portfolio_id"),
-                "metrics": metrics, "meta": meta, "pnl": pnl}
-
-    def _record_pnl(self, cfg: dict, actions: list, positions: list,
-                    marks: dict, ws: dict, fills: list) -> dict:
-        """把本轮持仓 / 动作记进 state.db，并回读曲线交给界面。
-
-        跑在引擎线程：StateStore 是 `check_same_thread=False` + 内部锁，
-        和引擎的其他调用串行，界面线程不会被 IO 卡住。
-
-        曲线是**事件驱动**的，不是定时采样：只有成交（开/平/撤）、权益实际
-        变化超过 0.1%，或距上次超过 15 分钟（保底锚点）才落一行。
-        币安的资产曲线也是这个口径 —— 两次交易之间本来就该是一条平线，
-        按 10 秒采样只是把同一条直线切成一万个点，既没用又费 IO。
-        """
-        mode = str(cfg.get("mode") or "dry-run")
-        ts = time.time()
-        merged = dict(marks or {})
-        for f in fills:                     # 缺标记价时用最新成交价兜底
-            merged.setdefault(f.symbol, f.price)
-
-        lead_exposure = 0.0
-        rep = getattr(self.engine, "_replay", None)
-        if rep is not None:
-            lead_exposure = sum(float(t.get("notional") or 0.0)
-                                for t in rep.totals.values())
-
-        snap, pos_rows = pnl_snapshot(
-            positions, merged, equity=self.rule.my_equity,
-            avail=self._pnl_avail, leverage=self.rule.leverage,
-            lead_wallet=self.engine.lead_wallet or 0.0,
-            lead_unreal=float(ws.get("unrealized") or 0.0),
-            lead_exposure=lead_exposure, ts=ts)
-        trades = trades_from_actions(actions, ts, self._last_positions, merged)
-
-        curve: list = []
-        hist: list = []
-        realized = 0.0
-        if self.store is not None:
-            if trades:
-                self.store.save_trades(mode, trades)
-            # 权益动了多少才算「一次变化」：0.5 U 或 0.1%，取大者。
-            # 浮盈每轮都在跳，用绝对值阈值会把噪声也记下来。
-            moved = abs(snap["equity"] - self._pnl_last_equity)
-            material = (not self._pnl_curve
-                        or moved >= max(0.5, abs(self._pnl_last_equity) * 0.001)
-                        or ts - self._pnl_last_write >= 900.0)
-            wrote = bool(trades) or material
-            if wrote:
-                self.store.save_pnl(mode, snap, pos_rows)
-                self._pnl_last_write = ts
-                self._pnl_last_equity = snap["equity"]
-            if ts - self._pnl_last_prune >= 86400.0:
-                self._pnl_last_prune = ts
-                self.store.prune_pnl()
-            # 只在写过库（或首次）时回读；其余轮次用缓存，
-            # 不再每 10 秒从 SQLite 拉 800 行构造 800 个 dict。
-            if wrote or not self._pnl_curve:
-                if mode == "dry-run":
-                    since = float(self.store.get("sim_rebased_at", 0) or 0)
-                else:
-                    # 额度变更会换本金：不打水位的话曲线会在两轮之间从
-                    # 1000 台阶掉到 50，累计盈亏直接变成 -950。
-                    since = float(self.store.get("live_rebased_at", 0) or 0)
-                # 点变稀疏了，窗口从 800 提到 2000：现在 2000 点能覆盖
-                # 很长一段历史，而不是过去那种 800 点只有 6 小时。
-                self._pnl_curve = self.store.load_pnl_curve(
-                    mode, since_ts=since, limit=2000)
-                self._pnl_hist = self.store.load_pnl_trades(mode, limit=120)
-                self._pnl_realized = self.store.pnl_realized(mode)
-            curve = list(self._pnl_curve)
-            hist = self._pnl_hist
-            realized = self._pnl_realized
-            # 曲线尾巴补一个「此刻」的点：否则图上最后一个点会停在
-            # 上一次落库的位置，看着像程序停了。
-            if curve:
-                tail = dict(curve[-1])
-                tail.update(ts=ts, equity=snap["equity"],
-                            unreal=snap["unreal"])
-                if (abs(tail["unreal"] - curve[-1]["unreal"]) > 1e-9
-                        or abs(tail["equity"] - curve[-1]["equity"]) > 1e-9):
-                    curve.append(tail)
-            else:
-                curve = [snap]
-        # 已实现亏损回填给引擎：预算 = 额度 − 已占保证金 − 已实现亏损。
-        # 不扣这一项的话，一次强平把仓位清零后预算立刻回满，
-        # 「投 100 U 最多亏 100 U」会变成连亏 300。
-        try:
-            self.engine.realized_loss = max(0.0, -float(realized or 0.0))
-        except Exception:
-            pass
-        return {"mode": mode, "curve": curve, "trades": hist,
-                "pos_rows": pos_rows, "unreal": snap["unreal"],
-                "realized": realized}
-
-    def _fills_table_rows(self, fills, base, positions=None, marks=None) -> list:
-        """给成交事件表补上「应开 / 实开」两列。
-
-        两列都是**名义 USDT**，不是数量 —— 数量随币价变化，名义才是等比口径。
-        应开 = 他**这笔开完之后**的累计名义，按等比折成我该持的名义。
-               用的是全量重放给出的累计名义与累计均价（rep.open_context），
-               跟引擎 _open() 完全同一套输入 —— 所以他分三笔加仓时，
-               三行显示的是 12.5 / 37.5 / 50 这种累计值，不是三笔各 12.5。
-               按单笔算会让人以为「三笔加起来 50，怎么只开了 25」。
-        实开 = 交易所里该品种我当前真实持仓的名义（数量 × 我的开仓均价）。
-        """
-        wallet = self.engine.lead_wallet or self.rule.lead_balance
-        equity = self.rule.my_equity
-        # 我方持仓：数量 + 开仓均价。名义 = 数量 × 均价（entry_price 拿不到时
-        # 用这批流水里该品种的最新成交价兜底，dry-run 的模拟持仓就是 0）。
-        mine = {}
-        last_px = {}
-        for f in fills:
-            last_px[f.symbol] = f.price
-        try:
-            held = (positions if positions is not None
-                    else self.broker.get_positions() or [])
-            for p in held:
-                qty = abs(float(p.get("quantity", 0)))
-                px = abs(float(p.get("entry_price", 0) or 0)) or \
-                    last_px.get(p["symbol"], 0.0)
-                mine[p["symbol"]] = qty * px
-        except Exception:
-            pass
-        rep = getattr(self.engine, "_replay", None)
-        ctx_map = rep.open_context if rep is not None else {}
-        # 最新一条排最前：成交事件是流水，越新越该先看到。
-        # 按 Fill.ts（完整时间戳，带年份）排，不按展示用的 "11-13 10:19:42"，
-        # 否则跨年时 "12-31" 会排到 "01-01" 前面。
-        pairs = sorted(zip(fills, base), key=lambda x: x[0].ts, reverse=True)
-        rows = []
-        for f, cells in pairs:
-            want = "—"
-            if f.action == "OPEN" and wallet > 0 and equity > 0:
-                ctx = ctx_map.get(f.key, {})
-                tick, step = self._symbol_steps(f.symbol)
-                t = target_position(
-                    float(ctx.get("notional", f.notional)),
-                    float(ctx.get("qty", f.qty)), f.side, wallet, equity,
-                    tick, step, self.rule,
-                    live_price=float((marks or {}).get(f.symbol, 0.0) or 0.0))
-                want = f"{t['target_notional']:.2f}"
-            got = f"{mine.get(f.symbol, 0.0):.2f}"
-            rows.append(tuple(cells[:7]) + (want, got, cells[7]))
-        return rows
-
-    def _engine_worker(self, fills, cfg: dict, meta: dict):
-        try:
-            snap = self._run_engine(fills, cfg, meta)
-            if snap is None:
-                self.events.put(("error", "执行配置无效，本轮跳过"))
-            elif snap.get("error"):
-                self.events.put(("error", snap["error"]))
-            else:
-                self.events.put(("snapshot", snap))
-        except Exception as e:
-            self.events.put(("error", f"引擎执行失败: {type(e).__name__}: {e}"))
-        finally:
-            self.events.put(("engine_done",))
-
     def _render_snapshot(self, snap: dict):
+        if (snap.get("config_id", id(self._cfg)) != id(self._cfg)
+                or snap.get("generation", self._generation) != self._generation
+                or snap.get("pid") != self.cfg.get("portfolio_id")
+                or snap.get("broker_epoch", 0) != self._broker_epoch):
+            return
         # 止损触发后自动切「只监控」：LIQ_GUARD / 爆仓保护平仓一旦发生，
         # 说明这个交易员风险已失控，立刻停跟单、但保留轮询继续看他的操作。
         _acts = snap.get("actions") or []
+        if self.following and self.engine.risk_locked:
+            self._set_follow(False, "触发风险限制")
         if self.following and any(
                 str(a.get("type", "")).upper() in ("LIQ_GUARD", "LIQ_STOP")
                 for a in _acts if isinstance(a, dict)):
             self._set_follow(False, "触发爆仓/回撤止损")
         # 排序在 _fills_table_rows() 里按完整时间戳做过，这里只取用
-        self._fills_rows = [(row[:9], row[9]) for row in snap["rows"]]
-        self._render_fills()
+        if self._net_allowed and not self._offline and (self._last_perf_fetch is None or
+                                  time.monotonic() - self._last_perf_fetch >= 300):
+            self._on_lead_period()
+        previous = self._timing_rows
+        self._render_latency(snap)
+        rows = [(row[:9], row[9]) for row in snap["rows"]]
+        if previous != self._timing_rows or rows != self._fills_rows:
+            self._fills_rows = rows
+            self._render_fills()
         # 标题还停在「未连接」就补一次确认（30 秒最多一次）：
         # 开机那一刻本地代理常常还没就绪，首次拉昵称会失败，不重试就一直是
         # 「未连接」。确认只能来自接口返回，不能拿配置缓存顶。
         self._ensure_lead_name()
         self._last_fills = snap.get("fills") or []
         self._last_positions = snap.get("positions") or []
+        self._comparison = snap.get("comparison")
+        self._snapshot_time = snap.get("captured", 0)
+        self._snapshot_pid = snap.get("pid")
+        self._snapshot_generation = snap.get("generation", self._generation)
+        self._snapshot_config = self._cfg
+        self._sync_failed = False
+        self._shown_epoch = snap.get("broker_epoch", 0)
         self._last_pnl = snap.get("pnl") or {}
         self._refresh_sim()
         self._render_lead_pos()
@@ -3598,7 +1609,7 @@ class App(QMainWindow):
 
         if snap["baseline"]:
             self._log("INFO", f"已建立基线：{snap['baseline_count']} 条历史事件，"
-                              f"仅对带单员未平的历史仓位按更优价挂单")
+                              f"仅有效期内的未平批次可用于开仓")
             self.status.setText(f"基线已建立 · 目标 {nick} · {bal_txt} · "
                                 f"{m['mode']}{age_txt}")
             self._announce(snap.get("signals", []), meta, snap["actions"])
@@ -3618,26 +1629,6 @@ class App(QMainWindow):
         self._announce(snap.get("signals", []), meta, snap["actions"])
 
     # ---------- 表格渲染（主题切换时整份重涂） ----------
-    def _render_fills(self):
-        t = self.theme.tokens()
-        self.tree_fills.setRowCount(len(self._fills_rows))
-        aligns = self.tree_fills._aligns
-        for r, (vals, role) in enumerate(self._fills_rows):
-            color = t.get(role) if role else None
-            for c, v in enumerate(vals):
-                self.tree_fills.setItem(
-                    r, c, self._mk_item(v, aligns[c], mono=c >= 4,
-                                        color=color))
-        n = len(self._fills_rows)
-        if n:
-            tail = min(30, n)
-            self.fills_summary.setText(f"最近 {tail} 条 · 共 {n} 条成交事件")
-            self.fills_summary.setProperty("role", "caption")
-        else:
-            self.fills_summary.setText("暂无成交事件 · 点击「单次运行」取数")
-            self.fills_summary.setProperty("role", "")
-        repolish(self.fills_summary)
-
     def _sync_pending_rows(self) -> None:
         """从引擎当前 pending 重建未成交挂单表数据并重绘。
 
@@ -3677,16 +1668,17 @@ class App(QMainWindow):
 
     # ---------- 动作 ----------
     def _do_refresh_fetch(self):
-        """手动操作后取一次最新数据并重绘（走正常的 batch→snapshot 链路）。"""
-        self._refresh_cfg()
-        threading.Thread(target=self._fetch_worker,
-                         args=(self._cfg,), daemon=True).start()
+        if not self.following:
+            self.run_once()
 
     def run_once(self, *_):
+        if self.following or self._fetch_busy or self._engine_busy:
+            return
         if not self._refresh_cfg():
             return
-        self._log("INFO", "取数交给后台线程")
-        threading.Thread(target=self._fetch_worker, args=(self._cfg,),
+        self._fetch_busy = True
+        self.refresh_btn.setEnabled(False)
+        threading.Thread(target=self._fetch_worker, args=(self._cfg, self._generation),
                          daemon=True).start()
 
     def _process_sync(self, fills):
@@ -3698,8 +1690,20 @@ class App(QMainWindow):
             self._render_snapshot(snap)
 
     def force_refresh(self, *_):
-        self._invalidate_cache()
-        self._log("INFO", "已清除余额缓存")
+        if self.following:
+            self._explain("正在自动跟单，暂停跟单后可以手动同步。")
+            return
+        ready, reason = self._setup_ready()
+        if not ready:
+            self._prompt_setup(reason)
+            return
+        if not self._api_lock.acquire(blocking=False):
+            self._explain("正在同步，请稍候。")
+            return
+        try:
+            self._invalidate_cache()
+        finally:
+            self._api_lock.release()
         self.run_once()
 
     def toggle_polling(self, *_):
@@ -3707,56 +1711,6 @@ class App(QMainWindow):
             self.stop_polling()
         else:
             self.start_polling()
-
-    def _set_poll_button(self, running: bool) -> None:
-        # 两个状态用两种语义色：黄=开始，红=停止。灰底会看起来像禁用，
-        # 用户第一眼会以为按钮没生效。
-        self.poll_btn.setText("停止轮询" if running else "开始轮询")
-        self.poll_btn.setProperty("role", "danger" if running else "accent")
-        repolish(self.poll_btn)
-
-    def _set_follow(self, on: bool, reason: str = "", *, log: bool = True) -> None:
-        """开/关跟单，不触碰轮询。按钮文字与颜色反映当前状态。
-
-        配色与轮询按钮同一套语义：黄(accent)=可以点它开始，红(danger)=
-        正在进行、点它停止。跟单按钮很重要，两种状态必须一眼可分。
-        """
-        self.following = bool(on)
-        # 持久化到引擎 store：止损后重启仍保持「只监控」，不被自动打开。
-        if hasattr(self, "engine"):
-            try:
-                self.engine.set_follow_enabled(on)
-            except Exception:
-                pass
-        if hasattr(self, "follow_btn"):
-            self.follow_btn.setText("停止跟单" if on else "开始跟单")
-            self.follow_btn.setProperty("role", "danger" if on else "accent")
-            repolish(self.follow_btn)
-        if not log:
-            return
-        if reason:
-            self._log("WARN", f"已停止跟单（{reason}）；轮询继续监控交易员操作")
-        else:
-            self._log("INFO", "已开始跟单" if on else "已停止跟单，仅监控不下单")
-
-    def toggle_follow(self, *_):
-        if not self.following and hasattr(self, "engine"):
-            # 从「只监控」恢复：监控期间带单员的开平已被 seen 吞掉，直接
-            # 恢复会用旧账本做出错误补单/留下裸仓。用当前 pid 重建基线——
-            # 清 seen/账本、撤旧挂单、下一轮按带单员当前持仓重新挂单，
-            # 相当于「从这一刻重新开始跟」，不追监控期间的历史动作。
-            # begin_following 内部已清止损锁并把 follow_enabled 置 ON。
-            try:
-                self.engine.begin_following(str(self.cfg["portfolio_id"]))
-                self._log("INFO", "已按当前快照重建基线，从现在开始重新跟单")
-            except Exception as e:
-                self._log("WARN", f"重建基线失败，仍恢复跟单："
-                                  f"{type(e).__name__}: {e}")
-                try:
-                    self.engine.resume_follow()
-                except Exception:
-                    pass
-        self._set_follow(not self.following)
 
     def start_polling(self):
         if self.running.is_set():
@@ -3769,14 +1723,17 @@ class App(QMainWindow):
             return
         if not self._refresh_cfg():
             return
+        self._generation += 1
+        generation = self._generation
         self._poll_wake.clear()
         self.running.set()
+        self.monitor.changed.set()
         self._set_poll_button(True)
         try:
             interval = max(5, int(float(self.edit_poll.text())))
         except (ValueError, TypeError):
             interval = int(DEFAULTS["poll_interval_s"])
-        self._log("INFO", f"轮询已启动，间隔 {interval} 秒 · "
+        self._log("INFO", f"监控已启动，公开订单同步间隔 {interval} 秒 · "
                           f"{self.executor.price_mode_text()}")
         # 系统一睡 socket 全断，醒来时信号早过了有效期 —— 整夜白跑。
         # 但只申请「系统唤醒」，显示器该灭就灭；电源方案本来就不睡的话
@@ -3791,21 +1748,25 @@ class App(QMainWindow):
 
         def worker():
             fails = 0
-            while self.running.is_set():
+            while self.running.is_set() and generation == self._generation:
                 try:
-                    fills, meta = self.fetch_events(self._cfg)
-                    self.events.put(("batch", fills, self._cfg, meta))
+                    started = time.monotonic()
+                    cfg = self._cfg
+                    fills, meta = self.fetch_events(cfg)
+                    if not self.running.is_set() or generation != self._generation:
+                        return
+                    self.events.put(("batch", fills, cfg, dict(meta, _generation=generation)))
                     fails = 0
-                    wait = interval
+                    wait = next_poll_wait(interval, time.monotonic() - started, 0)
                 except Exception as e:
                     fails += 1
-                    wait = min(2 ** fails, interval)
+                    wait = next_poll_wait(interval, 0, fails)
                     msg = str(e)
                     if "11012005" in msg or "当前系统正忙" in msg:
                         reason = "带单本接口限流"
                     else:
                         reason = "取数失败"
-                    self.events.put(("error", f"{reason}，{wait} 秒后自动重连"
+                    self.events.put(("sync_error", generation, id(cfg), f"{reason}，{wait} 秒后自动重连"
                                               f"（第 {fails} 次）: "
                                               f"{type(e).__name__}: {msg}"))
                 self._poll_wake.wait(wait)
@@ -3813,11 +1774,16 @@ class App(QMainWindow):
         threading.Thread(target=worker, daemon=True).start()
 
     def stop_polling(self):
+        if self.following:
+            self._set_follow(False)
+        self._generation += 1
         self.running.clear()
+        self._waiting_batch = None
+        self.monitor.changed.set()
         self._poll_wake.set()          # 立刻唤醒等待，不用等满一个间隔
         self._set_poll_button(False)
         set_keep_awake(False)          # 不跟单了就别拦着系统睡觉
-        self._log("INFO", "轮询已停止")
+        self._log("INFO", "监控已停止")
 
     # ---------- 事件泵（只做 UI 更新，绝不在这里发网络请求） ----------
     def _set_loading(self, on: bool):
@@ -3828,34 +1794,74 @@ class App(QMainWindow):
             self.progress.hide()
             self.load_label.setText("")
 
+    def _refresh_clock(self):
+        self._market_header()
+        self.terminal.refresh(self)
+        self._sync_age()
+        i18n.apply_when_dirty(self)
+
+    def _dispatch_batch(self, item):
+        if (item[2] is not self._cfg or
+                item[3].get("_generation", self._generation) != self._generation):
+            return
+        if self._engine_busy:
+            # Each response is a rolling full history. Keep the newest one ready.
+            if self._waiting_batch is not None:
+                self._dropped_batches += 1
+            self._waiting_batch = item
+            return
+        self._engine_busy = True
+        self._set_loading(True)
+        threading.Thread(target=self._engine_worker, args=item[1:], daemon=True).start()
+
+    def _render_account_positions(self, session, rows, unreal, comparison):
+        epoch, generation, cfg = session
+        if (epoch != self._broker_epoch or generation != self._generation
+                or cfg is not self._cfg or not self._account_matches()
+                or not self.running.is_set() or not self.cfg.get("user_stream")):
+            return
+        self._comparison = comparison
+        self._render_pnl(dict(self._last_pnl or {}, pos_rows=rows, unreal=unreal))
+        self._sync_pending_rows()
+        self._refresh_sim()
+
     def _drain_events(self):
         try:
             while True:
                 item = self.events.get_nowait()
                 kind = item[0]
-                if kind == "log":
+                if kind == "risk_stop":
+                    self._set_follow(False, "后台风控触发")
+                elif kind == "log":
                     self._log(item[1], item[2])
                 elif kind == "batch":
-                    if self._engine_busy:
-                        # 忙时丢弃：成交历史是全量窗口，下一轮还会带回来，
-                        # Fill.key 幂等去重保证不重复开平，也不会漏事件。
-                        self._dropped_batches += 1
-                        continue
-                    self._engine_busy = True
-                    self._set_loading(True)
-                    threading.Thread(target=self._engine_worker,
-                                     args=item[1:], daemon=True).start()
+                    self._dispatch_batch(item)
                 elif kind == "snapshot":
                     self._render_snapshot(item[1])
+                elif kind == "sync_error":
+                    if item[1:3] == (self._generation, id(self._cfg)):
+                        self._sync_failed = True
+                        self._log("ERROR", item[3])
+                        self.status.setText("同步失败，请查看事件日志。当前显示上次成功的数据。")
+                        self._sync_age()
+                elif kind == "fetch_done":
+                    self._fetch_busy = False
+                    self.refresh_btn.setEnabled(True)
                 elif kind == "engine_done":
                     self._engine_busy = False
                     self._set_loading(False)
                     # 手动操作期间若在忙，补一次刷新，保证即时反馈不丢。
-                    if self._pending_refresh:
+                    if self._waiting_batch is not None:
+                        pending, self._waiting_batch = self._waiting_batch, None
+                        self._dispatch_batch(pending)
+                    if self._pending_refresh and not self._engine_busy:
                         self._pending_refresh = False
                         self._do_refresh_fetch()
+                elif kind == "account_positions":
+                    self._render_account_positions(*item[1:])
                 elif kind == "account":
-                    self._render_account(item[1])
+                    if item[2] == self._account_revision:
+                        self._render_account(item[1])
                 elif kind == "lead_name":
                     # 请求时带上 pid，换人后旧请求返回不能盖掉新名字
                     if item[1] == str(self.cfg.get("portfolio_id") or ""):
@@ -3867,8 +1873,8 @@ class App(QMainWindow):
                 elif kind == "lead_perf":
                     # 周期切换取回的表现数据；只接受当前周期的结果，防止
                     # 快速连点时旧请求覆盖新选择。
-                    if item[1] == getattr(self, "_lead_perf_range", ""):
-                        self._lead_perf = item[2] or {}
+                    if item[1] == self.cfg["portfolio_id"] and item[2] == self._lead_perf_range:
+                        self._lead_perf = item[3] or {}
                         self._render_pnl(getattr(self, "_last_pnl", {}))
                 elif kind == "refresh_ui":
                     # 手动操作（追单/平仓/撤单）后主动刷新：引擎正在跑就标记
@@ -3940,30 +1946,29 @@ class App(QMainWindow):
         self.announce_text.clear()
         self._announced.clear()
 
-    def _play_sound(self):
-        """两声短提示音。
-
-        用 `winsound.Beep` 而不是 `PlaySound("SystemExclamation")`：后者读的是
-        Windows「声音方案」，方案设成「无声」、或提示音被单独关掉时完全不响，
-        而且没有任何返回值能看出来失败 —— 表现就是「播报出来了但没声音」。
-        Beep 直接驱动音频设备，与声音方案无关；它会阻塞调用线程，所以放后台。
-        """
-        if winsound is None or self._mute_sound:
+    def _save_sound(self, *_):
+        prefs = dict(sound_enabled=self.cb_sound.isChecked(), sound_tone=self.tone_box.currentData())
+        self.cfg.update(prefs)
+        if not self._config_writable:
             return
+        try:
+            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8")) if CONFIG_FILE.exists() else {}
+            data.update(prefs)
+            tmp = CONFIG_FILE.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(CONFIG_FILE)
+        except (OSError, ValueError, AttributeError):
+            self._explain("提示音偏好未能写入配置，本次运行仍然有效。")
 
-        def _run():
-            try:
-                winsound.Beep(880, 110)
-                winsound.Beep(1320, 130)
-            except Exception:
-                try:
-                    winsound.PlaySound(
-                        "SystemExclamation",
-                        winsound.SND_ALIAS | winsound.SND_ASYNC)
-                except Exception:
-                    pass
-
-        threading.Thread(target=_run, daemon=True).start()
+    def _play_sound(self, *, preview=False):
+        if self._mute_sound or (not preview and not self.cb_sound.isChecked()):
+            return
+        if not sounds.play(self.tone_box.currentData()) and preview:
+            message = "当前无法播放，请等待上一段提示音结束或检查音频设备。"
+            if self.okx_button.isChecked():
+                self.okx_page.status.setText(message)
+            else:
+                self.statusBar().showMessage(message, 3500)
 
     def _load_announced(self) -> None:
         raw = self.store.get("announce_keys", "") if self.store else ""
@@ -4040,7 +2045,7 @@ class App(QMainWindow):
         # 同轮「开→平→再开」时同品种有多个动作，按动作类型配对，
         # 不能用 dict[symbol] 让后一个覆盖前一个。
         acts = list(actions or [])
-        simulated = self.mode_box.currentText() == "dry-run"
+        simulated = self.mode_box.currentData() == "dry-run"
         blocks: list[tuple[str, str]] = []
 
         for s in fresh:
@@ -4106,7 +2111,31 @@ class App(QMainWindow):
             self._last_sound = time.monotonic()
             self._play_sound()
 
-    def _switch_lead(self, new_id: str, old_id: str) -> None:
+    def _switch_lead(self, new_id: str, old_id: str) -> bool:
+        if self.following:
+            self._explain("停止跟单后才能切换带单员。")
+            return False
+        if not self.monitor.lock.acquire(blocking=False):
+            self._log("WARN", "订单处理中，暂时无法切换带单员")
+            return False
+        try:
+            if not self._api_lock.acquire(blocking=False):
+                self._explain("带单数据正在同步，请稍后再切换。")
+                return False
+            try:
+                self.engine.begin_following(new_id)
+                self.engine.set_follow_enabled(False)
+                self._finish_lead_switch(new_id, old_id)
+            finally:
+                self._api_lock.release()
+        except Exception as exc:
+            self._log("ERROR", f"切换带单员失败 {exc}")
+            return False
+        finally:
+            self.monitor.lock.release()
+        return True
+
+    def _finish_lead_switch(self, new_id, old_id):
         """换带单员：重建数据源、清缓存、清去重水位；挂单状态保留。"""
         with self._api_lock:
             self.api = None
@@ -4114,6 +2143,18 @@ class App(QMainWindow):
             self._detail_cache = None
             self._detail_ts = 0.0
         self.cfg["portfolio_id"] = new_id
+        self._snapshot_time = 0
+        self._snapshot_config = self._comparison = None
+        self._last_fills = []
+        self._lead_perf = {}
+        self._last_perf_fetch = None
+        self._render_latency({})
+        self._fills_rows = []
+        self.engine._replay = None
+        self._render_fills()
+        self._render_lead_pos()
+        self._refresh_sim()
+        self._render_pnl(self._last_pnl)
         self.cfg["lead_nickname"] = ""
         self.cfg["lead_nickname_pid"] = ""
         # 换人即作废：标题必须先回到「未连接」，等新带单员的接口返回再显示，
@@ -4121,26 +2162,26 @@ class App(QMainWindow):
         self._lead_verified = ("", "")
         self.lead_title.setText(self._lead_display())
         # 引擎负责清 seen / 账本、重置跟单起点、下轮重建基线。
-        self.engine.begin_following(new_id)
         self._refresh_lead_name()
         self._lead_label.setText(f"当前：{new_id}")
         self._log("INFO", f"跟单目标已切换 {old_id} -> {new_id}，"
                           "起点已重置，带单员原有仓位不跟随，下轮建立基线")
 
     def _apply_lead(self, *_):
-        new_id = self.edit_pid.text().strip()
-        if not new_id.isdigit() or len(new_id) < 10:
-            self._log("ERROR", "portfolioId 应是带单本链接里的纯数字 ID")
+        try:
+            new_id = binance_id(self.edit_pid.text())
+            if new_id == EXAMPLE_PORTFOLIO_ID:
+                raise ValueError("请使用实际带单员，示例 ID 无法使用")
+        except ValueError as exc:
+            reason = str(exc)
+            self.statusBar().showMessage(reason, 5000)
+            self._log("ERROR", reason)
+            self.edit_pid.setFocus()
             return
-        old = self.cfg["portfolio_id"]
-        if new_id != old:
-            self._switch_lead(new_id, old)
-        self._save_config()
-        self._log("INFO", "运行配置已保存")
-        # 带单员 ID 已填；若 Key 也已绑定，提示可以开始轮询了。
-        self._note_setup_ready()
+        self.edit_pid.setText(new_id)
+        if self._save_config(lead_id=new_id):
+            self._note_setup_ready()
 
-    # ---------- 日志 ----------
     def clear_log(self, *_):
         self.log_records.clear()
         self._redraw_log()
@@ -4215,6 +2256,19 @@ class App(QMainWindow):
 
     # ---------- 收尾 ----------
     def closeEvent(self, event):
+        okx = self.okx_page
+        if okx.busy == "write":
+            event.ignore()
+            self.okx_button.setChecked(True)
+            okx.status.setText("请等待 OKX 跟单请求返回后再退出")
+            return
+        self.monitor.shutdown()
+        if not self.monitor.lock.acquire(blocking=False):
+            event.ignore()
+            QTimer.singleShot(300, self.close)
+            return
+        self.monitor.lock.release()
+        okx.shutdown()
         self.stop_polling()
         set_keep_awake(False)
         self._timer.stop()
@@ -4248,34 +2302,6 @@ def selftest(app: QApplication) -> dict:
                 p.unlink(missing_ok=True)
             except OSError:
                 pass
-
-
-def _price(v: float) -> str:
-    """按量级给价格位数：68120.40 / 902.3100 / 0.000123。
-
-    固定 5 位小数会让 6 位数价格占 11 个字符，列宽一紧张就被省略号截掉 ——
-    爆仓价被截成 `64986.86...` 等于没显示。
-    """
-    try:
-        v = float(v or 0.0)
-    except (TypeError, ValueError):
-        return "—"
-    if v <= 0:
-        return "—"
-    if v >= 1000:
-        return f"{v:.2f}"
-    if v >= 1:
-        return f"{v:.4f}"
-    return f"{v:.6f}"
-
-
-def _qty(v: float) -> str:
-    """数量去掉尾随零：10.812000 -> 10.812，0.568000 -> 0.568。
-
-    6 位小数在列宽里会把「应开数量」挤成省略号，而多数品种的尾随零没有信息量。
-    """
-    txt = f"{v:.6f}".rstrip("0").rstrip(".")
-    return txt or "0"
 
 
 def format_action(a: dict) -> str:
@@ -4339,8 +2365,14 @@ def switch_broker_check(app: QApplication) -> dict:
     cfile.write_text("{}", encoding="utf-8")
     old_cfg, old_log = CONFIG_FILE, LOG_FILE
     CONFIG_FILE, LOG_FILE = cfile, lfile
-    ui = App(enable_store=True)
-    CONFIG_FILE, LOG_FILE = old_cfg, old_log
+    global STATE_FILE
+    old_db = STATE_FILE
+    STATE_FILE = d / "isolated.db"
+    try:
+        ui = App(enable_store=True)
+    finally:
+        STATE_FILE = old_db
+        CONFIG_FILE, LOG_FILE = old_cfg, old_log
     ui._offline = True
     ui._mute_sound = True
     cfg = {"mode": "dry-run", "api_key": "FAKE", "api_secret": "FAKE",
@@ -4358,14 +2390,17 @@ def switch_broker_check(app: QApplication) -> dict:
                    and ui.engine.filled_of("BTCUSDT", "SHORT") == 0.082)
     # dry-run → live：必须清空隔离（用假 key 让流程走完）
     live_cfg = dict(cfg, mode="live", api_key="k", api_secret="s")
-    ui._switch_broker("live", live_cfg, ("live", "k", "s"))
+    from unittest.mock import patch
+    with patch("chatdsn.binance.BinanceService._sync_server_time"):
+        ui._switch_broker("live", live_cfg, ("live", "k", "s"))
     to_live_ok = (ui.engine.filled_of("BTCUSDT", "SHORT") == 0
                   and not isinstance(ui.broker, MemoryBroker))
+    ui.close()
     return {"same_sim_ok": same_sim_ok, "to_live_ok": to_live_ok}
 
 
 def sim_live_check(ui) -> dict:
-    """点「按实盘权益」之后，这一页就是实盘对账，文案不能还写着「模拟」。
+    """点「按账户权益」之后，这一页就是实盘对账，文案不能还写着「模拟」。
 
     实测过的坑：资金对齐了，摘要还是「模拟资金 92.63 U」，用户以为按钮没反应。
     """
@@ -4424,10 +2459,16 @@ def self_drag_check(ui) -> dict:
 
 def _selftest_body(app: QApplication) -> dict:
     ui = App(enable_store=False)
-    ui._offline = True          # 自检不依赖网络
+    ui._offline = True
+    # The offscreen Qt backend already isolates the desktop. Keep keyboard focus for QTest.
+    ui.setAttribute(Qt.WA_DontShowOnScreen, app.platformName() != "offscreen")
+    ui.resize(1360, 860)
+    ui.show()
+    app.processEvents()
+    ui._set_follow(True, log=False)  # 演练开启后的模拟交易
     ui._mute_sound = True
     # 自检不依赖磁盘上的用户配置：固定 dry-run + 默认幅度
-    ui.mode_box.setCurrentText("dry-run")
+    ui.mode_box.setCurrentIndex(0)
     ui.cb_better.setChecked(True)
     ui.edit_improve.setText("0.3")
     ui.edit_slip.setText("0.3")
@@ -4464,7 +2505,7 @@ def _selftest_body(app: QApplication) -> dict:
     ui.toggle_follow()
     off_text = ui.follow_btn.text(); off_running = ui.running.is_set()
     off_role = ui.follow_btn.property("role")
-    ui.toggle_follow()
+    ui._set_follow(True, log=False)
     on_text = ui.follow_btn.text(); on_role = ui.follow_btn.property("role")
     ui.following = _follow0; ui._set_follow(_follow0)
     follow_probe = {
@@ -4658,10 +2699,11 @@ def _selftest_body(app: QApplication) -> dict:
     # 全仓锁定：即使切到 live 再保存，managed_capital 也不变（没有可改的入口）。
     _cfg_saved = dict(ui.cfg)
     ui._has_credentials = lambda: True
-    ui.mode_box.setCurrentText("live")
+    ui._on_mode_change()
+    ui.mode_box.setCurrentIndex(ui.mode_box.findData("live"))
     ui._save_config()
     live_cap_kept = ui.cfg["managed_capital"] == _cfg_saved["managed_capital"]
-    ui.mode_box.setCurrentText("dry-run")
+    ui.mode_box.setCurrentIndex(0)
     ui._has_credentials = _has_saved
     ui.cfg.clear()
     ui.cfg.update(_cfg_saved)
@@ -4827,6 +2869,7 @@ def _selftest_body(app: QApplication) -> dict:
     # 用占位 ID，仓库里不能出现任何真实 portfolioId。
     old_pid = ui.cfg["portfolio_id"]
     seen_before = len(ui.engine.seen)
+    ui._set_follow(False, log=False)
     ui._switch_lead("9990001112223334446", old_pid)
     result["lead_switch"] = {
         "pid": ui.cfg["portfolio_id"],
@@ -4835,12 +2878,23 @@ def _selftest_body(app: QApplication) -> dict:
         "needs_baseline": ui.engine.needs_baseline,
         "api_reset": ui.api is None,
     }
+    from tests.ui_check import verify_ui
+    verify_ui(ui, app)
     ui.close()
     return result
 
 
 STARTUP_LNK = (Path(os.getenv("APPDATA") or str(Path.home()))
-               / "Microsoft/Windows/Start Menu/Programs/Startup/币安跟单.lnk")
+               / "Microsoft/Windows/Start Menu/Programs/Startup/CopyDesk.lnk")
+
+
+def _is_our_link(link: Path) -> bool:
+    if _lnk_mentions(link, str(ROOT / "gui.py")):
+        return True
+    # Only migrate the known prior location while it no longer hosts a separate copy.
+    old = ROOT.with_name("binance-copy-trade")
+    return (ROOT.name.casefold() == "copydesk" and not old.exists()
+            and _lnk_mentions(link, str(old / "gui.py")))
 
 
 def _lnk_mentions(path: Path, needle: str) -> bool:
@@ -4854,7 +2908,7 @@ def _lnk_mentions(path: Path, needle: str) -> bool:
         raw = path.read_bytes()
     except OSError:
         return False
-    return (needle.encode("ascii", "ignore") in raw
+    return ((needle.isascii() and needle.encode("ascii") in raw)
             or needle.encode("utf-16-le") in raw)
 
 
@@ -4883,7 +2937,9 @@ def sync_autostart(enabled: bool) -> str:
         return "skip"
     if not enabled:
         try:
-            STARTUP_LNK.unlink(missing_ok=True)
+            for link in (STARTUP_LNK, STARTUP_LNK.with_name("币安跟单.lnk")):
+                if _is_our_link(link):
+                    link.unlink(missing_ok=True)
             return "已关闭"
         except OSError as e:
             return f"fail {type(e).__name__}"
@@ -4895,7 +2951,7 @@ def sync_autostart(enabled: bool) -> str:
           f"$s.TargetPath = '{_pythonw()}'; "
           f"$s.Arguments = '\"{script}\"'; "
           f"$s.WorkingDirectory = '{ROOT}'; "
-          "$s.Description = '币安跟单'; "
+          "$s.Description = 'CopyDesk（跟单台）'; "
           "$s.WindowStyle = 7; "
           "$s.Save()")
     encoded = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")
@@ -4921,7 +2977,7 @@ def ensure_autostart() -> str:
     清掉、或者指到了别的解释器，界面还照样显示「已勾选」，看起来就是
     「开机自启没用」。现在每次启动都查一遍，正常情况只是读几个文件。
 
-    残留判定按「.lnk 里是否提到本项目目录名」，能连历史上编码坏掉的
+    残留判定按「.lnk 里是否提到当前项目 gui.py 的完整路径」，能连历史上编码坏掉的
     `澶栧満璺熷崟.lnk` 一起清掉 —— 它同样会在登录时拉起一个实例，
     只是被单实例锁挡回去了。
     """
@@ -4929,19 +2985,21 @@ def ensure_autostart() -> str:
         return ""
     try:
         stale = [p for p in STARTUP_LNK.parent.glob("*.lnk")
-                 if p != STARTUP_LNK and _lnk_mentions(p, ROOT.name)]
+                 if p != STARTUP_LNK and _is_our_link(p)]
     except OSError:
         stale = []
     healthy = (STARTUP_LNK.exists()
-               and _lnk_mentions(STARTUP_LNK, ROOT.name))
+               and _lnk_mentions(STARTUP_LNK, str(ROOT / "gui.py")))
     if healthy and not stale:
         return ""
+    state = sync_autostart(True)
+    if state != "已开启":
+        return state
     for p in stale:
         try:
             p.unlink()
         except OSError:
             pass
-    state = sync_autostart(True)
     note = f"，清理残留 {len(stale)} 个" if stale else ""
     return ("已重建" if state == "已开启" else state) + note
 
@@ -4966,13 +3024,13 @@ def acquire_single_instance():
         return None
 
 
-def _focus_existing_window(title: str = "币安跟单 · 等比复刻") -> bool:
+def _focus_existing_window(title: str = "CopyDesk（跟单台）") -> bool:
     """已有实例时把它的窗口调到前台，替代"打印一行就退出"的哑巴行为。"""
     if sys.platform != "win32":
         return False
     try:
         u = ctypes.windll.user32
-        hwnd = u.FindWindowW(None, title)
+        hwnd = u.FindWindowW(None, title) or u.FindWindowW(None, "币安跟单 · 等比复刻")
         if not hwnd:
             return False
         if u.IsIconic(hwnd):
@@ -5017,12 +3075,13 @@ def main():
     ap.add_argument("--offscreen", action="store_true",
                     help="无窗口运行（自检默认开启）")
     ap.add_argument("--autostart", action="store_true",
-                    help="强制自动开始轮询（兼容旧快捷方式；现在由配置 "
+                    help="强制自动开始监控（兼容旧快捷方式；现在由配置 "
                          "auto_poll 决定）")
     args = ap.parse_args()
     if args.selftest or args.offscreen:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication(sys.argv[:1])
+    app.setApplicationName("CopyDesk")
     # Fusion 让 QSS 完全接管绘制；Windows 原生风格会忽略一部分 QSS 规则
     # （尤其 QComboBox 下拉和 QTabBar），换主题时看起来像没换干净。
     app.setStyle("Fusion")
@@ -5037,9 +3096,9 @@ def main():
         # 显式断言：失败必须让 run_all.py 变红，不能「不崩就算过」
         assert out["default_tab"]["current"] == 0, "启动默认 tab 应为跟单盈亏"
         assert out["default_tab"]["title"] == "跟单盈亏", "默认 tab 标题不对"
-        assert out["default_tab"]["pages"] == 6, "tab 数量变化后需同步检查"
+        assert out["default_tab"]["pages"] == 7, "tab 数量变化后需同步检查"
         assert out["tabs"] == ["跟单盈亏", "操作播报", "成交事件",
-                               "未成交挂单", "事件日志", "运行配置"], \
+                               "未成交挂单", "事件日志", "风控中心", "运行配置"], \
             "tab 顺序变了：结果在前、设置在最后"
         assert out["capital"]["half"] == 50.0, "管理额度没有生效（应只按 50 算）"
         assert out["capital"]["all"] == 100.0, "额度 0 应等于全部权益"
@@ -5110,9 +3169,9 @@ def main():
         assert pn["curve_pts"] == 2 and pn["pos_rows"] == 1, \
             "盈亏页没有把快照画到控件上"
         assert out["poll_wait"]["separated"], "轮询等待被 running.wait 短路"
-        assert out["poll_toggle"]["running"] == "停止轮询", "开关按钮文字未切换"
+        assert out["poll_toggle"]["running"] == "停止监控", "开关按钮文字未切换"
         fp = out["follow_toggle"]
-        assert fp["off_text"] == "开始跟单" and fp["on_text"] == "停止跟单", \
+        assert fp["off_text"] == "检查并跟单" and fp["on_text"] == "停止跟单", \
             "跟单开关按钮文字未切换"
         assert fp["independent"], "切跟单不应影响轮询状态"
         assert fp["off_role"] == "accent" and fp["on_role"] == "danger", \
@@ -5147,8 +3206,8 @@ def main():
         dr = out["fills_drag"]
         assert dr["draggable"], "成交表的列宽拖不动（被设成了 Stretch）"
         ft = out["fills_table"]
-        assert ft["cols"] == 9, "成交事件表应有 9 列（含应开/实开）"
-        assert ft["heads"][-2:] == ["应开 USDT", "实开 USDT"],             "成交事件表列名不对"
+        assert ft["cols"] == 10, "成交事件表应有 10 列"
+        assert ft["heads"][7:] == ["应开 USDT", "实开 USDT", "首见延迟"],             "成交事件表列名不对"
         assert ft["first_open"] and ft["first_open"][7] not in ("", "—"),             "开仓行没算出「应开」数量"
         tb = out["titlebar"]
         assert tb["frameless"], "窗口应为无边框 + 自绘标题栏"
@@ -5162,11 +3221,11 @@ def main():
         assert "自检带单员" in lt["after"] and lt["tail_ok"], \
             "确认后标题应显示「昵称 · portfolioId 尾号」"
         lv = out["sim"]["live"]
-        assert "实盘口径" in lv["title"], \
-            "按实盘权益后标题仍写着「模拟资金」"
+        assert "账户权益" in lv["title"], \
+            "按账户权益后标题仍写着「模拟资金」"
         assert "本程序权益" in lv["summary"] and "模拟" not in lv["summary"], \
-            "按实盘权益后摘要仍在说「模拟」"
-        assert "实盘口径" in lv["after_move_title"] \
+            "按账户权益后摘要仍在说「模拟」"
+        assert "账户权益" in lv["after_move_title"] \
             and "模拟" not in lv["after_move_summary"], \
             "权益波动后口径被切回「模拟」—— 应按锁定状态判断，不靠数值接近"
         assert "模拟资金" in lv["unpinned_title"], \
@@ -5225,12 +3284,11 @@ def main():
     ui.show()
     # 首次使用门禁：没绑 Key、带单员 ID 还是示例值时不自动轮询，
     # 否则一上来就是一轮轮取数失败，用户还得自己猜哪里没配。先把人
-    # 带到「运行配置」页把这两件事做好，之后点「开始轮询」即可。
+    # 带到「运行配置」页把这两件事做好，之后点「开始监控」即可。
     ready, reason = ui._setup_ready()
     if not ready:
         ui._prompt_setup(reason)
-        ui._log("INFO", "请先完成初始配置（API Key 绑定 + 带单员 ID），"
-                        "配置好后即可点「开始轮询」")
+        ui._log("INFO", "币安支持榜单、昵称搜索、链接和 ID。公开查询无需 API Key。")
     elif args.autostart or as_bool(ui.cfg.get("auto_poll"), True):
         # 开机那一刻网络和本地代理可能还没起来，_refresh_cfg() 会失败并
         # 直接返回，不重试就整夜不跟单。所以这里退避重试，最多 20 次。
@@ -5241,7 +3299,7 @@ def main():
             try:
                 ui.start_polling()
             except Exception as e:                  # 配置还没读出来之类
-                ui._log("WARN", f"自动开始轮询失败（第 {tries['n']} 次）：{e}")
+                ui._log("WARN", f"自动开始监控失败（第 {tries['n']} 次）：{e}")
             if not ui.running.is_set() and tries["n"] < 20:
                 QTimer.singleShot(15000, _auto_start)
 

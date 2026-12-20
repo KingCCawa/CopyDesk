@@ -1,4 +1,8 @@
-# 币安跟单 · 维护文档
+# CopyDesk（跟单台） · 维护文档
+
+当前版本在 `gui.py` 中用同一个主窗口切换币安与 OKX。OKX 由 `ui/okx_page.py`、`core/okx.py` 和 `network/okx.py` 实现。两个平台共用提示音设置，各自保留凭证输入和运行状态。切换平台不得触发账户写入或跟单操作。
+
+离线回归请运行 `python -B offline_check.py`。启动与操作以 [使用教程](README.md) 和 [终端说明](docs/TERMINAL.md) 为准。下文保留旧版币安引擎的设计和历史测试记录。
 
 | 项 | 值 |
 |---|---|
@@ -7,10 +11,6 @@
 | 状态 | 功能完整；界面层为 PySide6（`gui.py`）；`gui-config.json` 为**个人配置**（已 gitignore），首次使用需自己填带单员 ID 与凭证 |
 | 回归基线 | `run_all.py` **10/10 PASS**；`copy_engine.py --selftest` **30/30**；`position_ledger.py` 8/8；`pnl_tracker.py` 5/5；`state_store.py` 1/1；`gui.py --selftest` **48 条断言**；`_refs/_replay_check.py` 7/7 |
 | 变更历史 | `CHANGELOG.md`（含待决策清单与交接卡） |
-
-面向后续改造和接手的 AI。本文只描述现行结构与现行行为；
-「怎么走到现在、还有哪些没定」见 `CHANGELOG.md`。
-换 agent 接手先读 `CHANGELOG.md` 的「交接卡」与「待决策清单」，再回到本文动手。
 
 ## 1. 这个程序做什么
 
@@ -47,9 +47,8 @@
 | `_refs/_replay_check.py` | 真实流水回放 | 改回放口径 |
 | `_refs/_test_frame.py` | 无边框窗口的命中测试探针 + 深浅两套整窗抓图 | 改标题栏高度 / 命中区域 |
 | `_refs/_test_drag.py` | 注入鼠标实测拖动与四边缩放（结束还原窗口与光标） | 改 `RESIZE_MARGIN` / 缩放逻辑 |
-| `_refs/` 其余 | 参考开源项目 | 只读 |
 
-`_refs/` 下的开源项目只是参考，主链路不 import 它们。
+本地可选的回放与窗口检查脚本位于 `_refs/`，不随源码分发。
 该目录被 `.gitignore` 排除：克隆下来是空的，`run_all.py --full` 里的
 `_refs/_replay_check.py` 会因此标 SKIP —— 这是刻意行为，不是坏了。
 
@@ -128,7 +127,7 @@ GUI 线程模型：Qt 主线程只做渲染；`fetch_events()`、`engine.process
 | `mode` | `dry-run` | `dry-run` / `testnet` / `live` |
 | `theme` | `dark` | `dark` / `light` |
 | `auto_poll` | `true` | 程序启动后自动开始轮询。关掉就得每次手点，忘了就是整夜不跟 |
-| `autostart` | `false` | 开机自启。**由配置写/删**启动文件夹的 `币安跟单.lnk`（指向 `pythonw.exe`），别手工改那个目录；每次启动会自检并自愈 |
+| `autostart` | `false` | 开机自启。**由配置写/删**启动文件夹的 `CopyDesk.lnk`（指向 `pythonw.exe`），别手工改那个目录；每次启动会自检并自愈 |
 | `keep_awake` | `true` | 轮询期间阻止系统睡眠（`PowerRequestSystemRequired`，显示器照常熄灭） |
 | `rebalance` | `true` | 每轮按账本对账补差：漏掉一条开仓后靠它自愈补回等比目标 |
 | `managed_capital` | `0` | 管理额度（USDT）。`0` = 用账户全部权益；`> 0` = 只按这个额度等比，相当于「可用 100 U 里只划 50 U 给程序」。超过账户权益时按权益封顶，不会凭空放大。dry-run 忽略此项（用模拟本金） |
