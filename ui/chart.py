@@ -14,7 +14,9 @@ class EquityCurve(QWidget):
         self._pts = []
         self._times = []
         self._hover = None
-        self.setMinimumHeight(128)
+        # Let the chart yield space to taller platform fonts and position controls.
+        # Even at this minimum the plot has 65 px for the 58 px hover card.
+        self.setMinimumHeight(104)
         self.setMaximumHeight(440)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMouseTracking(True)

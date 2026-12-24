@@ -240,6 +240,9 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
 
         pos_panel, pos = card(0)
         pos_panel.setObjectName("positions")
+        # Wrapped labels can make Qt's height-for-width estimate omit the
+        # table's minimum height. Keep the action row below the table.
+        pos.setSizeConstraint(QVBoxLayout.SetMinimumSize)
         pos.setContentsMargins(1, 1, 1, 1)
         pos_head = QHBoxLayout()
         pos_head.setContentsMargins(17, 5, 11, 5)

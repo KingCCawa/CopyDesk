@@ -13,7 +13,7 @@
      有仓位才平仓；
   3. 按事件时间顺序处理，同一批里「开→平→再开」也能正确依次执行；
   4. 事件按 Fill.key 幂等去重（key = 秒/品种/方向/开平的事件桶标识），
-     重复轮询、同一秒逐笔成交分两轮返回都不会重复开平；seen 带 TTL 有界；
+     重复轮询、同一秒逐笔成交分两轮返回都不会重复开平；开仓键按时效淘汰，减仓键保留至更换带单员；
   5. pending 单每轮 reconcile：已成交/已消失则销账，超时则撤单。
 
   py -3.12 copy_engine.py --selftest   # 八个场景的回归验证
@@ -25,6 +25,7 @@ import json
 import logging
 import time
 import uuid
+from bisect import bisect_left
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime
@@ -80,6 +81,8 @@ class CopyEngine(OrderLifecycle):
         self.entry_permitted = lambda: True
         # key -> 首次见到的 monotonic 时刻；配合 _seen_order 做有界淘汰
         self.seen: dict[str, float] = {}
+        self._close_keys: dict[tuple[str, str], list[str]] = {}
+        self._incomplete_history: set[tuple[str, str]] = set()
         self._seen_order: deque[str] = deque()
         self.pending: dict[str, PendingOrder] = {}
         # 带单员等效仓位账本：(品种, 方向) -> 他还持有的数量。
@@ -172,9 +175,12 @@ class CopyEngine(OrderLifecycle):
         uninitialized = (not saved_pid or saved_pid == EXAMPLE_PORTFOLIO_ID)
         changed = (bool(self.portfolio_id) and not uninitialized
                    and saved_pid != self.portfolio_id)
+        if changed and (self.journal.active or self.journal.deferred):
+            raise RuntimeError(f"原带单员 {saved_pid} 仍有待核实委托或平仓，请先恢复原配置")
         if changed:
             # 换人 / 首次跟这个人：他账上原有的仓位不是我们的开仓信号。
             self.store.clear_seen()
+            self.journal.clear_manual()
             self.store.set("ledger_json", "")
             self.store.set("filled_json", "")
             # 旧目标的挂单不属于新目标：db 里清掉，并在下一轮把交易所上
@@ -201,7 +207,10 @@ class CopyEngine(OrderLifecycle):
         self.store.prune_seen(now_wall - ttl)
         for k, wall in self.store.load_seen().items():
             self.seen[k] = mono - max(0.0, now_wall - float(wall))
-            self._seen_order.append(k)
+            if "|CLOSE|" not in k:
+                self._seen_order.append(k)
+            else:
+                self._note_close(k)
         for row in self.store.load_pending():
             age = max(0.0, now_wall - float(row["created_wall"]))
             self.pending[row["symbol"]] = PendingOrder(
@@ -350,7 +359,7 @@ class CopyEngine(OrderLifecycle):
 
     def begin_following(self, portfolio_id: str) -> None:
         """运行中换带单员：重置起点、清账本与水位，首轮重新建立基线。"""
-        if self.journal.active or self._cancel_retry or self.risk_locked:
+        if self.journal.active or self.journal.deferred or self._cancel_retry or self.risk_locked:
             raise RuntimeError("风控锁定或仍有未核实订单")
         for symbol in list(self.pending):
             ok, msg = self.cancel_entry(symbol)
@@ -359,9 +368,12 @@ class CopyEngine(OrderLifecycle):
         self.portfolio_id = str(portfolio_id)
         self.follow_start_wall = 0.0      # 由基线轮按窗口内最新成交时间确定
         self.seen.clear()
+        self._close_keys.clear()
+        self._incomplete_history.clear()
         self._seen_order.clear()
         self.ledger.clear()
         self.filled.clear()
+        self.journal.clear_manual()
         # 旧目标的挂单必须撤掉：historical 单永不超时，几小时后成交就是
         # 一笔账本为 0 的无人管理仓位。
         for _sym, _p in list(self.pending.items()):
@@ -398,8 +410,43 @@ class CopyEngine(OrderLifecycle):
         self.log.info("切换跟单目标 %s：历史仓位不跟，下轮建立基线",
                       self.portfolio_id)
 
-    def drain(self, fills: list[Fill]) -> list[Fill]:
-        ordered = sorted(fills, key=lambda f: (f.ts, f.action != "OPEN"))
+    def _note_close(self, key):
+        symbol, side, _, _stamp = key.split("|", 3)
+        keys = self._close_keys.setdefault((symbol, side), [])
+        index = bisect_left(keys, key)
+        if index == len(keys) or keys[index] != key:
+            keys.insert(index, key)
+
+    def _unique_history(self, fills):
+        by_key = {f.key: f for f in fills}
+        for key in self.journal.deferred:
+            self._note_close(key)
+        earliest = {}
+        limit = self._entry_limit()
+        now = time.time()
+        for f in by_key.values():
+            if f.action == "CLOSE":
+                self._note_close(f.key)
+            elif not limit or fresh(self._stamp(f.ts), now, limit):
+                leg = f.symbol, f.side
+                earliest[leg] = min(f.ts[:19], earliest.get(leg, f.ts[:19]))
+        # A partial public response can omit a middle reduction but still
+        # include a later one. Only inspect closes overlapping eligible entries.
+        self._incomplete_history.clear()
+        for leg, stamp in earliest.items():
+            keys = self._close_keys.get(leg, ())
+            start = bisect_left(keys, f"{leg[0]}|{leg[1]}|CLOSE|{stamp}")
+            if any(keys[i] not in by_key for i in range(start, len(keys))):
+                self._incomplete_history.add(leg)
+        return list(by_key.values())
+
+    @staticmethod
+    def _exit_ratio(fill, replay):
+        before = float(replay.close_before.get(fill.key, 0.0))
+        return min(float(fill.qty) / before, 1.0) if before > 1e-9 else 1.0
+
+    def drain(self, fills: list[Fill], *, queue_closes=False) -> list[Fill]:
+        ordered = sorted({f.key: f for f in fills}.values(), key=lambda f: (f.ts, f.action != "OPEN"))
         now = time.monotonic()
         # 运行中也要挡超龄 OPEN：接口偶发延迟时，一条几小时前的开仓会带着
         # 旧价格进窗口，拿去挂限价等于在完全错的位置接盘。CLOSE 不受此限，
@@ -457,7 +504,7 @@ class CopyEngine(OrderLifecycle):
                 # 过老的开仓信号只记水位、不补开，避免重启后补一堆历史单。
                 # CLOSE 一律放行：撤单/平仓是保护动作。关掉程序期间带单员
                 # 止损了，重启后若把这条也吞掉，我方就留下一笔无人管理的
-                # 仓位或挂单。_close() 本身幂等，重复执行只会撤单。
+                # 仓位或挂单。部分减仓不幂等，已处理的 CLOSE 键必须保留。
                 swallowed.append(f.key)
                 self.seen[f.key] = now
                 self._seen_order.append(f.key)
@@ -466,9 +513,16 @@ class CopyEngine(OrderLifecycle):
                     f.symbol, f.side, f.ts)
                 continue
             fresh.append(f)
+        # Write the reduction before the dedup key. If we stop between these
+        # writes the next poll merges both copies by key, never losing the exit.
+        if queue_closes:
+            for f in fresh:
+                if f.action == "CLOSE":
+                    self.journal.defer(f, self._exit_ratio(f, self._replay))
         for f in fresh:
             self.seen[f.key] = now
-            self._seen_order.append(f.key)
+            if f.action != "CLOSE":
+                self._seen_order.append(f.key)
         if self.store and (fresh or swallowed):
             self.store.mark_seen([f.key for f in fresh] + swallowed)
         return fresh
@@ -517,6 +571,8 @@ class CopyEngine(OrderLifecycle):
               lead_avg_price: float | None = None,
               historical: bool = False, tag: str = "") -> bool:
         symbol = f.symbol
+        if (symbol, f.side) in self._incomplete_history:
+            return False
         age_limit = self._entry_limit()
         oldest = self._stamp(f.ts)
         if age_limit > 0:
@@ -531,7 +587,8 @@ class CopyEngine(OrderLifecycle):
                 lead_notional = group["notional"]
                 lead_avg_price = lead_notional / group["qty"]
         if (not self.entry_permitted() or self.risk_locked or not self.orders_ready
-                or self.journal.active or symbol in self._cancel_retry):
+                or self.journal.active or symbol in self._cancel_retry
+                or self.journal.awaiting_close(symbol)):
             self._unsee(f.key)
             return False
         # 无论旧挂单还在不在，都要读实际持仓再补差额：旧单可能已全部成交
@@ -733,7 +790,7 @@ class CopyEngine(OrderLifecycle):
             side = str(p.get("side") or "").upper()
             if q <= 0 or not sym:
                 continue
-            managed = min(q, self._filled_of(sym, side))
+            managed = min(q, self.managed_book(sym, side))
             if managed <= 0:
                 continue
             lev = max(1, int(p.get("leverage") or self.rule.leverage or 1))
@@ -813,7 +870,7 @@ class CopyEngine(OrderLifecycle):
                 continue
             symbol = str(p.get("symbol") or "")
             side = str(p.get("side") or "").upper()
-            book = min(acct, self._filled_of(symbol, side))
+            book = min(acct, self.managed_book(symbol, side))
             if book <= 0:
                 continue
             u = float(p.get("unrealized_pnl") or 0)
@@ -851,28 +908,15 @@ class CopyEngine(OrderLifecycle):
             if not symbol or side not in ("LONG", "SHORT"):
                 continue
             acct = abs(float(p.get("quantity") or 0))
-            book = self._filled_of(symbol, side)
+            book = self.managed_book(symbol, side)
+            if symbol in self.pending or symbol in self.journal.active:
+                continue
             qty = min(acct, book)
             if qty <= 0:
                 continue
-            try:
-                qty = self.executor.binance.format_quantity(symbol, qty)
-            except Exception:
-                pass
-            if qty <= 0:
+            qty = self.submit_exit(symbol, side, qty, "guard")
+            if not qty:
                 continue
-            try:
-                ok = bool(self.executor.binance.close_position(
-                    symbol, quantity=qty))
-            except Exception as e:
-                self.log.error("%s 亏损止损平仓异常：%s", symbol, e)
-                continue
-            if not ok:
-                self.log.error("%s 亏损止损未被确认，下轮重试", symbol)
-                continue
-            self._set_filled(symbol, side, max(0.0, book - qty))
-            self._liq_blocked.add((symbol, side))
-            self._save_liq_blocked()
             self._record({"type": "LIQ_GUARD", "symbol": symbol, "side": side,
                           "qty": qty, "close_ratio": 1.0,
                           "unmanaged_qty": max(0.0, acct - qty),
@@ -923,7 +967,7 @@ class CopyEngine(OrderLifecycle):
             if not symbol or side not in ("LONG", "SHORT"):
                 continue
             acct = abs(float(p.get("quantity") or 0))
-            book = self._filled_of(symbol, side)
+            book = self.managed_book(symbol, side)
             managed = min(acct, book)
             if managed <= 0:
                 continue
@@ -947,26 +991,13 @@ class CopyEngine(OrderLifecycle):
                 continue
             # 只平托管的那一份，用户的仓位留着
             self.lock_risk()
-            try:
-                _, qp = self.executor.binance.get_symbol_precision(symbol)
-                qty = self.executor.binance.format_quantity(
-                    symbol, min(managed, acct))
-            except Exception:
-                qty = managed
-            if qty <= 0:
+            # lock_risk cancels entries. Re-read the settled book before sizing an exit.
+            if symbol in self.pending or symbol in self.journal.active:
                 continue
-            try:
-                ok = bool(self.executor.binance.close_position(
-                    symbol, quantity=qty))
-            except Exception as e:
-                self.log.error("%s 爆仓保护平仓异常：%s", symbol, e)
+            managed = min(acct, self.managed_book(symbol, side))
+            qty = self.submit_exit(symbol, side, managed, "guard")
+            if not qty:
                 continue
-            if not ok:
-                self.log.error("%s 爆仓保护平仓未被确认，下轮重试", symbol)
-                continue
-            self._set_filled(symbol, side, max(0.0, book - qty))
-            self._liq_blocked.add((symbol, side))
-            self._save_liq_blocked()
             self._record({"type": "LIQ_GUARD", "symbol": symbol, "side": side,
                           "qty": qty, "close_ratio": 1.0,
                           "unmanaged_qty": max(0.0, acct - qty),
@@ -1080,22 +1111,18 @@ class CopyEngine(OrderLifecycle):
             cancelled = False
             self.log.error("%s 撤单异常：%s", symbol, e)
         if not cancelled:
-            # 撤单确认不了也要继续平仓：带单员已经平了，我方还持着仓才是
-            # 真正的风险。撤不掉的入场单记进重试集合，之后每轮再试。
-            self.log.error("%s 撤单未确认，仍执行平仓（裸仓比幽灵单更危险）",
-                           symbol)
+            self.log.error("%s 撤单未确认，保留待核实的入场单", symbol)
             self._cancel_retry.add(symbol)
             if self.store:
                 self.store.set("cancel_retry_v1", json.dumps(sorted(self._cancel_retry)))
-        if symbol in self.journal.active:
-            self._unsee(f.key)
+        had_pending = symbol in self.pending
+        if (symbol in self.journal.active or (had_pending and
+                (not cancelled or self.settle_entry(self.pending[symbol]) is None))):
+            # A reserved entry quantity is not proof of a filled position. Wait for
+            # the exchange, even when there is an unrelated manual holding.
+            self.journal.defer(f, ratio)
             self.log.warning("%s 原订单未确认，保留平仓事件", symbol)
             return False
-        had_pending = symbol in self.pending
-        if had_pending and cancelled:
-            if self.settle_entry(self.pending[symbol]) is None:
-                self._unsee(f.key)
-                return False
         ratio = min(1.0, max(0.0, float(ratio)))
 
         # 平仓量按**本程序账本**算，不按账户持仓 —— 这是「不追踪用户自己
@@ -1108,9 +1135,15 @@ class CopyEngine(OrderLifecycle):
             positions = self.executor.binance.get_positions()
         except Exception as e:
             # get_positions 失败不能当成「无仓位」，否则只撤单不平仓
+            self.journal.defer(f, ratio)
             self._unsee(f.key)
             self.log.error("%s 读取持仓失败，平仓事件保留，下轮重试：%s",
                            symbol, e)
+            return False
+        matching = [p for p in positions if p["symbol"] == symbol]
+        if len(matching) > 1 or (matching and matching[0].get("side") not in ("LONG", "SHORT")):
+            self.journal.defer(f, ratio)
+            self.log.error("%s 持仓方向无法唯一确定，暂缓平仓", symbol)
             return False
         acct_qty, acct_side = next(
             ((abs(float(p.get("quantity", 0))), str(p.get("side") or "").upper())
@@ -1120,7 +1153,7 @@ class CopyEngine(OrderLifecycle):
         managed = 0.0
         if (book_before > 0 and acct_qty > 0
                 and (not acct_side or acct_side == f.side)):
-            managed = min(book_before, acct_qty)
+            managed = min(self.managed_book(symbol, f.side), acct_qty)
         _, qp = self.executor.binance.get_symbol_precision(symbol)
         step = 10.0 ** (-qp)
         target = managed
@@ -1136,47 +1169,19 @@ class CopyEngine(OrderLifecycle):
                     "%s 减仓比例 %.3f%% 不足最小步进(%.6g)，本轮不平仓、"
                     "仅撤单；账本保持不变", symbol, ratio * 100, step)
         has_position = target > 0 and not skip_tiny
-        qty_to_close = None
         if has_position:
-            # 只有「刚好等于账户全部持仓」时才传 None（= 全平）。
-            # 其余一律传具体数量：账户里可能还有用户自己的仓。
-            if abs(target - acct_qty) <= step / 2.0:
-                qty_to_close = None
-            else:
-                qty_to_close = self.executor.binance.format_quantity(
-                    symbol, target)
-        if has_position:
-            try:
-                # 直接用 broker 的 close_position：TradingExecutor 那层会在
-                # 平仓前再 cancel_all_orders 一次，把用户自己在同一品种挂的
-                # 委托一起撤掉。我们已经在上面用 _cancel_ours 撤过自己的单了。
-                closed_ok = bool(self.executor.binance.close_position(
-                    symbol, quantity=qty_to_close))
-            except Exception as e:
-                closed_ok = False
-                self.log.error("%s 平仓下单异常：%s", symbol, e)
-            if not closed_ok:
-                self._unsee(f.key)
-                self.log.error("%s 平仓失败，事件保留，下轮重试", symbol)
+            executed = self.submit_exit(symbol, f.side, target, "follow", f.key, ratio)
+            if not executed:
                 return False
-        # close_qty 必须写**实际平掉的数量**：整仓平时 API 参数是 None
-        # （表示「全部」），但账本要的是数字 —— 写 None 会让盈亏账本这一笔
-        # 记成 0，整本已实现盈亏永远长不大。
-        # side 也必须在场：下游按方向定符号，空字符串会被当成空头。
-        # 带单员平掉 ratio，我方「已跟量」也按同比例缩 —— 否则他平完
-        # 再开同类仓位时目标会算高，多开一份。
-        if book_before > 0 and not skip_tiny:
-            # 账本按**实际平掉的数量**缩，不按 ratio 理论值：
-            # 数量要按 step 向下取整，理论值比实际平掉的多，累积几次后
-            # 账本就会比真实持仓小，于是下一轮 rebalance 又按差额补回来 ——
-            # 「平了又补」正是这么来的。
-            closed_qty = min(book_before, target) if has_position else 0.0
-            if closed_qty > 0:
-                self._add_filled(symbol, f.side, -closed_qty)
-            else:
-                # 账本有、账户无（或方向不符）：目标仍要按他的比例缩，
-                # 否则目标虚高，下一轮会多开。
+            target = executed
+        else:
+            self.journal.discard_deferred(f.key)
+            if book_before > 0 and not skip_tiny:
+                # The user may already have manually reduced this position.
+                manual = book_before - self.managed_book(symbol, f.side)
                 self._add_filled(symbol, f.side, -book_before * ratio)
+                if manual:
+                    self.journal.set_manual(symbol, f.side, manual * (1 - ratio))
         self._record({"type": "CLOSE_FOLLOW", "symbol": symbol,
                              "side": f.side,
                              "cancelled_pending": had_pending,
@@ -1191,7 +1196,7 @@ class CopyEngine(OrderLifecycle):
             self.log.debug("平仓跟随 %s：比例=%.2f%%，平仓量=%s，"
                            "未成交入场单=%s",
                           symbol, ratio * 100,
-                          qty_to_close if qty_to_close is not None else "全部",
+                          target,
                           had_pending)
         else:
             self.log.debug("仅撤单 %s：本程序无仓位，带单员平仓未产生平仓动作"
@@ -1336,7 +1341,8 @@ class CopyEngine(OrderLifecycle):
         """
         if self.rule.leverage > self.limits.leverage:
             return False, "超过杠杆上限"
-        if self.risk_locked or self.journal.active or not self.orders_ready:
+        if (self.risk_locked or self.journal.active or not self.orders_ready
+                or self.journal.awaiting_close(symbol) or symbol in self._cancel_retry):
             return False, "风控锁定或委托未核实"
         p = self.pending.get(symbol)
         if p is None:
@@ -1405,21 +1411,29 @@ class CopyEngine(OrderLifecycle):
         补回来，这正是「按事件跟单」的核心 —— 他下一笔新开仓照常按那一笔
         的份额跟，但已经平掉的老仓位不再追。
         """
+        if symbol in self.journal.active or self.journal.awaiting_close(symbol):
+            return False, f"{symbol} 仍有待核实的委托，请先检查风控中心"
         base = self.executor.binance
-        try:
-            self._cancel_ours(symbol)
-        except Exception:
-            pass                      # 撤不到也无所谓，平仓不依赖它
+        if symbol in self.pending:
+            ok, reason = self.cancel_entry(symbol)
+            if not ok:
+                return False, reason
+        elif not self._cancel_ours(symbol):
+            return False, f"{symbol} 入场委托状态未确认"
         try:
             positions = base.get_positions()
         except Exception as e:
             return False, f"读持仓失败：{type(e).__name__}: {e}"
+        if sum(p["symbol"] == symbol for p in positions) > 1:
+            return False, f"{symbol} 双向持仓，请在交易所核对方向"
         row = next((x for x in positions if x["symbol"] == symbol), None)
         acct = abs(float((row or {}).get("quantity", 0) or 0))
         if acct <= 0:
             return False, f"{symbol} 当前没有持仓"
-        side = str(row.get("side") or "LONG").upper()
-        book = self._filled_of(symbol, side)
+        side = str(row.get("side") or "").upper()
+        if side not in ("LONG", "SHORT"):
+            return False, f"{symbol} 持仓方向未确认"
+        book = self.managed_book(symbol, side)
         managed = book > 0.0
         # 默认只平「本程序管理的那部分」。传 allow_unmanaged 才放行账本外
         # 的仓位；GUI 在单笔/全平前都会弹确认说明范围。
@@ -1437,16 +1451,11 @@ class CopyEngine(OrderLifecycle):
             target = floor(have * max(0.0, ratio) / step) * step
         if target <= 0:
             return False, "平仓数量不足最小步进"
-        # 只有刚好覆盖账户全部持仓才能传 None（= 全平），否则传具体数量
+        executed = self.submit_exit(symbol, side, target, "manual")
+        if not executed:
+            return False, f"{symbol} 平仓未确认成交，请核对订单状态"
+        target = executed
         whole = target >= acct - step / 2.0
-        try:
-            ok = bool(base.close_position(
-                symbol, quantity=None if whole else
-                base.format_quantity(symbol, target)))
-        except Exception as e:
-            return False, f"{symbol} 平仓异常：{type(e).__name__}: {e}"
-        if not ok:
-            return False, f"{symbol} 平仓未被确认"
         self._record({"type": "MANUAL_CLOSE", "symbol": symbol, "side": side,
                       "qty": target,
                       "close_ratio": (1.0 if whole else round(target / have, 6)),
@@ -1471,11 +1480,11 @@ class CopyEngine(OrderLifecycle):
         for sym in list(self._cancel_retry):
             if not self._cancel_ours(sym):
                 continue
+            if sym in self.pending and self.settle_entry(self.pending[sym]) is None:
+                continue
             self._cancel_retry.discard(sym)
             if self.store:
                 self.store.set("cancel_retry_v1", json.dumps(sorted(self._cancel_retry)))
-            if self.pending.pop(sym, None) is not None and self.store:
-                self.store.remove_pending(sym)
             self.log.info("%s 之前没撤掉的入场单已补撤", sym)
 
     def rebuild_from_exchange(self) -> bool:
@@ -1652,6 +1661,7 @@ class CopyEngine(OrderLifecycle):
             self.guard_loss()
         if self.risk_locked:
             self.cancel_risk_orders()
+        fills = self._unique_history(fills)
         rep = replay_lead(fills)
         self._replay = rep
         # 账本每轮由全量重放覆盖，不再靠增量累加（那样会漏历史仓、被加仓打乱）
@@ -1674,7 +1684,8 @@ class CopyEngine(OrderLifecycle):
             keys = [f.key for f in fills]
             for k in keys:
                 self.seen[k] = now
-                self._seen_order.append(k)
+                if "|CLOSE|" not in k:
+                    self._seen_order.append(k)
             if self.store:
                 self.store.set("follow_start_wall", str(self.follow_start_wall))
                 self.store.set("last_run_wall", time.time())
@@ -1704,7 +1715,9 @@ class CopyEngine(OrderLifecycle):
                     "signals": [],       # 基线轮不播报历史事件
                     "baseline": True, "baseline_count": len(fills)}
 
-        events = self.drain(fills)
+        # With fresh-lot sizing, OPEN already uses final surviving quantities.
+        # Queue reductions before entries but leave UI signals chronological.
+        events = self.drain(fills, queue_closes=follow and self._entry_limit() > 0)
         # 已实现盈亏本身就会让钱包余额变化，那是交易结果不是出入金；
         # 扣掉它才能把「他动了保证金」分离出来。按 key 去重，
         # _unsee 重试的同一笔 CLOSE 不会重复计入。
@@ -1723,7 +1736,16 @@ class CopyEngine(OrderLifecycle):
         # 补单。但上面的 drain/replay/账本/钱包/基线照常做，下面的 signals
         # 照常产出——界面据此播报交易员在做什么，只是我方不动手。
         if follow:
-            for f in events:
+            deferred = self.journal.deferred.copy()
+            retries = [Fill(**row["fill"]) for row in deferred.values()]
+            # A failed read may have explicitly released this key. Restore it
+            # before retrying, even if the source window no longer includes it.
+            missing = [key for key in deferred if key not in self.seen]
+            if missing:
+                if self.store:
+                    self.store.mark_seen(missing)
+                self.seen.update(dict.fromkeys(missing, time.monotonic()))
+            for f in retries + [event for event in events if event.key not in deferred]:
                 if f.action == "OPEN":
                     # 累计量来自全量重放里「这笔 OPEN 发生当时」的持仓快照，
                     # 跨轮加仓也准，不依赖本轮 seen 里剩了几个事件。
@@ -1739,10 +1761,12 @@ class CopyEngine(OrderLifecycle):
                         skipped += 1
                 else:
                     # 平仓比例来自全量重放：这笔 CLOSE 发生前他还持有多少。
-                    before = float(rep.close_before.get(f.key, 0.0))
-                    ratio = min(float(f.qty) / before, 1.0) if before > 1e-9 else 1.0
+                    ratio = (deferred[f.key]["ratio"] if f.key in deferred
+                             else self._exit_ratio(f, rep))
                     if self._close(f, ratio=ratio):
                         closed += 1
+                    elif f.key in self.journal.deferred or f.symbol in self.journal.active:
+                        skipped += 1
                     else:
                         cancel_only += 1
             # 爆仓保护要在 rebalance 之前：先把危险的仓位撤出来，

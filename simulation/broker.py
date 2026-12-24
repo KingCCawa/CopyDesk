@@ -178,6 +178,10 @@ class MemoryBroker:
         return True
 
     def cancel_order(self, symbol, order_id):
+        if any(o["symbol"] == symbol and str(o["order_id"]) == str(order_id)
+               for o in self.open_orders):
+            # Never infer an unfilled cancellation from a user's existing position.
+            self.executions.setdefault(str(order_id), 0.0)
         self.open_orders = [o for o in self.open_orders
                             if not (o["symbol"] == symbol
                                     and str(o["order_id"]) == str(order_id))]

@@ -116,7 +116,7 @@ class StateStore:
 
     def prune_seen(self, older_than_wall: float) -> int:
         with self._lock:
-            cur = self.db.execute("DELETE FROM seen WHERE seen_wall < ?",
+            cur = self.db.execute("DELETE FROM seen WHERE seen_wall < ? AND instr(k, '|CLOSE|') = 0",
                                   (older_than_wall,))
             self.db.commit()
         return cur.rowcount

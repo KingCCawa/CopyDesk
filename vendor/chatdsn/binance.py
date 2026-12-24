@@ -402,6 +402,16 @@ class BinanceService:
             }
         return None
 
+    def place_reduction(self, symbol: str, position_side: str, quantity: float,
+                        client_id: str) -> Optional[Dict]:
+        """Submit one bounded exit and keep the exchange's raw execution receipt."""
+        side = "SELL" if position_side == "LONG" else "BUY"
+        params = {"symbol": symbol, "side": side, "type": "MARKET",
+                  "quantity": self.format_quantity(symbol, quantity),
+                  "newOrderRespType": "RESULT", "newClientOrderId": client_id}
+        self._apply_position_side(params, side, True)
+        return self._request("POST", "/fapi/v1/order", params, signed=True)
+
     def place_limit_order(self, symbol: str, side: str, quantity: float,
                          price: float, reduce_only: bool = False,
                          client_order_id: Optional[str] = None) -> Optional[Dict]:

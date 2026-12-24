@@ -16,7 +16,6 @@
 from __future__ import annotations
 
 import argparse
-import base64
 import ctypes
 import json
 import logging
@@ -443,11 +442,13 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         # 开机自启：配置说「开」就保证快捷方式在。正常情况只是读几个文件，
         # 只有缺失 / 指错 / 有历史残留时才起 PowerShell 重建。
         # 离屏实例（自检、截图）不碰启动文件夹。
-        if enable_store and self.cfg.get("autostart"):
+        if enable_store and sys.platform == "win32" and self.cfg.get("autostart"):
             state = ensure_autostart()
             if state:
                 self._log("WARN" if state.startswith("fail") else "INFO",
                           f"开机自启：{state}")
+                if state.startswith("fail"):
+                    self.statusBar().showMessage(f"开机自启未生效 · {state[5:]}", 10000)
         self._refresh_lead_name()
 
     # ---------- 配置 ----------
@@ -620,12 +621,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
 
         if self.running.is_set():
             set_keep_awake(as_bool(data.get("keep_awake"), True))
-        # 开机自启：只在值变了才去动启动文件夹（要起 PowerShell，别每次都调）
-        want_auto = as_bool(data.get("autostart"), False)
-        if want_auto != as_bool(self.cfg.get("autostart"), False):
-            state = sync_autostart(want_auto)
-            self._log("INFO" if not state.startswith("fail") else "WARN",
-                      f"开机自启：{state}")
+        startup_warning = self._save_autostart(data)
         if route.mode != "custom":
             data["route_address"] = self.cfg.get("route_address", "")
         routes.configure(route)
@@ -676,8 +672,24 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             draft = self.edit_pid.text().strip()
             message = ("设置已保存，带单员 ID 需单独应用"
                        if draft and draft != self.cfg["portfolio_id"] else "设置已保存")
-            self.statusBar().showMessage(message, 3500)
+            self.statusBar().showMessage(startup_warning or message, 10000 if startup_warning else 3500)
             return True
+
+    def _save_autostart(self, data):
+        old = as_bool(self.cfg.get("autostart"), False)
+        wanted = as_bool(data.get("autostart"), False)
+        if not self._config_writable or wanted == old:
+            return ""
+        state = sync_autostart(wanted)
+        if state in ("已开启", "已关闭"):
+            self._log("INFO", f"开机自启：{state}")
+            return ""
+        data["autostart"] = old
+        self.cb_autostart.setChecked(old)
+        detail = "仅支持 Windows" if state == "skip" else state.removeprefix("fail ")
+        warning = f"开机自启设置未更改 · {detail}"
+        self._log("WARN", warning)
+        return warning
 
     # ---------- 取值适配 ----------
     # ---------- 界面 ----------
@@ -2923,50 +2935,71 @@ def _pythonw() -> str:
     return str(pw) if pw.exists() else str(exe)
 
 
+# Paths are data, never part of the PowerShell source. Use plain UTF-8 stderr
+# instead of the encoded-command CLIXML envelope, and check the saved fields.
+_SAVE_LINK = """
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+try {
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut($env:COPYDESK_LINK)
+    $link.TargetPath = $env:COPYDESK_PYTHON
+    $link.Arguments = $env:COPYDESK_ARGS
+    $link.WorkingDirectory = $env:COPYDESK_DIR
+    $link.Description = 'CopyDesk（跟单台）'
+    $link.WindowStyle = 7
+    $link.Save()
+    $check = $shell.CreateShortcut($env:COPYDESK_LINK)
+    if ($check.TargetPath -ne $env:COPYDESK_PYTHON -or
+        $check.Arguments -ne $env:COPYDESK_ARGS -or
+        $check.WorkingDirectory -ne $env:COPYDESK_DIR) {
+        throw '快捷方式回读不一致'
+    }
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 1
+}
+"""
+
+
 def sync_autostart(enabled: bool) -> str:
-    """按配置创建 / 删除开机自启快捷方式。
-
-    配置是唯一真源：勾了就写、取消就删。手工往启动文件夹里丢快捷方式的话，
-    配置说「关」但快捷方式还在，行为就和界面显示的对不上。
-
-    走 -EncodedCommand（base64 + UTF-16LE）而不是 -Command：命令里带引号和
-    中文路径，-Command 会被 Windows 的命令行转义规则拆坏 —— 实测
-    `$s.Arguments` 被写成了字面量 `+ $env:TEN_ARGS +`。
-    """
+    """Only replace links belonging to this installation, after verification."""
     if sys.platform != "win32":
         return "skip"
-    if not enabled:
-        try:
+    if not os.environ.get("APPDATA"):
+        return "fail 无法定位当前用户的启动目录"
+    script = ROOT / "gui.py"
+    try:
+        if not enabled:
             for link in (STARTUP_LNK, STARTUP_LNK.with_name("币安跟单.lnk")):
                 if _is_our_link(link):
                     link.unlink(missing_ok=True)
             return "已关闭"
-        except OSError as e:
-            return f"fail {type(e).__name__}"
-    script = ROOT / "gui.py"
-    if not script.exists():
-        return f"fail 找不到 {script}"
-    ps = ("$w = New-Object -ComObject WScript.Shell; "
-          f"$s = $w.CreateShortcut('{STARTUP_LNK}'); "
-          f"$s.TargetPath = '{_pythonw()}'; "
-          f"$s.Arguments = '\"{script}\"'; "
-          f"$s.WorkingDirectory = '{ROOT}'; "
-          "$s.Description = 'CopyDesk（跟单台）'; "
-          "$s.WindowStyle = 7; "
-          "$s.Save()")
-    encoded = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")
-    try:
-        r = subprocess.run(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
-             "-EncodedCommand", encoded],
-            capture_output=True, timeout=30, creationflags=_NO_WINDOW)
-    except (OSError, subprocess.SubprocessError) as e:
-        return f"fail {type(e).__name__}"
-    if r.returncode != 0:
-        # PowerShell 按系统代码页输出，不能假定 UTF-8
-        err = (r.stderr or b"").decode("utf-8", "replace").strip()[:60]
-        return f"fail rc={r.returncode} {err}"
-    return "已开启"
+        if not script.is_file():
+            return f"fail 找不到 {script}"
+        STARTUP_LNK.parent.mkdir(parents=True, exist_ok=True)
+        if STARTUP_LNK.exists() and not _is_our_link(STARTUP_LNK):
+            return "fail 同名快捷方式不属于当前项目，已保留原文件"
+        with tempfile.TemporaryDirectory(dir=STARTUP_LNK.parent) as folder:
+            link = Path(folder) / STARTUP_LNK.name
+            env = {key: value for key, value in os.environ.items()
+                   if not key.upper().startswith(("BINANCE_", "OKX_"))}
+            env.update(COPYDESK_LINK=str(link), COPYDESK_DIR=str(ROOT),
+                       COPYDESK_ARGS=f'"{script}"', COPYDESK_PYTHON=_pythonw())
+            r = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _SAVE_LINK],
+                env=env, capture_output=True, timeout=30, creationflags=_NO_WINDOW)
+            if r.returncode:
+                error = (r.stderr or b"").decode("utf-8-sig", "replace").strip()
+                return f"fail rc={r.returncode} {' '.join(error.split())[:240]}"
+            if not _lnk_mentions(link, str(script)):
+                return "fail 保存后未找到正确的启动脚本路径"
+            link.replace(STARTUP_LNK)
+        return "已开启"
+    except subprocess.TimeoutExpired:
+        return "fail 创建快捷方式超时"
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"fail {type(exc).__name__} {exc}"
 
 
 def ensure_autostart() -> str:

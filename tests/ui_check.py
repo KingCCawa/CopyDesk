@@ -169,6 +169,27 @@ def verify_ui(ui, app):
     assert ui.page_heading.text() == "风控中心"
     assert ui.pnl_metrics["net"].text() == "1234.56"
 
+    # Deferred exits have no exchange order number yet. They must remain visible
+    # both on their own and alongside an order awaiting a receipt.
+    from copy_engine import _fill
+    journal = ui.engine.journal
+    with (patch.object(ui.engine, "risk_locked", False),
+          patch.object(journal, "active", {}), patch.object(journal, "deferred", {})):
+        event = _fill("CLOSE", "2026-12-21 14:30:00", qty=.75)
+        journal.defer(event, .5)
+        ui.terminal.refresh(ui)
+        assert "平仓待处理" in ui.terminal.values[1].text()
+        assert ui.terminal.values[3].text() == "1" and not ui.terminal.unconfirmed.isHidden()
+        assert "BTCUSDT" in ui.terminal.order_ids.text() and "50.00%" in ui.terminal.order_ids.text()
+        journal.active["ETHUSDT"] = {"cid": "exit_test"}
+        ui.terminal.refresh(ui)
+        assert "exit_test" in ui.terminal.order_ids.text() and ui.terminal.values[3].text() == "2"
+        journal.active.clear()
+        journal.discard_deferred(event.key)
+        ui.terminal.refresh(ui)
+        assert ui.terminal.unconfirmed.isHidden()
+    ui.terminal.refresh(ui)
+
     # A pending change must stop before the real-account confirmation or worker.
     assert ui.mode_box.currentData() == "dry-run"
     operation = Mock()

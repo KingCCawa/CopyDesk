@@ -107,11 +107,12 @@ class ExecutionMixin:
                          and not getattr(self, "_scope_loaded", False))
         saved_scope = self.store.get("broker_scope", "") if self.store else ""
         if (not getattr(self, "_scope_loaded", False) and saved_scope and saved_scope != scope
-                and (self.engine.journal.active or self.engine.pending or self.engine._cancel_retry)):
+                and (self.engine.journal.active or self.engine.journal.deferred
+                     or self.engine.pending or self.engine._cancel_retry)):
             self.events.put(("error", "旧账户仍有在途订单，请切回原账户进行核对"))
             return False
         if not same_sim and not restoring:
-            if self.engine.journal.active:
+            if self.engine.journal.active or self.engine.journal.deferred or self.engine._cancel_retry:
                 self.events.put(("error", "委托待确认，暂时不能切换账户"))
                 return False
             for p in list(self.engine.pending.values()):
@@ -129,6 +130,7 @@ class ExecutionMixin:
             # 「已跟账本」也必须清：dry-run 跑出来的账本会让实盘账户以为已经
             # 按目标开满（gap<=0），从此永久少开甚至不开。
             self.engine.filled.clear()
+            self.engine.journal.clear_manual()
             self.engine._save_filled()
             if self.store is not None:
                 self.store.clear_pending()

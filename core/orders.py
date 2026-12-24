@@ -1,13 +1,60 @@
-"""Write-ahead intents and terminal execution checks for managed entries."""
+"""Write-ahead intents for entries and exits, including recovery by client order ID."""
+from dataclasses import asdict
+import uuid
 import json
 import time
-from math import isfinite
+from math import floor, isfinite
 
 
 class EntryJournal:
     def __init__(self, store):
         self.store = store
         self.active = json.loads(store.get("entry_intents_v1", "{}")) if store else {}
+        self.manual = json.loads(store.get("manual_exits_v1", "{}")) if store else {}
+        self.deferred = json.loads(store.get("deferred_closes_v1", "{}")) if store else {}
+
+    def defer(self, fill, ratio):
+        # The public history may have rolled past this event when the entry settles.
+        if fill.key in self.deferred:
+            return
+        self.deferred[fill.key] = dict(fill=asdict(fill), ratio=ratio)
+        self._save_deferred()
+
+    def discard_deferred(self, key):
+        if self.deferred.pop(key, None) is not None:
+            self._save_deferred()
+
+    def _save_deferred(self):
+        if self.store:
+            self.store.set("deferred_closes_v1", json.dumps(self.deferred))
+
+    def awaiting_close(self, symbol):
+        return any(row["fill"]["symbol"] == symbol for row in self.deferred.values())
+
+    def save_manual(self):
+        if self.store:
+            self.store.set("manual_exits_v1", json.dumps(self.manual))
+
+    def clear_manual(self):
+        self.manual.clear()
+        self.save_manual()
+
+    def set_manual(self, symbol, side, qty):
+        key = f"{symbol}|{side}"
+        if qty > 1e-12:
+            self.manual[key] = round(qty, 12)
+        else:
+            self.manual.pop(key, None)
+        self.save_manual()
+
+    def begin_exit(self, symbol, side, qty, book, kind, source, ratio):
+        intent = dict(kind=kind, side=side, cid="exit_" + uuid.uuid4().hex[:24],
+                      qty=qty, book=book, source=source, wall=time.time(),
+                      manual=self.manual.get(f"{symbol}|{side}", 0.0), ratio=ratio)
+        self.active[symbol] = intent
+        self.save()
+        self.discard_deferred(source)
+        return intent
 
     def save(self):
         if self.store:
@@ -38,6 +85,78 @@ def terminal_qty(order, requested):
 
 
 class OrderLifecycle:
+    def managed_book(self, symbol, side):
+        # A user reduction stays in the logical entry target to prevent buyback.
+        # It no longer belongs to the software for the purpose of future exits.
+        manual = self.journal.manual.get(f"{symbol}|{side}", 0.0)
+        return max(0.0, self._filled_of(symbol, side) - manual)
+
+    def _settle_exit(self, symbol, intent, order):
+        """Apply an absolute balance so a crash between writes cannot double-debit."""
+        if not isinstance(order, dict) or order.get("clientOrderId") != intent["cid"]:
+            return None
+        side = intent["side"]
+        expected = "SELL" if side == "LONG" else "BUY"
+        if (order.get("symbol", symbol) != symbol or order.get("side", expected) != expected
+                or order.get("positionSide", "BOTH") not in ("BOTH", side)):
+            return None
+        qty = terminal_qty(order, intent["qty"])
+        if qty is None:
+            return None
+        self.journal.discard_deferred(intent["source"])
+        manual = intent["manual"]
+        if intent["kind"] == "manual":
+            self.journal.set_manual(symbol, side, min(intent["book"], manual + qty))
+        elif qty > 0:
+            retire = manual * intent["ratio"] if intent["kind"] == "follow" else 0.0
+            self._set_filled(symbol, side, intent["book"] - qty - retire)
+            if retire:
+                self.journal.set_manual(symbol, side, manual - retire)
+        if intent["kind"] == "guard" and qty > 0:
+            self._liq_blocked.add((symbol, side))
+            self._save_liq_blocked()
+        if qty < intent["qty"] - 1e-10:
+            self.log.error("%s 平仓终态 %s，实际成交 %g / %g，请核对剩余仓位",
+                           symbol, order["status"], qty, intent["qty"])
+        self.journal.finish(symbol)
+        return qty
+
+    def submit_exit(self, symbol, side, quantity, kind, source="", ratio=1.0):
+        """After submission, an absent receipt is never permission to submit again."""
+        if symbol in self.journal.active or quantity <= 0 or not isfinite(quantity):
+            return None
+        broker = self.executor.binance
+        # Precision rounding must never increase the exit beyond the owned lot.
+        try:
+            precision = broker.get_symbol_precision(symbol)[1]
+            scale = 10 ** precision
+            bounded = floor(quantity * scale + 1e-10) / scale
+            formatted = broker.format_quantity(symbol, bounded)
+            if not isfinite(formatted) or formatted <= 0 or formatted > quantity + 1e-12:
+                self.log.error("%s 平仓数量不符合交易步进，未发送委托", symbol)
+                return None
+            quantity = formatted
+        except Exception as exc:
+            self.log.error("%s 平仓精度无法确认 %s", symbol, type(exc).__name__)
+            return None
+        intent = self.journal.begin_exit(symbol, side, quantity,
+                                         self._filled_of(symbol, side), kind, source, ratio)
+        try:
+            if hasattr(broker, "place_reduction"):
+                receipt = broker.place_reduction(symbol, side, quantity, intent["cid"])
+            else:
+                # In-memory broker has synchronous execution and no exchange order id.
+                ok = broker.close_position(symbol, quantity=quantity)
+                receipt = (dict(clientOrderId=intent["cid"], status="FILLED", executedQty=quantity)
+                           if ok is True else None)
+            qty = self._settle_exit(symbol, intent, receipt)
+            if qty is not None:
+                return qty
+        except Exception as exc:
+            self.log.error("%s 平仓请求异常 %s", symbol, type(exc).__name__)
+        self.log.error("%s 平仓回执未知，等待核实 %s，禁止重复平仓", symbol, intent["cid"])
+        return None
+
     def recover_entries(self):
         broker = self.executor.binance
         for symbol, intent in list(self.journal.active.items()):
@@ -46,6 +165,11 @@ class OrderLifecycle:
             try:
                 result = broker.query_order(symbol, client_id=intent["cid"])
                 if not result or result.get("clientOrderId") != intent["cid"]:
+                    continue
+                if intent.get("kind") in ("follow", "guard", "manual"):
+                    executed = self._settle_exit(symbol, intent, result)
+                    if executed is not None:
+                        self.log.info("%s 已核实平仓 %s，成交量 %g", symbol, intent["cid"], executed)
                     continue
                 qty = terminal_qty(result, intent["qty"])
                 side = intent["side"]

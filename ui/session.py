@@ -58,6 +58,8 @@ class StartReview(QDialog):
             warning += "首次同步可能跟随有效期内的未平仓位。"
         if app.engine.risk_locked or app.engine._liq_blocked:
             warning += "本次确认会解除已有风控锁。"
+        if app.engine.journal.deferred:
+            warning += f"有 {len(app.engine.journal.deferred)} 笔平仓待处理，恢复跟单后将重新核实并执行。"
         note = QLabel(warning + "停止跟单后，已有仓位和挂单仍可能保留。")
         note.setWordWrap(True)
         body.addWidget(note)
@@ -161,7 +163,7 @@ class SessionMixin:
         def reviewed():
             return (self._broker_epoch, self._generation, engine.risk_locked,
                     frozenset(engine._liq_blocked), tuple(engine.pending), engine.limits,
-                    engine.follow_history_positions)
+                    engine.follow_history_positions, tuple(engine.journal.deferred))
         key = reviewed()
         if not self._confirm_start(cfg):
             return

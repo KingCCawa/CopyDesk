@@ -93,7 +93,7 @@ class Terminal:
             controls.addStretch()
             content.addLayout(controls)
         self.unconfirmed, orders = card(18)
-        orders.addWidget(text("待核实的客户订单号", "h2"))
+        orders.addWidget(text("待核实委托与待处理平仓", "h2"))
         orders.addSpacing(10)
         self.order_ids = text("", "section")
         self.order_ids.setTextFormat(Qt.PlainText)
@@ -121,6 +121,8 @@ class Terminal:
             status = "风控锁定"
         elif engine.journal.active:
             status = "委托待核实"
+        elif engine.journal.deferred:
+            status = "平仓待处理"
         elif not synced:
             status = "账户未同步"
         elif app.running.is_set():
@@ -130,30 +132,36 @@ class Terminal:
         for field, n in zip(self.caps, (engine.limits.per_symbol, engine.limits.total)):
             field.setText(f"{n:,.2f} USDT" if n else "未设置")
         self.caps[2].setText(f"{engine.limits.leverage} ×" if engine.limits.leverage else "设置无效")
+        pending_ids = engine.journal.active.copy()
+        deferred = engine.journal.deferred.copy()
+        count = len(pending_ids) + len(deferred)
         values = ({"live": "实盘", "testnet": "测试网", "dry-run": "模拟盘"}.get(mode, "未连接"),
-                  "●   " + status, str(len(engine.pending)), str(len(engine.journal.active)),
+                  "●   " + status, str(len(engine.pending)), str(count),
                   route.get(app.cfg.get("route_mode"), "自动"))
         age = f" · {int(time.monotonic()-monitor.last_check)} 秒前" if monitor.last_check else ""
-        pending_ids = engine.journal.active.copy()
-        order_text = "\n".join(f"{sym}   {row['cid']}" for sym, row in pending_ids.items())
+        lines = [f"{sym}   {row['cid']}" for sym, row in pending_ids.items()]
+        for row in deferred.values():
+            fill = row["fill"]
+            lines.append(f"{fill['symbol']}   {fill['side']}   待平 {row['ratio']:.2%}   {fill['ts']}")
+        order_text = "\n".join(lines)
         if self.order_ids.text() != order_text:
             self.order_ids.setText(order_text)
             self.unconfirmed.setVisible(bool(order_text))
         details = ("禁止新增委托" if engine.risk_locked or engine.journal.active or not engine.orders_ready
-                   else "无委托锁", monitor.status + age, monitor.stream_status,
+                   else "待平仓品种暂停入场" if deferred else "无委托锁", monitor.status + age, monitor.stream_status,
                    f"{engine.margin_budget:,.2f} USDT" if engine.margin_budget else "按账户权益",
                    f"{engine.realized_loss:,.2f} USDT",
                    "  ".join(" ".join(k) for k in sorted(engine._liq_blocked)) or "无",
-                   f"{len(pending_ids)} 笔" if pending_ids else "无",
+                   f"{count} 笔" if count else "无",
                    ", ".join(sorted(engine._cancel_retry)) or "无")
         for widget, value in zip(self.values + self.details, values + details):
             if widget.text() != value:
                 widget.setText(value)
                 if widget in self.details:
                     widget.setToolTip(value)
-        warning = engine.risk_locked or engine.journal.active or not synced
+        warning = engine.risk_locked or count or not synced
         severity = "danger" if warning else "ok" if app.running.is_set() else "idle"
-        for field, key in ((self.values[0], mode), (self.values[1], severity), (self.values[3], "danger" if engine.journal.active else "idle")):
+        for field, key in ((self.values[0], mode), (self.values[1], severity), (self.values[3], "danger" if count else "idle")):
             if field.property("state") != key:
                 field.setProperty("state", key)
                 field.style().unpolish(field)
