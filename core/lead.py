@@ -37,6 +37,9 @@ class LeadFeedMixin:
             age = time.monotonic() - self._detail_ts
             if age >= 60 or time.monotonic() - received >= 60:
                 raise ValueError("带单员余额已过期，等待重新同步")
+            # Keep the original monotonic deadlines through Qt queuing and
+            # account checks. A late worker must not renew a stale balance.
+            timing["entry_deadline"] = min(received, self._detail_ts) + 60
             return fills, dict(detail, balance_age_s=round(age, 1), timing=timing)
 
     def _invalidate_cache(self):

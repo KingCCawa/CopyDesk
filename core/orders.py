@@ -75,11 +75,16 @@ def terminal_qty(order, requested):
         "FILLED", "CANCELED", "EXPIRED", "EXPIRED_IN_MATCH", "REJECTED"
     }:
         return None
+    if isinstance(order.get("executedQty"), bool):
+        return None
     try:
         qty = float(order["executedQty"])
     except (ValueError, TypeError, KeyError):
         return None
     if not isfinite(qty) or not 0 <= qty <= requested + 1e-10:
+        return None
+    if (order["status"] == "FILLED" and qty == 0
+            or order["status"] == "REJECTED" and qty != 0):
         return None
     return qty
 
@@ -171,8 +176,14 @@ class OrderLifecycle:
                     if executed is not None:
                         self.log.info("%s 已核实平仓 %s，成交量 %g", symbol, intent["cid"], executed)
                     continue
-                qty = terminal_qty(result, intent["qty"])
                 side = intent["side"]
+                pending = self.pending.get(symbol)
+                if (result.get("symbol", symbol) != symbol
+                        or result.get("side", self._entry_side(side)) != self._entry_side(side)
+                        or result.get("positionSide", "BOTH") not in ("BOTH", side)
+                        or (pending and str(result.get("orderId")) != str(pending.order_id))):
+                    continue
+                qty = terminal_qty(result, intent["qty"])
                 if qty is None:
                     if result.get("status") not in ("NEW", "PARTIALLY_FILLED"):
                         continue
@@ -185,6 +196,12 @@ class OrderLifecycle:
                     if self.store:
                         self.store.upsert_pending(p)
                     qty = intent["qty"]
+                elif pending:
+                    # The intent survived a crash after the pending order was saved.
+                    # Set the absolute quantity and retire that reservation together.
+                    if self.store:
+                        self.store.settle_pending(symbol, side, intent["book"] + qty)
+                    self.pending.pop(symbol, None)
                 self._set_filled(symbol, side, intent["book"] + qty)
                 self.journal.finish(symbol)
             except Exception as exc:
@@ -195,9 +212,16 @@ class OrderLifecycle:
         broker = self.executor.binance
         symbol = p.symbol
         side = self._sym_side(p.side)
+        if symbol in self.journal.active:
+            return None  # recovery by client ID owns this reservation
         try:
             if hasattr(broker, "query_order"):
-                executed = terminal_qty(broker.query_order(symbol, order_id=p.order_id), p.qty)
+                order = broker.query_order(symbol, order_id=p.order_id)
+                if (not order or str(order.get("orderId", p.order_id)) != str(p.order_id)
+                        or order.get("symbol", symbol) != symbol or order.get("side", p.side) != p.side
+                        or order.get("positionSide", "BOTH") not in ("BOTH", side)):
+                    return None
+                executed = terminal_qty(order, p.qty)
                 if executed is None:
                     return None
             elif str(p.order_id) in getattr(broker, "executions", {}):

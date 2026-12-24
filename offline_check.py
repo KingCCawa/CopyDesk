@@ -1,5 +1,6 @@
 """Run the regression suite with isolated files and no external network."""
 from pathlib import Path
+import argparse
 import os
 import shutil
 import subprocess
@@ -28,6 +29,10 @@ runpy.run_module(sys.argv[0], run_name="__main__", alter_sys=True)
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stress", action="store_true", help="also replay 10,000 simulated polls")
+    options = parser.parse_args()
+    cases = CASES + ([["tests.stress_replay"]] if options.stress else [])
     failed = []
     with tempfile.TemporaryDirectory(prefix="follow-check-") as tmp:
         target = Path(tmp)
@@ -42,9 +47,10 @@ def main():
                if not k.upper().startswith(("BINANCE_", "OKX_")) and k.upper() != "PYTHONPATH"}
         env.update(TEMP=tmp, TMP=tmp, TMPDIR=tmp, QT_QPA_PLATFORM="offscreen",
                    PYTHONIOENCODING="utf-8")
-        for args in CASES:
+        for args in cases:
             result = subprocess.run([sys.executable, "-B", "-c", BOOTSTRAP, *args],
-                                    cwd=tmp, env=env, capture_output=True, timeout=90,
+                                    cwd=tmp, env=env, capture_output=True,
+                                    timeout=300 if args[0] == "tests.stress_replay" else 90,
                                     encoding="utf8", errors="replace")
             if result.returncode:
                 print(result.stdout[-1500:], result.stderr[-1500:])

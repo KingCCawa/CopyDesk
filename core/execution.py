@@ -295,7 +295,18 @@ class ExecutionMixin:
 
     # ---------- 账户连接（网络部分在后台线程） ----------
 
-    def _run_engine(self, fills, cfg: dict, meta: dict) -> dict | None:
+    def _read_marks(self):
+        if getattr(self, "_offline", False):
+            return {}
+        try:
+            from api_feed import mark_prices
+            return mark_prices()
+        except Exception as exc:
+            self.events.put(("log", "WARN",
+                             f"标记价获取失败，本轮按 marginBalance 口径 · {type(exc).__name__}"))
+            return {}
+
+    def _run_engine(self, fills, cfg: dict, meta: dict, *, marks=None) -> dict | None:
         """纯逻辑 + 网络，可在后台线程跑；返回纯数据的 UI 快照。"""
         if not self._apply_runtime(cfg):
             return {"error": "本轮未执行，请查看账户状态、订单核对和配置日志"}
@@ -319,21 +330,8 @@ class ExecutionMixin:
 
         # 基线判断下沉到 CopyEngine：它带 portfolio_id，能识别换人并重置起点，
         # 还能用 follow_start_wall 保证历史事件在 seen TTL 淘汰后不复活。
-        # 标记价用来把 marginBalance 拆成「钱包余额 + 未实现盈亏」：
-        # 敞口比例的分母必须是钱包余额，否则他浮亏越深我方仓位越大。
-        marks = {}
-        # 自检 / 离屏实例置 `_offline=True`：不去打真实行情接口。
-        # 首次 TLS 握手可能十几秒，自检等不起，而且自检本来也不该依赖网络。
-        if getattr(self, "_offline", False):
-            marks = {}
-        else:
-            try:
-                from api_feed import mark_prices
-                marks = mark_prices()
-            except Exception as e:
-                self.events.put(("log", "WARN",
-                                 f"标记价获取失败，本轮按 marginBalance 口径："
-                                 f"{type(e).__name__}: {e}"))
+        if marks is None:
+            marks = self._read_marks()
         # 撮合必须在 process 之前：引擎 _open() 会读 get_positions() 算「还差
         # 多少」，先撮合才能把本轮成交算进已有仓位，否则会重复挂单。
         if isinstance(self.broker, MemoryBroker) and marks:
@@ -351,13 +349,14 @@ class ExecutionMixin:
                     0.0, -float(self.store.pnl_realized(_mode) or 0.0))
             except Exception:
                 pass
-        timing = meta.get("timing")
+        timing = meta.get("timing") or {}
         if timing:
             timing["dispatch_ms"] = round(1000 * (time.monotonic() - timing["received"]))
         result = self.engine.process(fills,
                                      lead_balance=meta.get("balance"),
                                      marks=marks,
-                                     follow=self.following)
+                                     follow=self.following,
+                                     entry_deadline=timing.get("entry_deadline"))
         # 撮合 + 下单都在 process 前后完成了，把模拟仓的持仓/挂单落盘 ——
         # 否则重启后 engine 的账本恢复了、broker 却空仓，撮合和对账全乱。
         self._save_sim_broker()
@@ -393,7 +392,7 @@ class ExecutionMixin:
                              f"{type(e).__name__}: {e}"))
         comparison = capture_positions(self.engine, positions, self._sim_ticks)
         return {"broker_epoch": getattr(self, "_broker_epoch", 0),
-                "comparison": comparison, "captured": time.monotonic(),
+                "comparison": comparison, "captured": timing.get("received", time.monotonic()),
                 "baseline": result.get("baseline", False),
                 "baseline_count": result.get("baseline_count", 0),
                 "result": result, "rows": rows, "fills": fills,
@@ -564,13 +563,30 @@ class ExecutionMixin:
         generation = meta.get("_generation", self._generation)
         def fail(message):
             self.events.put(("sync_error", generation, id(cfg), message))
+        def obsolete():
+            return (self.monitor.exit.is_set() or cfg is not self._cfg
+                    or generation != self._generation)
         try:
+            if obsolete():
+                return
+            # Public market data has no account state. Keep network latency
+            # outside the critical section shared with the risk monitor.
+            started = time.monotonic()
+            marks = self._read_marks()
+            ready = time.monotonic()
             with self.monitor.lock:
-                if (self.monitor.exit.is_set() or cfg is not self._cfg
-                        or meta.get("_generation", self._generation) != self._generation):
+                if obsolete():
                     return
-                snap = self._run_engine(fills, cfg, meta)
-                if cfg is not self._cfg:
+                locked = time.monotonic()
+                timing = meta.get("timing")
+                if timing:
+                    timing.update(marks_ms=round((ready - started) * 1000),
+                                  lock_ms=round((locked - ready) * 1000))
+                # Discard a snapshot that waited beyond the public cache TTL.
+                if locked - ready > 5:
+                    marks = {}
+                snap = self._run_engine(fills, cfg, meta, marks=marks)
+                if obsolete():
                     return
                 if snap is not None:
                     snap["generation"] = generation

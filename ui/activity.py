@@ -68,6 +68,11 @@ class ActivityMixin:
                   seconds(info.get("median")), seconds(info.get("p95")), request, dispatch)
         for widget, value in zip(self._timing_values, values):
             widget.setText(value)
+        detail = ""
+        if "marks_ms" in info and "lock_ms" in info:
+            detail = (f"其中标记价查询 {info['marks_ms']} ms，等待账户操作 {info['lock_ms']} ms。"
+                      "其余时间包括排队、余额核对和引擎准备。")
+        self._timing_values[-1].setToolTip(detail)
         note = "等待新订单  ·  首次同步的历史记录不计入统计"
         if latest is not None:
             seen = datetime.fromtimestamp(latest.seen_at).strftime("%H:%M:%S")

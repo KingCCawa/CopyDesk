@@ -73,6 +73,8 @@ def capture_positions(engine, positions, steps):
     return dict(
         totals=totals, positions=tuple(dict(p) for p in positions), book=dict(engine.filled),
         pending={(sym, engine._sym_side(p.side)) for sym, p in engine.pending.items()},
-        unconfirmed={(sym, intent["side"]) for sym, intent in engine.journal.active.items()},
+        unconfirmed=({(sym, intent["side"]) for sym, intent in engine.journal.active.items()}
+                     | {(row["fill"]["symbol"], row["fill"]["side"])
+                        for row in engine.journal.deferred.values()}),
         wallet=engine.lead_wallet or engine.rule.lead_balance or 0.0, steps=dict(steps),
     )

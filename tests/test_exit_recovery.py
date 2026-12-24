@@ -67,6 +67,8 @@ class ExitRecoveryTests(TestCase):
         for invalid in (None, dict(order, clientOrderId="other"), dict(order, side="BUY"),
                         dict(order, status="NEW"), dict(order, executedQty="nan"),
                         dict(order, executedQty=".1"), dict(order, positionSide="SHORT"),
+                        dict(order, executedQty=False), dict(order, executedQty="0"),
+                        dict(order, status="REJECTED"),
                         dict(order, symbol="ETHUSDT")):
             self.broker.query_order = Mock(return_value=invalid)
             self.engine.process(self.history)
@@ -117,6 +119,96 @@ class ExitRecoveryTests(TestCase):
         self.assertIn(self.sym, self.engine.pending)
         self.assertFalse(self.engine.close_manual(self.sym)[0])
         self.check(.025, 0, 0)
+
+    def test_quantity_window_rollover_retains_only_net_carry(self):
+        from core.exit_basis import ExitBasis
+        basis = ExitBasis(self.store, "leader-a", capacity=2)
+        add = _fill("OPEN", self.stamp(15), qty=.5)
+        last = _fill("CLOSE", self.stamp(2), qty=1.25)
+        basis.observe([self.open, add, self.half])
+        self.assertEqual(len(basis.tail), 2)
+        self.assertAlmostEqual(basis.before[self.half.key], 2.0)
+        restored = ExitBasis(self.store, "leader-a", capacity=2)
+        restored.observe([last, self.open, add, self.half, last])
+        self.assertAlmostEqual(restored.before[last.key], 1.25)
+        restored.observe([self.open, add, self.half])
+        self.assertAlmostEqual(restored.before[last.key], 1.25)
+        self.assertEqual(len(restored.tail), 2)
+        other = ExitBasis(self.store, "leader-b", capacity=2)
+        other.observe([last])
+        self.assertEqual(other.before[last.key], 0)
+
+    def test_quantity_history_never_emits_entries_or_crosses_sides(self):
+        from core.exit_basis import ExitBasis
+        basis = ExitBasis(self.store, "another-lead")
+        short = _fill("OPEN", self.stamp(15), qty=.25, side="SHORT")
+        other = _fill("OPEN", self.stamp(15), qty=.125, symbol="ETHUSDT")
+        basis.observe([self.open, short, other])
+        basis.observe([self.half])
+        self.assertAlmostEqual(basis.before[self.half.key], 1.5)
+        self.engine.process([self.open], follow=False)
+        self.engine.process([])
+        self.assertFalse(self.broker.calls)
+        self.assertFalse(self.engine._replay.surviving)
+
+    def test_missing_open_does_not_turn_partial_exit_into_full_close(self):
+        self.enter()
+        self.engine.process([])
+        self.connect()
+        self.engine.process([self.half])
+        self.check(.025, .025, 1)
+        self.engine.process(self.history)
+        self.check(.025, .025, 1)
+
+    def test_missing_prior_exit_still_leaves_final_close_at_full_ratio(self):
+        self.enter()
+        self.engine.process(self.history)
+        self.engine.process([self.open])
+        self.connect()
+        last = _fill("CLOSE", self.stamp(2), qty=.75)
+        self.engine.process([self.open, last])
+        self.engine.process(self.history + [last])
+        self.check(0, 0, 2)
+
+    def test_two_reductions_without_open_are_applied_in_order(self):
+        self.enter()
+        first = _fill("CLOSE", self.stamp(10), qty=.375)
+        second = _fill("CLOSE", self.stamp(5), qty=.375)
+        self.engine.process([second, first, second])
+        self.check(.026, .026, 2)
+        self.engine.process([self.open, first, second])
+        self.check(.026, .026, 2)
+
+    def _interrupt_reservation(self):
+        self.broker.auto_fill = False
+        with patch.object(self.engine.journal, "finish", side_effect=OSError("interrupted")):
+            with self.assertRaises(OSError):
+                self.engine.process([self.open])
+        cid = self.engine.journal.active[self.sym]["cid"]
+        oid = self.engine.pending[self.sym].order_id
+        self.broker.open_orders.clear()
+        self.broker.positions[self.sym] = .02
+        self.connect()
+        return dict(symbol=self.sym, side="BUY", orderId=oid, clientOrderId=cid,
+                    status="CANCELED", executedQty=".02")
+
+    def test_recover_partial_entry_without_releasing_reservation_twice(self):
+        receipt = self._interrupt_reservation()
+        self.broker.query_order = Mock(return_value=receipt)
+        self.engine.process([self.open])
+        self.assertAlmostEqual(self.broker.open_orders[0]["quantity"], .03)
+        self.assertAlmostEqual(self.engine.filled_of(self.sym, "LONG"), .05)
+
+    def test_recovery_rejects_mismatched_receipts_without_losing_pending(self):
+        receipt = self._interrupt_reservation()
+        for edit in ({"orderId": -1}, {"symbol": "ETHUSDT"}, {"side": "SELL"},
+                     {"positionSide": "SHORT"}, {"clientOrderId": "unrelated"}):
+            with self.subTest(edit=edit):
+                self.broker.query_order = Mock(return_value=dict(receipt, **edit))
+                self.engine.process([self.open])
+                self.assertIn(self.sym, self.engine.journal.active)
+                self.assertIn(self.sym, self.engine.pending)
+                self.assertFalse(self.broker.open_orders)
 
     def test_preflight_timeout_and_incomplete_history_after_restart(self):
         self.enter()

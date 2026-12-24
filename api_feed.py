@@ -25,6 +25,7 @@ import random
 import sys
 import time
 from datetime import datetime
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +50,22 @@ def _ts(ms: Any) -> str:
     return datetime.fromtimestamp(int(ms) / 1000).strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _direction(row):
+    # In net mode a SELL can either add to a short or close a long. An
+    # ambiguous record must not become a confirmed CLOSE by default.
+    side = str(row.get("positionSide", "")).upper()
+    deal = str(row.get("side", "")).upper()
+    if side not in ("LONG", "SHORT") or deal not in ("BUY", "SELL"):
+        raise ValueError("公开订单缺少明确的多空或买卖方向，本轮暂停同步")
+    return side, (side, deal) in {("LONG", "BUY"), ("SHORT", "SELL")}
+
+
+def _check_fill(qty, price, notional, pnl):
+    if (not all(isfinite(x) and x > 0 for x in (qty, price, notional))
+            or (pnl not in (None, "") and not isfinite(float(pnl)))):
+        raise ValueError("公开订单的成交量、价格或盈亏异常，本轮暂停同步")
+
+
 # 标记价：fapi 域，一次返回全部合约（实测 949 个），用于把带单员的
 # marginBalance 拆成「钱包余额 + 未实现盈亏」。走 auto 通道，和取数链路
 # 的 proxy_first 不同 —— bapi 与 fapi 两个域的可达性不一样。
@@ -57,7 +74,7 @@ _MARK_HTTP: BinanceHttp | None = None
 
 
 def mark_prices(ttl: float = 5.0) -> dict[str, float]:
-    """全部合约标记价 {symbol: price}；ttl 内复用，失败返回上次结果。"""
+    """全部合约标记价 {symbol: price}；ttl 内复用，忽略无效价格。"""
     global _MARK_HTTP
     now = time.monotonic()
     if _MARK_CACHE[1] and now - _MARK_CACHE[0] < ttl:
@@ -74,7 +91,9 @@ def mark_prices(ttl: float = 5.0) -> dict[str, float]:
         if not price:
             continue
         try:
-            out[row["symbol"]] = float(price)
+            value = float(price)
+            if isfinite(value) and value > 0:
+                out[row["symbol"]] = value
         except (TypeError, ValueError):
             continue
     if out:
@@ -284,14 +303,11 @@ class LeadApi:
         for row in data.get("list", []):
             qty = float(row.get("executedQty") or 0)
             price = float(row.get("avgPrice") or 0)
-            if qty <= 0 or price <= 0:
-                continue                      # 撤单/未成交，不构成操作
-            side = ("SHORT" if str(row.get("positionSide", "")).upper() == "SHORT"
-                    else "LONG")
-            deal = str(row.get("side", "")).upper()
-            is_open = ((side == "SHORT" and deal == "SELL")
-                       or (side == "LONG" and deal == "BUY"))
+            if qty == 0:
+                continue  # 未成交的订单不构成信号
+            side, is_open = _direction(row)
             pnl = row.get("totalPnl")
+            _check_fill(qty, price, qty * price, pnl)
             out.append(Fill(
                 ts=_ts(row.get("orderTime") or row.get("orderUpdateTime")),
                 order_ms=int(row["orderTime"]) if row.get("orderTime") else None,
@@ -323,6 +339,7 @@ class LeadApi:
             qty = sum(x.qty for x in group)
             notional = sum(x.notional for x in group)
             pnls = [x.realized_pnl for x in group if x.realized_pnl is not None]
+            _check_fill(qty, notional / qty if qty else 0.0, notional, sum(pnls))
             out.append(Fill(
                 ts=ts, action=action, side=side, symbol=symbol,
                 price=notional / qty if qty else 0.0,
@@ -339,16 +356,12 @@ class LeadApi:
         out: list[Fill] = []
         for row in data.get("list", []):
             symbol = row["symbol"]
-            pos_side = str(row.get("positionSide", "")).upper()
-            deal_side = str(row.get("side", "")).upper()
-            side = "SHORT" if pos_side == "SHORT" else "LONG"
-            # SHORT 仓位：SELL 开空 / BUY 平空；LONG 仓位：BUY 开多 / SELL 平多
-            is_open = ((side == "SHORT" and deal_side == "SELL") or
-                       (side == "LONG" and deal_side == "BUY"))
+            side, is_open = _direction(row)
             price = float(row["price"])
             qty = float(row["qty"])
             notional = float(row.get("quantity") or price * qty)
             pnl = row.get("realizedProfit")
+            _check_fill(qty, price, notional, pnl)
             f = Fill(
                 ts=_ts(row["time"]),
                 action="OPEN" if is_open else "CLOSE",

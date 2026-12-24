@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+from math import isfinite
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from ui.widgets import CheckBox
@@ -19,6 +22,15 @@ from ui.widgets import label
 import threading
 
 
+@dataclass(frozen=True)
+class _CloseScope:
+    symbol: str
+    side: str
+    quantity: float
+    managed: float
+    pending_id: str
+
+
 class OperationsMixin:
     def _selected_symbol(self, tree) -> str:
         row = tree.currentRow()
@@ -27,27 +39,31 @@ class OperationsMixin:
         item = tree.item(row, 0)
         return item.text().strip() if item else ""
 
-    def _is_managed_symbol(self, symbol: str) -> bool:
-        """账本里有没有跟过这个品种；查不到按「没跟过」处理，
-        宁可多弹一次确认，也别默默平掉用户自己的仓。"""
-        try:
-            filled = getattr(self.engine, "filled", {}) or {}
-            return any(k[0] == symbol and float(v) > 0
-                       for k, v in filled.items())
-        except Exception:
-            return False
+    def _close_scope(self, symbol: str) -> _CloseScope | None:
+        rows = [r for r in (self._last_pnl or {}).get("pos_rows") or []
+                if r.get("symbol") == symbol]
+        if not rows or len({r.get("side") for r in rows}) != 1:
+            return None
+        side = rows[0].get("side")
+        quantity = float(rows[0].get("qty") or 0)
+        if side not in ("LONG", "SHORT") or not isfinite(quantity) or quantity <= 0:
+            return None
+        # The entry ledger includes reservations and quantities manually retired
+        # to prevent a buyback. Neither establishes ownership of the visible lot.
+        managed = self.engine.managed_book(symbol, side)
+        pending = self.engine.pending.get(symbol)
+        if pending and self.engine._sym_side(pending.side) == side:
+            managed -= pending.qty
+        return _CloseScope(symbol, side, quantity, max(0.0, round(managed, 12)),
+                           str(pending.order_id) if pending else "")
 
-    def _confirm_unmanaged(self, symbol: str) -> bool:
-        """单笔平仓时，账本外的仓位要先问一句。一键全平不走这里。"""
-        if self._is_managed_symbol(symbol):
-            return True
-        return QMessageBox.question(
-            self, "确认平掉手动仓",
-            f"{symbol} 这一笔不是本程序跟单开的，账本里没有记录。\n"
-            "确认要平掉你自己持有的这一仓吗？\n"
-            "只平这个品种，其他品种的仓位不动。",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No) == QMessageBox.Yes
+    def _execute_close(self, scope, quantity, *, allow_unmanaged):
+        # Recheck under the worker's monitor lock. A managed-only click must
+        # never turn into permission to sell the user's own inventory.
+        if self._close_scope(scope.symbol) != scope:
+            return False, f"{scope.symbol} 持仓或委托已变化，请刷新后重新确认"
+        return self.engine.close_manual(scope.symbol, qty=quantity, expected_side=scope.side,
+                                        allow_unmanaged=allow_unmanaged)
 
     def _confirm_live(self, what: str) -> bool:
         """实盘要二次确认；dry-run / testnet 直接做。"""
@@ -71,7 +87,8 @@ class OperationsMixin:
         def work():
             try:
                 with self.monitor.lock:
-                    if self.monitor.exit.is_set() or self.executor.binance is not broker:
+                    if (self.monitor.exit.is_set() or self.executor.binance is not broker
+                            or (epoch is not None and epoch != self._shown_epoch)):
                         self.events.put(("log", "WARN", "账户已切换或程序关闭，取消本次操作"))
                         return
                     ok, msg = fn()
@@ -101,75 +118,73 @@ class OperationsMixin:
         self._manual_async(lambda: self.engine.chase_entry(symbol),
                            f"市价追单 {symbol}")
 
-    def _close_selected(self, ratio: float = 1.0):
+    def _close_selected(self, ratio: float = 1.0, *, custom=False):
         epoch = self._shown_epoch
         symbol = self._selected_symbol(self.tree_pnl_pos)
         if not symbol:
             self._log("WARN", "先在持仓表里选一个品种再平")
             return
-        if not self._confirm_unmanaged(symbol):
+        scope = self._close_scope(symbol)
+        if scope is None:
+            self._log("WARN", f"{symbol} 持仓数量或方向不明确，请刷新后核对")
             return
+        direction = "多仓" if scope.side == "LONG" else "空仓"
+        limit = min(scope.quantity, scope.managed) if scope.managed else scope.quantity
+        quantity = limit * ratio
+        if custom:
+            quantity, ok = QInputDialog.getDouble(
+                self, "平仓数量", f"{symbol} {direction}共 {scope.quantity:g} 张，本次最多平 {limit:g} 张",
+                limit / 2.0, 0.0, limit, 6)
+            if not ok or quantity <= 0:
+                return
+        allow_unmanaged = False
+        if not scope.managed:
+            allow_unmanaged = QMessageBox.question(
+                self, "确认平掉手动仓",
+                f"{symbol} {direction}共 {scope.quantity:g} 张，尚无已确认的托管份额。\n"
+                f"是否允许平掉你的手动仓，最多 {quantity:g} 张？其他品种不受影响。",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+            if not allow_unmanaged:
+                return
         self._manual_async(
-            lambda: self.engine.close_manual(symbol, ratio=ratio,
-                                             allow_unmanaged=True),
-            f"平掉 {symbol} 的仓位", epoch=epoch)
+            lambda: self._execute_close(scope, quantity, allow_unmanaged=allow_unmanaged),
+            f"平掉 {symbol} {direction}，最多 {quantity:g} 张", epoch=epoch)
+
+    def _close_custom(self):
+        self._close_selected(custom=True)
 
     def _close_all_positions(self):
         epoch = self._shown_epoch
         rows = (self._last_pnl or {}).get("pos_rows") or []
-        symbols = [r.get("symbol") for r in rows if r.get("symbol")]
+        symbols = dict.fromkeys(r["symbol"] for r in rows if r.get("symbol"))
         if not symbols:
             self._log("WARN", "当前没有持仓")
             return
-        # 一键全平现在也覆盖账本外的手动仓，先把范围说清楚再动手。
+        scopes = {sym: self._close_scope(sym) for sym in symbols}
         if QMessageBox.question(
-                self, "确认一键全平",
-                f"将平掉概览里全部 {len(symbols)} 个品种的仓位，"
-                "包括不是本程序跟单开的手动仓。\n"
-                "只处理表格里列出的品种，账户里其他仓位不动。确定吗？",
+                self, "确认批量平仓",
+                f"将处理概览里的 {len(symbols)} 个品种，最多平掉表内数量。\n"
+                "同向混仓只平托管份额。仅有手动仓时也会平仓。"
+                "方向不明或持仓已变化的品种会跳过。确定吗？",
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No) != QMessageBox.Yes:
             return
 
         def run():
             done, fails = [], []
-            for sym in symbols:
-                ok, msg = self.engine.close_manual(sym, ratio=1.0,
-                                                   allow_unmanaged=True)
+            for sym, scope in scopes.items():
+                if scope is None:
+                    fails.append(f"{sym} 持仓数量或方向不明确")
+                    continue
+                ok, msg = self._execute_close(scope, scope.quantity,
+                                              allow_unmanaged=not scope.managed)
                 (done if ok else fails).append(msg)
             if not done:
-                return False, "全平失败：" + "；".join(fails[:3])
-            tail = f"；失败 {len(fails)} 笔：{fails[0]}" if fails else ""
-            return True, f"已全平 {len(done)} 个品种{tail}"
+                return False, "批量平仓未成交，" + "；".join(fails[:3])
+            tail = f"；跳过或失败 {len(fails)} 个品种，{fails[0]}" if fails else ""
+            return True, f"{len(done)} 个品种有平仓成交，请核对剩余仓位{tail}"
 
-        self._manual_async(run, f"一键平掉 {len(symbols)} 个品种", epoch=epoch)
-
-    def _close_custom(self):
-        epoch = self._shown_epoch
-        symbol = self._selected_symbol(self.tree_pnl_pos)
-        if not symbol:
-            self._log("WARN", "先在持仓表里选一个品种再平")
-            return
-        have = 0.0
-        for r in (self._last_pnl or {}).get("pos_rows") or []:
-            if r.get("symbol") == symbol:
-                have = float(r.get("qty") or 0.0)
-                break
-        if have <= 0:
-            self._log("WARN", f"{symbol} 当前没有持仓")
-            return
-        qty, ok = QInputDialog.getDouble(
-            self, "平仓数量", f"{symbol} 当前持有 {have:g} 张，平掉多少：",
-            have / 2.0, 0.0, have, 6)
-        if not ok or qty <= 0:
-            return
-        if not self._confirm_unmanaged(symbol):
-            return
-        self._manual_async(
-            lambda: self.engine.close_manual(symbol, qty=qty,
-                                             allow_unmanaged=True),
-            f"平掉 {symbol} 的 {qty:g} 张", epoch=epoch)
-
+        self._manual_async(run, f"批量平仓，共 {len(symbols)} 个品种", epoch=epoch)
 
     def _build_pending_tab(self):
         page = QWidget()

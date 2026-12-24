@@ -84,6 +84,7 @@ def display(grid, rows):
 
 class OkxPage(QWidget):
     completed = Signal(str, object, str)
+    VERIFY_SECONDS = 60
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -91,6 +92,10 @@ class OkxPage(QWidget):
         self._seen = None
         self.monitor = LeadMonitor()
         self.busy = ""
+        self._revision = 0
+        self._pending = None
+        self._closed = False
+        self._write_cancel = None
         self.verified = None
         self.completed.connect(self._finish, Qt.QueuedConnection)
         self.timer = QTimer(self)
@@ -238,6 +243,9 @@ class OkxPage(QWidget):
         self._invalidate()
 
     def _invalidate(self, *_):
+        self._revision += 1
+        if self._write_cancel is not None:
+            self._write_cancel.set()
         self.verified = None
         self.start.setEnabled(False)
         self.stop.setEnabled(False)
@@ -309,9 +317,11 @@ class OkxPage(QWidget):
             self.timer.stop()
 
     def _run(self, job, work, credentials=None):
-        if self.busy:
+        if self.busy or self._closed:
             return
         self.busy = job
+        # The single outstanding operation belongs to the original input revision.
+        self._pending = (self._revision, time.monotonic())
         self.controls.setEnabled(False)
         self.account.setEnabled(False)
         self.status.setText("正在请求 OKX…")
@@ -366,7 +376,7 @@ class OkxPage(QWidget):
 
     def submit(self, start):
         verified = self.verified
-        if self.busy or not verified or time.monotonic() - verified[0] > 60:
+        if self.busy or not verified or time.monotonic() - verified[0] >= self.VERIFY_SECONDS:
             self._invalidate()
             self.status.setText("请先重新核对跟单状态")
             return
@@ -394,17 +404,36 @@ class OkxPage(QWidget):
         if not ok or answer != code:
             self.status.setText("操作已取消，未发送请求")
             return
-        if self.verified is not verified or time.monotonic() - verified[0] > 60:
+        if self.verified is not verified or time.monotonic() - verified[0] >= self.VERIFY_SECONDS:
             self._invalidate()
             self.status.setText("核对结果已过期，请重新核对")
             return
         self._invalidate()
-        self._run("write", lambda c: change_copy(c, code, plan), creds)
+        deadline = verified[0] + self.VERIFY_SECONDS
+        token = self._write_cancel = threading.Event()
+        self._run("write", lambda c: change_copy(c, code, plan, deadline=deadline,
+                                                  cancelled=token), creds)
 
     def _finish(self, job, data, error):
+        if self._closed:
+            return
+        revision, started = self._pending or (self._revision, time.monotonic())
+        self._pending = None
         self.busy = ""
         self.controls.setEnabled(True)
         self.account.setEnabled(True)
+        if job == "write":
+            self._write_cancel = None
+            if revision != self._revision:
+                self.status.setText("输入已变化，请在原账户核实操作结果，切勿直接重试")
+                return
+        if job in ("snapshot", "check") and revision != self._revision:
+            self.status.setText("输入已变化，已忽略上次查询结果")
+            return
+        if job == "check" and not error and time.monotonic() - started >= self.VERIFY_SECONDS:
+            self._invalidate()
+            self.status.setText("核对结果已过期，请重新核对")
+            return
         if error:
             if job == "snapshot":
                 self.summary.setText("查询失败 · 仍显示上次结果")
@@ -441,7 +470,7 @@ class OkxPage(QWidget):
             self._seen = keys
         elif job == "check":
             settings, limits = data
-            self.verified = time.monotonic(), settings, limits
+            self.verified = started, settings, limits
             self.summary.setText(lead_code(self.code.text()) + "   ·   " + self.mode.currentText())
             if settings:
                 self.state.setText(f"跟单中 · 总额度 {settings.get('copyTotalAmt', '—')} USDT"
@@ -455,5 +484,6 @@ class OkxPage(QWidget):
                                 + " · 请再次核对状态")
 
     def shutdown(self):
+        self._closed = True
         self.auto.setChecked(False)
         self._clear_credentials()

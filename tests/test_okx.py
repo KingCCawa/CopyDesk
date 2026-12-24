@@ -5,7 +5,10 @@ import json
 import os
 import unittest
 from decimal import Decimal
+from threading import Thread
 from unittest.mock import MagicMock, patch
+
+from requests import Timeout
 
 from network.okx import Credentials, OkxClient, OkxError
 from core.okx import (LeadMonitor, Plan, account_status, change_copy, lead_code,
@@ -95,6 +98,30 @@ class OkxTests(unittest.TestCase):
             change_copy(c, CODE, PLAN)
         self.assertEqual(c.request.call_count, 3)
 
+    def test_settings_must_match_the_requested_leader(self):
+        client = MagicMock()
+        client.request.side_effect = [[{"uniqueCode": CODE}],
+                                      [{"uniqueCode": CODE.lower(), "copyState": "1"}],
+                                      [{"result": True}]]
+        with self.assertRaises(OkxError):
+            change_copy(client, CODE, None)
+        self.assertEqual(client.request.call_count, 2)
+
+    def test_confirmation_expiring_during_recheck_blocks_write(self):
+        client = MagicMock()
+        with patch("core.okx.time.monotonic", return_value=10) as clock:
+            def recheck(endpoint, **params):
+                if endpoint == "current-lead-traders":
+                    return []
+                if endpoint == "public-config":
+                    clock.return_value = 71
+                    return [LIMITS]
+                self.fail("expired confirmation sent a write")
+            client.request.side_effect = recheck
+            with self.assertRaisesRegex(OkxError, "过期"):
+                change_copy(client, CODE, PLAN, deadline=70)
+            self.assertEqual(client.request.call_count, 2)
+
     @patch("network.okx.routes.Route.resolve", return_value=None)
     @patch("network.okx.requests.Session")
     def test_transport(self, session, _proxy):
@@ -151,6 +178,119 @@ class WindowTests(unittest.TestCase):
         page.mode.setCurrentIndex(1)
         self.assertTrue(all(not f.text() for f in page.tokens + page.amounts))
         page.shutdown()
+        app.processEvents()
+
+    def _page(self):
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PySide6.QtWidgets import QApplication
+        from ui.okx_page import OkxPage
+        app = QApplication.instance() or QApplication([])
+        page = OkxPage(None)
+        self.addCleanup(page.shutdown)
+        page.code.setText(CODE)
+        return app, page
+
+    def test_delayed_results_are_scoped_to_the_original_request(self):
+        app, page = self._page()
+        with patch("ui.okx_page.threading.Thread.start"):
+            for field in page.tokens:
+                field.setText("example")
+            page.check()
+            page.mode.setCurrentIndex(1)
+            page._finish("check", (None, LIMITS), "")
+            self.assertIsNone(page.verified)
+            self.assertFalse(page.start.isEnabled())
+            page.refresh()
+            page.code.setText(CODE.lower())
+            page._finish("snapshot", (CODE, [position(ROW, SPECS)], [], {}), "")
+            self.assertEqual(page.current.rowCount(), 0)
+            self.assertFalse(page.busy)
+            self.assertTrue(page.controls.isEnabled())
+            for field in page.tokens:
+                field.setText("example")
+            page.check()
+            page.shutdown()
+            page._finish("check", (None, LIMITS), "")
+            self.assertIsNone(page.verified)
+            self.assertFalse(page.start.isEnabled())
+        app.processEvents()
+
+    def test_public_timeout_keeps_last_table_and_allows_retry(self):
+        app, page = self._page()
+        page._finish("snapshot", (CODE, [position(ROW, SPECS)], [], {}), "")
+        # Run the worker inline but deliver its result via the Qt event queue.
+        with (patch.object(Thread, "start", Thread.run),
+              patch("network.okx.routes.Route.resolve", return_value=None),
+              patch("network.okx.requests.Session") as session):
+            request = session.return_value.request
+            request.side_effect = Timeout("sensitive detail")
+            page.refresh()
+            self.assertEqual(page.busy, "snapshot")
+            app.processEvents()
+            self.assertFalse(page.busy)
+            self.assertEqual(page.current.rowCount(), 1)
+            self.assertIn("仍显示上次结果", page.summary.text())
+            self.assertNotIn("sensitive detail", page.status.text())
+            self.assertIsNone(page._seen)
+            self.assertTrue(page.controls.isEnabled())
+            self.assertTrue(page.account.isEnabled())
+            request.assert_called_once()
+            self.assertNotIn("OK-ACCESS-KEY", request.call_args.kwargs["headers"])
+
+    def test_credential_edit_invalidates_queued_check_even_after_undo(self):
+        app, page = self._page()
+        for field in page.tokens:
+            field.setText("example")
+        with (patch.object(Thread, "start", Thread.run), patch("ui.okx_page.OkxClient") as api):
+            client = api.return_value.__enter__.return_value
+            client.request.side_effect = [[], [LIMITS]]
+            page.check()
+            page.tokens[0].setText("different")
+            page.tokens[0].setText("example")
+            app.processEvents()
+            self.assertIsNone(page.verified)
+            self.assertFalse(page.start.isEnabled())
+            self.assertFalse(page.busy)
+            self.assertEqual(client.request.call_count, 2)
+
+    def test_shutdown_during_final_recheck_prevents_write(self):
+        app, page = self._page()
+        for field in page.tokens:
+            field.setText("example")
+        page.instruments.setText(INST)
+        for field, value in zip(page.amounts, ("10", "30", "5")):
+            field.setText(value)
+        page._finish("check", (None, LIMITS), "")
+        with (patch.object(page, "_run") as run,
+              patch("ui.okx_page.QInputDialog.getText", return_value=(CODE, True))):
+            page.submit(True)
+        worker = run.call_args.args[1]
+        client = MagicMock()
+        def read(endpoint, **kwargs):
+            if endpoint == "public-config":
+                page.shutdown()
+                return [LIMITS]
+            if client.request.call_count == 1:
+                return []
+            self.fail(f"Unexpected write after shutdown: {endpoint}")
+        client.request.side_effect = read
+        with self.assertRaisesRegex(OkxError, "取消"):
+            worker(client)
+        self.assertEqual(client.request.call_count, 2)
+        app.processEvents()
+
+    def test_slow_check_does_not_reset_confirmation_clock(self):
+        app, page = self._page()
+        for field in page.tokens:
+            field.setText("example")
+        with (patch("ui.okx_page.threading.Thread.start"),
+              patch("ui.okx_page.time.monotonic", return_value=10) as clock):
+            page.check()
+            clock.return_value = 71
+            page._finish("check", (None, LIMITS), "")
+            self.assertIsNone(page.verified)
+            self.assertFalse(page.start.isEnabled())
+            self.assertIn("过期", page.status.text())
         app.processEvents()
 
     def test_isolation(self):

@@ -126,6 +126,9 @@ def account_status(client, raw):
     if code not in ids:
         return None
     settings = one(client.request("copy-settings", uniqueCode=code))
+    if (settings.get("uniqueCode", code) != code
+            or settings.get("instType", "SWAP") != "SWAP"):
+        raise OkxError("跟单设置与当前带单员或合约类型不一致，请重新核对")
     if settings.get("copyState") != "1":
         raise OkxError("跟单状态不一致，请稍后重新查询")
     return settings
@@ -158,8 +161,15 @@ class Plan:
                     subPosCloseType="copy_close")
 
 
-def change_copy(client, code, plan):
+def change_copy(client, code, plan, *, deadline=None, cancelled=None):
     """Recheck server state after confirmation. Never retry an ambiguous POST."""
+    def verify_context():
+        if cancelled is not None and cancelled.is_set():
+            raise OkxError("操作已取消，未发送变更请求")
+        if deadline is not None and time.monotonic() >= deadline:
+            raise OkxError("核对结果已过期，未发送变更请求，请重新核对")
+
+    verify_context()
     code = lead_code(code)
     active = account_status(client, code) is not None
     if plan is None:
@@ -172,6 +182,8 @@ def change_copy(client, code, plan):
             raise OkxError("跟单状态或带单员已变化，未启动")
         endpoint = "first-copy-settings"
         payload = plan.payload(one(client.request("public-config")))
+    # Rechecking the account and limits can consume the remaining confirmation window.
+    verify_context()
     try:
         result = one(client.request(endpoint, **payload))
         if result.get("result") is not True:

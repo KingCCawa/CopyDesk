@@ -29,7 +29,7 @@ from bisect import bisect_left
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime
-from math import floor
+from math import floor, isfinite
 from typing import Any
 
 from feed import Fill, Rule, entry_limit_price, EXAMPLE_PORTFOLIO_ID
@@ -58,6 +58,7 @@ class PendingOrder:
 
 from risk.limits import Limits
 from core.entry_window import eligible_lots, fresh
+from core.exit_basis import ExitBasis
 from core.sizing import target_position
 from core.orders import EntryJournal, OrderLifecycle
 from simulation.broker import MemoryBroker
@@ -79,6 +80,7 @@ class CopyEngine(OrderLifecycle):
         # 只有价格回到那个位置或更优才成交，不追高；已平掉的不跟。
         self.follow_history_positions = True
         self.entry_permitted = lambda: True
+        self._entry_deadline = None
         # key -> 首次见到的 monotonic 时刻；配合 _seen_order 做有界淘汰
         self.seen: dict[str, float] = {}
         self._close_keys: dict[tuple[str, str], list[str]] = {}
@@ -150,6 +152,7 @@ class CopyEngine(OrderLifecycle):
         self.store = store
         self.limits = Limits()
         self.journal = EntryJournal(store)
+        self.exit_basis = ExitBasis(store, self.portfolio_id)
         self.risk_locked = bool(store and store.get("risk_locked") == "1")
         self.orders_ready = True
         self.resume_cutoff = 0.0
@@ -366,6 +369,9 @@ class CopyEngine(OrderLifecycle):
             if not ok:
                 raise RuntimeError(msg)
         self.portfolio_id = str(portfolio_id)
+        if self.store:
+            self.store.set("exit_basis_v1", "{}")
+        self.exit_basis = ExitBasis(self.store, self.portfolio_id)
         self.follow_start_wall = 0.0      # 由基线轮按窗口内最新成交时间确定
         self.seen.clear()
         self._close_keys.clear()
@@ -440,9 +446,10 @@ class CopyEngine(OrderLifecycle):
                 self._incomplete_history.add(leg)
         return list(by_key.values())
 
-    @staticmethod
-    def _exit_ratio(fill, replay):
-        before = float(replay.close_before.get(fill.key, 0.0))
+    def _exit_ratio(self, fill, replay):
+        # The current page can omit the initial open or an earlier reduction.
+        # Cached quantities affect the denominator only, never entry eligibility.
+        before = self.exit_basis.before.get(fill.key, replay.close_before.get(fill.key, 0.0))
         return min(float(fill.qty) / before, 1.0) if before > 1e-9 else 1.0
 
     def drain(self, fills: list[Fill], *, queue_closes=False) -> list[Fill]:
@@ -567,6 +574,13 @@ class CopyEngine(OrderLifecycle):
         after = 0.0 if self.follow_history_positions else self.follow_start_wall
         return eligible_lots(replay, self._stamp, time.time(), self._entry_limit(), after)
 
+    def _may_enter(self):
+        deadline = self._entry_deadline
+        if deadline is not None and (not isfinite(deadline) or time.monotonic() >= deadline):
+            self.log.warning("本轮带单数据已过期，暂停新增委托并保留平仓处理")
+            return False
+        return self.entry_permitted()
+
     def _open(self, f: Fill, lead_notional: float | None = None,
               lead_avg_price: float | None = None,
               historical: bool = False, tag: str = "") -> bool:
@@ -586,7 +600,7 @@ class CopyEngine(OrderLifecycle):
                 oldest = min(oldest, self._stamp(group["ts"]))
                 lead_notional = group["notional"]
                 lead_avg_price = lead_notional / group["qty"]
-        if (not self.entry_permitted() or self.risk_locked or not self.orders_ready
+        if (not self._may_enter() or self.risk_locked or not self.orders_ready
                 or self.journal.active or symbol in self._cancel_retry
                 or self.journal.awaiting_close(symbol)):
             self._unsee(f.key)
@@ -697,7 +711,7 @@ class CopyEngine(OrderLifecycle):
             return False
         client_id = (ORDER_TAG + ("hist_" if historical else "")
                      + symbol.lower()[:8] + "_" + uuid.uuid4().hex[:10])
-        if not self.entry_permitted():
+        if not self._may_enter():
             self._unsee(f.key)
             return False
         if age_limit > 0 and not fresh(oldest, time.time(), age_limit):
@@ -1400,7 +1414,8 @@ class CopyEngine(OrderLifecycle):
 
     def close_manual(self, symbol: str, ratio: float = 1.0,
                      qty: float | None = None,
-                     allow_unmanaged: bool = False) -> tuple[bool, str]:
+                     allow_unmanaged: bool = False, *,
+                     expected_side: str | None = None) -> tuple[bool, str]:
         """手动平仓。`qty` 优先；否则按 `ratio` 平持仓的比例。
 
         `allow_unmanaged` 在用户明确确认后为 True：账本没记录但账户里
@@ -1433,6 +1448,8 @@ class CopyEngine(OrderLifecycle):
         side = str(row.get("side") or "").upper()
         if side not in ("LONG", "SHORT"):
             return False, f"{symbol} 持仓方向未确认"
+        if expected_side is not None and side != expected_side:
+            return False, f"{symbol} 持仓方向已变化，请刷新后重新确认"
         book = self.managed_book(symbol, side)
         managed = book > 0.0
         # 默认只平「本程序管理的那部分」。传 allow_unmanaged 才放行账本外
@@ -1639,7 +1656,8 @@ class CopyEngine(OrderLifecycle):
         return groups
 
     def process(self, fills: list[Fill], lead_balance: float | None = None,
-                marks: dict | None = None, follow: bool = True) -> dict:
+                marks: dict | None = None, follow: bool = True, *,
+                entry_deadline: float | None = None) -> dict:
         """处理一批带单员成交。
 
         follow=False 时只做「监控」：仍重放、维护账本/钱包/基线、产出 signals
@@ -1647,6 +1665,7 @@ class CopyEngine(OrderLifecycle):
         「只看不做」模式（轮询照常，跟单关闭）。
         """
         start_no = self._action_seq
+        self._entry_deadline = entry_deadline
         self._live_marks = dict(marks or {})
         # 每轮对账，不只首轮：既覆盖重启恢复，也兜住「下单请求超时、交易所
         # 其实已经挂上，但本地没登记」的孤儿单。下单 POST 故意不重试，
@@ -1662,6 +1681,7 @@ class CopyEngine(OrderLifecycle):
         if self.risk_locked:
             self.cancel_risk_orders()
         fills = self._unique_history(fills)
+        self.exit_basis.observe(fills)
         rep = replay_lead(fills)
         self._replay = rep
         # 账本每轮由全量重放覆盖，不再靠增量累加（那样会漏历史仓、被加仓打乱）
