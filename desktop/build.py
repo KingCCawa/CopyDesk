@@ -19,7 +19,8 @@ WORK = ROOT / "build/desktop"
 DIST = ROOT / "dist"
 OUT = DIST / "installers"
 APP = DIST / "CopyDesk"
-VERSION = "0.2.0"
+sys.path.insert(0, str(ROOT))
+from core.version import VERSION
 
 
 def run(*args, **kw):
@@ -124,6 +125,10 @@ def main():
             "--collect-submodules", "chatdsn", "--collect-submodules", "python_socks.sync",
             "--hidden-import", "socks", "--exclude-module", "tests", "--exclude-module", "numpy",
             "--exclude-module", "PIL", "--icon", icon(), "--add-data", f"{WORK / 'icon.png'}:."]
+    for stem in ("binance-setup", "okx-positions"):
+        for suffix in (".png", "-en.png"):
+            image = ROOT / "docs" / (stem + suffix)
+            args.extend(["--add-data", f"{image}:docs"])
     for name in ["LICENSE", "THIRD-PARTY.md", "vendor/CHATDSN-LICENSE"]:
         args.extend(["--add-data", f"{ROOT / name}:notices"])
     if sys.platform == "darwin":

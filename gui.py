@@ -781,7 +781,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.titlebar.setFixedHeight(TITLEBAR_H)
         head = QHBoxLayout(self.titlebar)
         head.setContentsMargins(18, 0, 10, 0)
-        head.setSpacing(10)
+        head.setSpacing(6)
         mark = QLabel()
         mark.setPixmap(icon("mark", CURRENT["ACCENT"]).pixmap(26, 26))
         self.setWindowIcon(icon("mark", CURRENT["ACCENT"]))
@@ -823,11 +823,11 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         head.addWidget(self.lead_caption)
         self.okx_header = label("", "section")
         self.okx_header.setTextFormat(Qt.PlainText)
-        self.okx_header.setMinimumWidth(0)
+        self.okx_header.setMinimumWidth(1)
         head.addWidget(self.okx_header)
         self.lead_title = label(self._lead_display(), "section")
         self.lead_title.setTextFormat(Qt.PlainText)
-        self.lead_title.setMinimumWidth(0)
+        self.lead_title.setMinimumWidth(1)
         self.lead_title.setMaximumWidth(284)
         self.lead_title.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         head.addWidget(self.lead_title)
@@ -837,6 +837,14 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.terminal = Terminal(self, self.parameter_panel)
         head.addWidget(self.terminal.bar)
         head.addSpacing(8)
+        self.guide = None
+        self.help_btn = QPushButton("?")
+        self.help_btn.setObjectName("textAction")
+        self.help_btn.setFixedWidth(30)
+        self.help_btn.setCursor(Qt.PointingHandCursor)
+        self.help_btn.clicked.connect(self._show_guide)
+        QShortcut(QKeySequence("F1"), self, activated=self._show_guide)
+        head.addWidget(self.help_btn)
         self.language_btn = QPushButton()
         self.language_btn.setObjectName("textAction")
         self.language_btn.setProperty("keepNativeLanguage", True)
@@ -1058,6 +1066,17 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
         return it
 
+    def _show_guide(self):
+        from ui.guide import Guide
+        market = int(self.okx_button.isChecked())
+        if self.guide is None:
+            self.guide = Guide(self, i18n.get_language(), market)
+        else:
+            self.guide.tabs.setCurrentIndex(market)
+        self.guide.showNormal()
+        self.guide.raise_()
+        self.guide.activateWindow()
+
     def _apply_language(self, language):
         i18n.set_language(language)
         english = i18n.get_language() == "en"
@@ -1067,7 +1086,12 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.language_btn.setAccessibleName(self.language_btn.toolTip())
         self.setWindowTitle("CopyDesk" if english else "CopyDesk（跟单台）")
         i18n.apply_widget(self)
+        self.help_btn.setToolTip("Offline guide · F1" if english else "离线使用指南 · F1")
+        self.help_btn.setAccessibleName(self.help_btn.toolTip())
+        if self.guide is not None:
+            self.guide.localize(i18n.get_language())
         self._market_header()
+        self.terminal.bar.layout().activate()
         self.pnl_curve.update()
         for button in self.navigation.items + self.okx_page.navigation.items:
             button.setAccessibleName(button.text())
@@ -2335,6 +2359,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             self.okx_button.setChecked(True)
             okx.status.setText("请等待 OKX 跟单请求返回后再退出")
             return
+        if self.guide is not None:
+            self.guide.close()
         self.monitor.shutdown()
         if not self.monitor.lock.acquire(blocking=False):
             event.ignore()

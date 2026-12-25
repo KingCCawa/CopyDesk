@@ -114,10 +114,46 @@ def verify_language(ui, app):
             ui.nb.setCurrentIndex(0)
 
 
+def verify_help(ui, app):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from ui.guide import system_info
+
+    ui.activateWindow()
+    app.processEvents()
+    QTest.keyClick(ui, Qt.Key_F1)
+    app.processEvents()
+    guide = ui.guide
+    assert guide and guide.isVisible() and not guide.isModal()
+    assert guide.tabs.currentIndex() == 0 and not guide.preview.image.isNull()
+    guide.zoom.click()
+    assert guide.preview.minimumWidth() == guide.preview.image.width()
+    guide.tabs.setCurrentIndex(1)
+    assert not guide.zoom.isChecked() and not guide.preview.image.isNull()
+    assert ui.binance_button.isChecked()
+    with patch("ui.guide.QDesktopServices.openUrl", return_value=True) as opening:
+        guide.releases.click()
+        assert opening.call_args.args[0].toString() == "https://github.com/KingCCawa/CopyDesk/releases/latest"
+        guide.folder_btn.click()
+        assert opening.call_args.args[0].isLocalFile()
+    assert len(system_info().splitlines()) == 4 and "CopyDesk" in system_info()
+    guide.close_btn.click()
+    assert not guide.isVisible()
+    ui.okx_button.click()
+    ui.help_btn.click()
+    app.processEvents()
+    assert ui.guide is guide and guide.isVisible() and guide.tabs.currentIndex() == 1
+    guide.close()
+    ui.binance_button.click()
+    ui.activateWindow()
+    app.processEvents()
+
+
 def verify_ui(ui, app):
     assert ui._offline and ui.store is None
     verify_markets(ui, app)
     verify_language(ui, app)
+    verify_help(ui, app)
     nav = ui.navigation.items
     assert len(nav) == ui.nb.count() == 7
     for width, height in ((980, 600), (1366, 768), (1440, 900)):

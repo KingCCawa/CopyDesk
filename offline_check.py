@@ -43,6 +43,11 @@ def main():
                 dest = target / file.relative_to(ROOT)
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(file, dest)
+        (target / "docs").mkdir()
+        for stem in ("binance-setup", "okx-positions"):
+            for suffix in (".png", "-en.png"):
+                name = stem + suffix
+                shutil.copyfile(ROOT / "docs" / name, target / "docs" / name)
         env = {k: v for k, v in os.environ.items()
                if not k.upper().startswith(("BINANCE_", "OKX_")) and k.upper() != "PYTHONPATH"}
         env.update(TEMP=tmp, TMP=tmp, TMPDIR=tmp, QT_QPA_PLATFORM="offscreen",

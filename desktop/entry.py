@@ -31,11 +31,19 @@ def smoke():
                 app.processEvents()
                 if ui.market_stack.currentWidget() is not page or ui.following:
                     raise RuntimeError("exchange switch failed")
+            ui.help_btn.click()
+            app.processEvents()
             for expected in ("en", "zh"):
                 ui.language_btn.click()
                 app.processEvents()
                 if ui.lang_box.currentData() != expected or ui.following:
                     raise RuntimeError("language switch failed")
+                for index in (0, 1):
+                    ui.guide.tabs.setCurrentIndex(index)
+                    app.processEvents()
+                    if ui.guide.preview.image.isNull() or ui.guide.english != (expected == "en"):
+                        raise RuntimeError("packaged guide unavailable")
+            ui.guide.close()
             if not ui.close():
                 raise RuntimeError("window failed to close")
             logging.shutdown()
