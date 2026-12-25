@@ -107,12 +107,13 @@ class ExecutionMixin:
                          and not getattr(self, "_scope_loaded", False))
         saved_scope = self.store.get("broker_scope", "") if self.store else ""
         if (not getattr(self, "_scope_loaded", False) and saved_scope and saved_scope != scope
-                and (self.engine.journal.active or self.engine.journal.deferred
+                and (self.engine.journal.active or self.engine.journal.deferred or self.engine.journal.protected
                      or self.engine.pending or self.engine._cancel_retry)):
             self.events.put(("error", "旧账户仍有在途订单，请切回原账户进行核对"))
             return False
         if not same_sim and not restoring:
-            if self.engine.journal.active or self.engine.journal.deferred or self.engine._cancel_retry:
+            if (self.engine.journal.active or self.engine.journal.deferred
+                    or self.engine.journal.protected or self.engine._cancel_retry):
                 self.events.put(("error", "委托待确认，暂时不能切换账户"))
                 return False
             for p in list(self.engine.pending.values()):
@@ -376,7 +377,7 @@ class ExecutionMixin:
         # 持仓只读一次：引擎线程读，界面线程（仓位管理）直接用这份快照。
         # 界面线程里再调一次 get_positions() 就是一次签名 REST，会把界面卡住。
         try:
-            positions = self.broker.get_positions() or []
+            positions = self.engine.read_inventory()
         except Exception:
             return {"error": "无法确认当前持仓，显示数据可能已过期"}
         rows = self._fills_table_rows(fills, base, positions, marks=marks)

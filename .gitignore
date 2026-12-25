@@ -39,3 +39,7 @@ venv/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Desktop build outputs
+/build/
+/dist/

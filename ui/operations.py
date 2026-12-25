@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from ui.widgets import CheckBox
 from ui import sounds
+from ui.protective_stop import REDUCTION_NOTE, StopControls
 from PySide6.QtWidgets import QHBoxLayout
 from PySide6.QtWidgets import QInputDialog
 from PySide6.QtWidgets import QLineEdit
@@ -29,9 +30,52 @@ class _CloseScope:
     quantity: float
     managed: float
     pending_id: str
+    stop_id: str
 
 
-class OperationsMixin:
+class OperationsMixin(StopControls):
+    def _retry_proof(self):
+        epoch = self._shown_epoch
+        choices = sorted(self.engine.journal.proof_errors)
+        if not choices:
+            return
+        key, ok = QInputDialog.getItem(self, "重新核对成交", "选择合约与方向", choices, 0, False)
+        if not ok:
+            return
+        def check():
+            if key not in self.engine.journal.proof_errors:
+                return False, "状态已更新，请刷新"
+            symbol, side = key.split("|")
+            if not self.engine.verify_inventory(symbol, side):
+                return False, "尚未核实，详情见风控中心"
+            return True, f"{symbol} {side} 已核实，托管量 {self.engine.managed_book(symbol, side):g} 张"
+        self._manual_async(check, "重新核对成交", epoch=epoch, read_only=True)
+
+    def _manage_residual(self):
+        epoch = self._shown_epoch
+        pending = {s: r for s, r in self.engine.journal.residuals.copy().items()
+                   if s not in self.engine.journal.active}
+        if not pending:
+            return
+        symbol, ok = QInputDialog.getItem(self, "处理平仓余量", "选择合约", sorted(pending), 0, False)
+        if not ok:
+            return
+        row = pending[symbol]
+        scope = "托管仓位" if row["managed"] else "个人手动仓位"
+        detail = f"{symbol} {row['side']} · {scope} · 剩余 {row['qty']:g} 张"
+        choices = ["补平余量", "结束本次处理，保留仓位"]
+        choice, ok = QInputDialog.getItem(self, "选择操作", detail, choices, 0, False)
+        if not ok:
+            return
+        keep = choice == choices[1]
+        warning = ("本次不发单。后续信号和风控仍可能减仓，已有风险锁会保留。" if keep else
+                   "按市价减仓，实际成交价和数量可能不同。")
+        if QMessageBox.question(self, "确认处理平仓余量", f"{detail}\n{warning}\n确认{choice}吗？",
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        self._manual_async(lambda: self.engine.resolve_residual(symbol, row["cid"], keep=keep),
+                           f"{choice} · {detail}", epoch=epoch, read_only=keep)
+
     def _selected_symbol(self, tree) -> str:
         row = tree.currentRow()
         if row < 0:
@@ -55,7 +99,8 @@ class OperationsMixin:
         if pending and self.engine._sym_side(pending.side) == side:
             managed -= pending.qty
         return _CloseScope(symbol, side, quantity, max(0.0, round(managed, 12)),
-                           str(pending.order_id) if pending else "")
+                           str(pending.order_id) if pending else "",
+                           self.engine.protective_stops[symbol]["cid"] if self.engine.stop_outstanding(symbol) else "")
 
     def _execute_close(self, scope, quantity, *, allow_unmanaged):
         # Recheck under the worker's monitor lock. A managed-only click must
@@ -71,17 +116,17 @@ class OperationsMixin:
             return True
         return QMessageBox.question(
             self, "确认实盘操作",
-            f"即将在实盘账户{what}。\n这一步会真实下单，确定吗？",
+            f"即将在实盘账户{what}。\n操作会更改真实交易委托，确定吗？",
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No) == QMessageBox.Yes
 
-    def _manual_async(self, fn, what: str, *, epoch=None) -> None:
+    def _manual_async(self, fn, what: str, *, epoch=None, read_only=False) -> None:
         """网络请求放后台线程；完成后主动刷新一次界面，不等下一轮轮询。"""
         broker = self.executor.binance
         if (epoch is not None and epoch != self._shown_epoch) or not self._account_matches():
             self.statusBar().showMessage("执行账户尚未同步，请先核对账户并刷新", 5000)
             return
-        if not self._confirm_live(what):
+        if not read_only and not self._confirm_live(what):
             return
 
         def work():
@@ -137,6 +182,10 @@ class OperationsMixin:
                 limit / 2.0, 0.0, limit, 6)
             if not ok or quantity <= 0:
                 return
+        if scope.stop_id and QMessageBox.question(
+                self, "确认减仓并撤销止损", f"{symbol} {direction}。{REDUCTION_NOTE}继续吗？",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
         allow_unmanaged = False
         if not scope.managed:
             allow_unmanaged = QMessageBox.question(
@@ -165,7 +214,9 @@ class OperationsMixin:
                 self, "确认批量平仓",
                 f"将处理概览里的 {len(symbols)} 个品种，最多平掉表内数量。\n"
                 "同向混仓只平托管份额。仅有手动仓时也会平仓。"
-                "方向不明或持仓已变化的品种会跳过。确定吗？",
+                "方向不明或持仓已变化的品种会跳过。"
+                + (REDUCTION_NOTE if any(scope and scope.stop_id for scope in scopes.values()) else "")
+                + "确定吗？",
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No) != QMessageBox.Yes:
             return
@@ -193,7 +244,13 @@ class OperationsMixin:
         lay.setSpacing(8)
         self.pending_summary = label("当前无未成交挂单")
         self.pending_summary.setWordWrap(True)
-        lay.addWidget(self.pending_summary)
+        header = QHBoxLayout()
+        header.addWidget(self.pending_summary, 1)
+        self.btn_manage_stops = QPushButton("管理交易所止损")
+        self.btn_manage_stops.setToolTip("可查询或撤销本程序登记的止损单，空仓后仍可核对")
+        self.btn_manage_stops.clicked.connect(lambda: self._manage_stops())
+        header.addWidget(self.btn_manage_stops)
+        lay.addLayout(header)
         lay.addWidget(hline())
         self.tree_pending = self._table(
             ("品种", "方向", "数量", "挂单价", "杠杆", "已挂秒", "模式"),

@@ -11,7 +11,7 @@ from state_store import StateStore
 from vendor.chatdsn.binance import BinanceService
 
 
-class ExitRecoveryTests(TestCase):
+class RecoveryFixture:
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -56,6 +56,8 @@ class ExitRecoveryTests(TestCase):
 
         self.broker.close_position = Mock(side_effect=dropped)
 
+
+class ExitRecoveryTests(RecoveryFixture, TestCase):
     def test_exit_timeout_then_restart_and_reconcile(self):
         self.enter()
         self.lose_receipt()

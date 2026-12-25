@@ -89,6 +89,12 @@ class StateStore:
                             (key, str(value)))
             self.db.commit()
 
+    def set_many(self, values):
+        """Commit related ledger and order state together or roll both back."""
+        with self._lock, self.db:
+            self.db.executemany("INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)",
+                                [(key, str(value)) for key, value in values.items()])
+
     # ---- seen ----
     def load_seen(self) -> dict[str, float]:
         with self._lock:

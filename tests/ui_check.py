@@ -188,6 +188,40 @@ def verify_ui(ui, app):
         journal.discard_deferred(event.key)
         ui.terminal.refresh(ui)
         assert ui.terminal.unconfirmed.isHidden()
+        ui.engine.journal.stops = {"BTCUSDT": dict(side="LONG", price=65000, qty=.04,
+                                                   status="已挂单", cid="stop_test")}
+        ui.terminal.refresh(ui)
+        assert "已挂单" in ui.terminal.order_ids.text() and ui.terminal.values[3].text() == "0"
+        ui.engine.journal.stops["BTCUSDT"]["status"] = "待核实"
+        ui.engine.journal.residuals = {"ETHUSDT": dict(side="SHORT", qty=.1, auto=False, kind="guard")}
+        ui.terminal.refresh(ui)
+        assert ui.terminal.values[3].text() == "2" and not ui.terminal.resolve.isHidden()
+        assert "风控余量 0.1" in ui.terminal.order_ids.text()
+        ui.engine.journal.stops["BTCUSDT"].update(status="保护失效（EXPIRED）", inactive=True)
+        ui.terminal.refresh(ui)
+        assert "止损失效" in ui.terminal.values[1].text()
+        assert "EXPIRED" in ui.terminal.order_ids.text()
+        from ui.protective_stop import choose_stop
+        from PySide6.QtWidgets import QDialog, QPushButton
+
+        def review_dialog(dialog):
+            buttons = {b.text(): b for b in dialog.findChildren(QPushButton)}
+            assert not buttons["撤销止损…"].isEnabled()
+            assert not buttons["确认解除限制…"].isHidden()
+            buttons["确认解除限制…"].click()
+            return dialog.result()
+
+        with patch.object(QDialog, "exec", review_dialog):
+            assert choose_stop(ui, "测试网", journal.stops, "BTCUSDT") == ("BTCUSDT", "review")
+        ui.engine.journal.stops.clear()
+        ui.engine.journal.residuals.clear()
+        ui.terminal.refresh(ui)
+        assert ui.terminal.unconfirmed.isHidden() and ui.terminal.resolve.isHidden()
+        with patch.object(journal, "proof_errors", {"BTCUSDT|LONG": "成交历史缺少上次核对的记录"}):
+            ui.terminal.refresh(ui)
+            assert "托管成交待核实" in ui.terminal.values[1].text()
+            assert not ui.terminal.retry_proof.isHidden()
+            assert "BTCUSDT LONG" in ui.terminal.order_ids.text()
     ui.terminal.refresh(ui)
 
     # A pending change must stop before the real-account confirmation or worker.

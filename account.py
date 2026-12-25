@@ -22,8 +22,9 @@ import requests
 
 from net import BinanceHttp
 
-ROOT = Path(__file__).resolve().parent
-ENV_FILE = ROOT / ".env"
+from core.desktop import DATA
+
+ENV_FILE = DATA / ".env"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
@@ -55,7 +56,7 @@ class AccountProbe:
         self.secret = secret or os.getenv("BINANCE_API_SECRET", "")
         self.testnet = testnet
         self.timeout = timeout
-        self.fapi = ("https://testnet.binancefuture.com" if testnet
+        self.fapi = ("https://demo-fapi.binance.com" if testnet
                      else "https://fapi.binance.com")
         self.sapi = ("https://testnet.binance.vision" if testnet
                      else "https://api.binance.com")

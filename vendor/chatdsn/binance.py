@@ -3,11 +3,82 @@
 import hashlib
 import hmac
 import logging
+import math
+import re
 import time
+from decimal import Decimal, DecimalException
 from typing import Optional, List, Dict, Any
 from urllib.parse import urlencode
 
 logger = logging.getLogger(__name__)
+
+_LIVE_FAPI = "https://fapi.binance.com"
+_DEMO_FAPI = "https://demo-fapi.binance.com"
+_ALGO = "/fapi/v1/algoOrder"
+# Only explicit validation/rejection errors are safe to distinguish from an
+# ambiguous write. In particular, timeouts and duplicate IDs need a lookup.
+_STOP_REJECTIONS = frozenset({
+    -1013, -1021, -1022, -1100, -1102, -1111, -1116, -1121, -2015, -2019,
+    -2021, -2022, -4003, -4004, -4014, -4023, -4061, -4120, -4164,
+})
+
+
+def _stop_ref(symbol, client_id):
+    if (not isinstance(symbol, str) or not symbol or symbol.strip() != symbol
+            or not isinstance(client_id, str)
+            or not re.fullmatch(r"stop_[A-Za-z0-9_-]{1,31}", client_id)):
+        raise ValueError("止损合约或客户订单号无效")
+
+
+def _decimal(value):
+    try:
+        number = Decimal(str(value))
+    except DecimalException as exc:
+        raise ValueError("无法确认止损数值") from exc
+    if not number.is_finite() or number <= 0:
+        raise ValueError("止损数值必须为有限正数")
+    return number
+
+
+def _stop_filters(info, symbol, quantity, trigger):
+    """Validate the exact confirmed values. Never round up or silently reprice."""
+    try:
+        contract, = [row for row in info["symbols"] if row["symbol"] == symbol]
+        if contract["status"] != "TRADING":
+            raise ValueError
+        for name, value, low, high, step in (
+                ("PRICE_FILTER", trigger, "minPrice", "maxPrice", "tickSize"),
+                ("LOT_SIZE", quantity, "minQty", "maxQty", "stepSize"),
+                ("MARKET_LOT_SIZE", quantity, "minQty", "maxQty", "stepSize")):
+            rule, = [r for r in contract["filters"] if r["filterType"] == name]
+            start, end = Decimal(str(rule[low])), Decimal(str(rule[high]))
+            increment = _decimal(rule[step])
+            if (not start.is_finite() or not end.is_finite()
+                    or start < 0 or end < 0 or value < start or (end and value > end)
+                    or (value - start) % increment):
+                raise ValueError
+    except (DecimalException, KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"{symbol} 止损价格或数量超限、步进不符或交易规则无法核实") from exc
+
+
+def _stop_receipt(row, symbol, client_id):
+    """Only accept the same side-bounded, mark-price stop we know how to manage."""
+    if (not isinstance(row, dict) or row.get("symbol") != symbol
+            or row.get("clientAlgoId") != client_id or not row.get("algoStatus")
+            or row.get("algoType") != "CONDITIONAL" or row.get("orderType") != "STOP_MARKET"
+            or row.get("workingType") != "MARK_PRICE" or row.get("closePosition") is not False):
+        return None
+    side = row.get("side")
+    position = row.get("positionSide")
+    if not ((position == "BOTH" and side in ("BUY", "SELL") and row.get("reduceOnly") is True)
+            or (position, side) in (("LONG", "SELL"), ("SHORT", "BUY"))):
+        return None
+    try:
+        _decimal(row.get("quantity"))
+        _decimal(row.get("triggerPrice"))
+    except ValueError:
+        return None
+    return row
 
 try:
     from net import BinanceHttp
@@ -26,13 +97,7 @@ class BinanceService:
         self.api_key = api_key
         self.api_secret = api_secret
 
-        # Set base URL based on testnet flag
-        if testnet:
-            self.base_url = "https://testnet.binancefuture.com"
-        else:
-            self.base_url = "https://fapi.binance.com"
-
-        self.base_url = self.base_url.rstrip("/")
+        self.base_url = _DEMO_FAPI if testnet else _LIVE_FAPI
 
         # Import requests
         try:
@@ -102,6 +167,8 @@ class BinanceService:
         下单成功但响应丢失的情况不靠重试解决：CopyEngine 每轮都会拿
         clientOrderId 从 openOrders 把孤儿单认回来，见 rebuild_from_exchange()。
         """
+        if endpoint == _ALGO and method != "GET":
+            return 1
         if method in ("GET", "DELETE"):
             return 3
         if endpoint in ("/fapi/v1/leverage", "/fapi/v1/marginType"):
@@ -136,7 +203,7 @@ class BinanceService:
         except self.requests.exceptions.HTTPError as e:
             resp = e.response
             if (resp is not None and resp.status_code == 401
-                    and "testnet" in self.base_url):
+                    and self.base_url == _DEMO_FAPI):
                 logger.error("测试网返回 401：实盘 API Key 不能用于 testnet。"
                              "请在测试网另建 Key，或把执行模式切回 dry-run / live")
             else:
@@ -151,11 +218,18 @@ class BinanceService:
                         "code": body.get("code"),
                         "msg": str(body.get("msg") or "")[:160],
                     }
+                    if (endpoint == _ALGO and method == "GET" and resp.status_code == 400
+                            and body.get("code") == -2013):
+                        return body
+                    if (endpoint == _ALGO and method == "POST"
+                            and resp.status_code in (400, 401, 403)
+                            and body.get("code") in _STOP_REJECTIONS):
+                        return body
             except Exception:
                 pass
             return None
         except Exception as e:
-            logger.error(f"Request failed: {e}")
+            logger.error("Binance %s request failed: %s", endpoint, type(e).__name__)
             # 必须清空：留着上一次的 -4046 会让 set_margin_mode 把
             # 「超时没切成」误判成「已经是逐仓」。
             self.last_error = None
@@ -167,8 +241,10 @@ class BinanceService:
         返回字段含 enableReading / enableFutures / enableWithdrawals / ipRestrict。
         Key 没开 USER_DATA 权限或 testnet 不支持时返回 None，属于可降级的自检项。
         """
-        host = ("https://testnet.binance.vision" if "testnet" in self.base_url
-                else "https://api.binance.com")
+        # Futures demo keys do not belong to a production or spot API.
+        if self.base_url != _LIVE_FAPI:
+            return None
+        host = "https://api.binance.com"
         params = {
             "timestamp": int(time.time() * 1000) + self._server_time_offset,
             "recvWindow": 5000,
@@ -178,11 +254,11 @@ class BinanceService:
             response = self.http.request(
                 "GET", host + "/sapi/v1/account/apiRestrictions",
                 params=params, headers={"X-MBX-APIKEY": self.api_key},
-                timeout=(3.05, 10), attempts=3)
+                timeout=(3.05, 10), attempts=3, allow_redirects=False)
             response.raise_for_status()
             return response.json()
         except Exception as e:
-            logger.warning("apiRestrictions unavailable: %s", e)
+            logger.warning("apiRestrictions unavailable: %s", type(e).__name__)
             return None
 
     def get_account_info(self) -> Optional[Dict]:
@@ -199,6 +275,31 @@ class BinanceService:
             "total_balance": float(account.get("totalWalletBalance", 0)),
             "available_balance": float(account.get("availableBalance", 0)),
         }
+
+    def account_fills(self, symbol, from_id=None):
+        """Read overlapping pages, never commit a cursor from a partial scan."""
+        collected = []
+        for _ in range(4):
+            params = {"symbol": symbol, "limit": 1000}
+            if from_id is not None:
+                params["fromId"] = from_id
+            page = self._request("GET", "/fapi/v1/userTrades", params, signed=True)
+            if not isinstance(page, list) or len(page) > 1000:
+                raise ConnectionError("账户成交明细不可用")
+            if from_id is not None and not any(r.get("id") == from_id for r in page):
+                raise ValueError("成交分页缺少衔接记录")
+            collected.extend(page)
+            if len(page) < 1000:
+                return collected
+            if from_id is None:
+                # The default query is the most recent page. Entry quantities
+                # must still match all of the registered order IDs on this page.
+                return collected
+            cursor = max(r["id"] for r in page)
+            if cursor <= from_id:
+                break
+            from_id = cursor
+        raise ValueError("成交分页未取完")
 
     def get_positions(self) -> List[Dict]:
         """Get all open positions."""
@@ -217,6 +318,7 @@ class BinanceService:
                     "symbol": pos["symbol"],
                     "side": "LONG" if qty > 0 else "SHORT",
                     "quantity": abs(qty),
+                    "update_time": int(pos.get("updateTime") or 0),
                     "entry_price": float(pos.get("entryPrice", 0)),
                     "unrealized_pnl": float(pos.get("unRealizedProfit", 0)),
                     "leverage": int(pos.get("leverage", 1)),
@@ -448,6 +550,103 @@ class BinanceService:
                 "price": float(result["price"]),
                 "status": result["status"],
             }
+        return None
+
+    def get_mark_price(self, symbol: str) -> float:
+        """Use the same futures environment as the order, never the GUI price cache."""
+        try:
+            row = self._request("GET", "/fapi/v1/premiumIndex", {"symbol": symbol})
+            if not isinstance(row, dict) or row.get("symbol") != symbol:
+                raise ValueError
+            price = float(_decimal(row.get("markPrice")))
+            if not math.isfinite(price) or price <= 0:
+                raise ValueError
+            return price
+        except Exception as exc:
+            raise ValueError("无法核实当前标记价") from exc
+
+    def place_protective_stop(self, symbol: str, position_side: str, quantity: float,
+                              stop_price: float, client_id: str) -> Optional[Dict]:
+        submit = self.prepare_protective_stop(symbol, position_side, quantity, stop_price, client_id)
+        return submit()
+
+    def prepare_protective_stop(self, symbol, position_side, quantity, stop_price, client_id):
+        """Run read-only checks before recording any possibly transmitted intent."""
+        _stop_ref(symbol, client_id)
+        if position_side not in ("LONG", "SHORT"):
+            raise ValueError("无法核实持仓方向")
+        qty, trigger = _decimal(quantity), _decimal(stop_price)
+        try:
+            mode = self._request("GET", "/fapi/v1/positionSide/dual", signed=True)
+            if not isinstance(mode, dict) or type(mode.get("dualSidePosition")) is not bool:
+                raise ValueError("无法确认交易所持仓模式")
+            dual = mode["dualSidePosition"]
+            info = self._request("GET", "/fapi/v1/exchangeInfo")
+            _stop_filters(info, symbol, qty, trigger)
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError("无法查询持仓模式或合约交易规则") from exc
+        side = "SELL" if position_side == "LONG" else "BUY"
+        params = dict(algoType="CONDITIONAL", type="STOP_MARKET", workingType="MARK_PRICE",
+                      symbol=symbol, side=side, quantity=format(qty, "f"),
+                      triggerPrice=format(trigger, "f"), clientAlgoId=client_id)
+        if dual:
+            params["positionSide"] = position_side
+        else:
+            params["reduceOnly"] = "true"
+        def submit():
+            try:
+                row = self._request("POST", _ALGO, params, signed=True)
+                if isinstance(row, dict) and row.get("code") in _STOP_REJECTIONS:
+                    return row
+                order = _stop_receipt(row, symbol, client_id)
+                if (order and order["side"] == side
+                        and order["positionSide"] == (position_side if dual else "BOTH")
+                        and _decimal(order["quantity"]) == qty
+                        and _decimal(order["triggerPrice"]) == trigger):
+                    return order
+            except Exception as exc:
+                logger.warning("止损回执未知 %s %s", symbol, type(exc).__name__)
+            return None
+
+        return submit
+
+    def confirm_stop_absent(self, symbol, client_id):
+        """For explicit recovery only. Never infer absence from a failed GET."""
+        _stop_ref(symbol, client_id)
+        def missing():
+            row = self._request("GET", _ALGO, {"clientAlgoId": client_id}, signed=True)
+            return isinstance(row, dict) and row.get("code") == -2013 and "algoId" not in row
+
+        if not missing():
+            return False
+        orders = self._request("GET", "/fapi/v1/openAlgoOrders", {"symbol": symbol}, signed=True)
+        return orders == [] and missing()
+
+    def query_protective_stop(self, symbol: str, client_id: str) -> Optional[Dict]:
+        _stop_ref(symbol, client_id)
+        try:
+            row = self._request("GET", _ALGO, {"clientAlgoId": client_id}, signed=True)
+            return _stop_receipt(row, symbol, client_id)
+        except Exception as exc:
+            logger.warning("止损查询失败 %s %s", symbol, type(exc).__name__)
+            return None
+
+    def cancel_protective_stop(self, symbol: str, client_id: str) -> Optional[Dict]:
+        """Only cancel a matching active stop. Re-query to settle a trigger race."""
+        order = self.query_protective_stop(symbol, client_id)
+        if (not order or order["algoStatus"] != "NEW"
+                or order.get("actualOrderId") not in (None, "", 0, "0")):
+            return None
+        try:
+            row = self._request("DELETE", _ALGO, {"clientAlgoId": client_id}, signed=True)
+            if (isinstance(row, dict) and row.get("clientAlgoId") == client_id
+                    and str(row.get("code")) == "200"
+                    and str(row.get("algoId")) == str(order.get("algoId"))):
+                return row
+        except Exception as exc:
+            logger.warning("止损撤单回执未知 %s %s", symbol, type(exc).__name__)
         return None
 
     def place_stop_market_order(self, symbol: str, side: str, quantity: float,
