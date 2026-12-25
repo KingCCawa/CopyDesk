@@ -11,36 +11,22 @@ on:
 permissions:
   contents: read
 jobs:
-  prune-merged:
-    if: github.repository == 'KingCCawa/CopyDesk' && github.event_name == 'push' && github.event.before == '4a2113b83ed869c27317c74fc4e07dff944cb8f3'
+  screenshots:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 0
-      - name: Remove the four reviewed branches only if unchanged and fully merged
-        shell: bash
+          persist-credentials: false
+      - name: Check public documentation images against repository files
         run: |
-          set -euo pipefail
-          leases=()
-          deletions=()
-          while read -r branch expected; do
-            test "$branch" != main
-            test "$(git rev-parse "refs/remotes/origin/$branch")" = "$expected"
-            git merge-base --is-ancestor "$expected" "$GITHUB_SHA"
-            leases+=("--force-with-lease=refs/heads/$branch:$expected")
-            deletions+=(":refs/heads/$branch")
-          done <<'BRANCHES'
-          build/desktop-installers 777d440331472a3b10ea80ce4f67aedf16b6d274
-          fix/exit-reconciliation 130c2702111f3cba9157c72d987fd92d60262d32
-          fix/protective-stops-and-residuals 39b762fafd05d716acbd31bd7487b46896491e32
-          refactor/terminal-reliability f76bdc9d367943c389123a69f450f900d270c894
-          BRANCHES
-          git push --atomic "${leases[@]}" origin "${deletions[@]}"
+          set -eu
+          for file in docs/{copydesk,binance-setup,binance-setup-en,okx-positions,okx-positions-en}.png desktop/icon.svg; do
+            curl --proto '=https' --max-time 25 --retry 2 -fsS "https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.2.0/$file" -o "$RUNNER_TEMP/example"
+            cmp "$file" "$RUNNER_TEMP/example"
+            echo "Verified $file"
+          done
   package:
-    if: github.event.before != '4a2113b83ed869c27317c74fc4e07dff944cb8f3'
+    if: github.event.before != 'e5ced0b77a1b5dd12a3d2421a3e4fdc88a8a4f1f'
     strategy:
       fail-fast: false
       matrix:
