@@ -44,7 +44,7 @@ def main():
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(file, dest)
         (target / "docs").mkdir()
-        for stem in ("binance-setup", "okx-positions"):
+        for stem in ("binance-setup", "okx-positions", "okx-settings"):
             for suffix in (".png", "-en.png"):
                 name = stem + suffix
                 shutil.copyfile(ROOT / "docs" / name, target / "docs" / name)

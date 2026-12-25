@@ -1086,6 +1086,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.language_btn.setAccessibleName(self.language_btn.toolTip())
         self.setWindowTitle("CopyDesk" if english else "CopyDesk（跟单台）")
         i18n.apply_widget(self)
+        self.okx_page.localize()
         self.help_btn.setToolTip("Offline guide · F1" if english else "离线使用指南 · F1")
         self.help_btn.setAccessibleName(self.help_btn.toolTip())
         if self.guide is not None:

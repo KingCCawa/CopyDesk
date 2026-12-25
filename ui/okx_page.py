@@ -11,10 +11,11 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout,
 import i18n
 from ui.navigation import Navigation
 from ui.table import DataTable
+from ui.okx_plan import CopyForm, describe, limit_summary
 from ui.widgets import ComboBox, card, label, repolish, scroll_host
 
 from network.okx import OkxClient, Credentials, OkxError
-from core.okx import (LeadMonitor, Plan, account_status, change_copy, lead_code,
+from core.okx import (LeadMonitor, Plan, account_status, amendment, change_copy, lead_code,
                       number, one, ranked)
 
 
@@ -202,7 +203,7 @@ class OkxPage(QWidget):
         for row, name in enumerate(("API Key", "Secret", "Passphrase")):
             field = QLineEdit()
             field.setEchoMode(QLineEdit.Password)
-            field.textChanged.connect(self._invalidate)
+            field.textChanged.connect(self._credentials_changed)
             self.tokens.append(field)
             grid.addWidget(label(name, "caption"), row, 0)
             grid.addWidget(field, row, 1)
@@ -216,31 +217,61 @@ class OkxPage(QWidget):
         tip = plain("切换平台保留输入，退出程序清空凭证。模拟环境是否支持跟单以 OKX 返回为准。")
         tip.setProperty("role", "help")
         access.addWidget(tip)
-        setup.addWidget(label("逐仓固定金额跟单", "h2"))
-        self.instruments = QLineEdit()
-        self.instruments.setPlaceholderText("例如 BTC-USDT-SWAP,ETH-USDT-SWAP")
-        setup.addWidget(self.instruments)
-        fields = QGridLayout()
-        fields.setSpacing(10)
-        self.amounts = []
-        for i, name in enumerate(("每单金额", "总额度", "总止损")):
-            field = QLineEdit()
-            field.setPlaceholderText("USDT")
-            field.setAccessibleName(name)
-            self.amounts.append(field)
-            fields.addWidget(label(name, "caption"), i, 0)
-            fields.addWidget(field, i, 1)
-        setup.addLayout(fields)
+        self.limit_hint = plain("")
+        access.addWidget(self.limit_hint)
+        self.load_current = button("载入现有设置", self._load_current)
+        access.addWidget(self.load_current)
+        self.stop = button("停止跟单并保留仓位", lambda: self.submit(False))
+        access.addWidget(self.stop)
+        self._loaded = None
+        self._amending = False
+        setup.addWidget(label("跟单设置", "h2"))
+        self.form = CopyForm()
+        self.instruments = self.form.instruments
+        self.amounts = [self.form.fixed, self.form.total, self.form.stop]
+        setup.addWidget(self.form)
         self.start = button("检查并启动跟单", lambda: self.submit(True))
         self.start.setProperty("role", "accent")
-        self.stop = button("停止跟单并保留仓位", lambda: self.submit(False))
         setup.addWidget(self.start)
-        setup.addWidget(self.stop)
+        self.amend = button("检查并修改跟单", lambda: self.submit(True, amend=True))
+        self.amend.setProperty("role", "accent")
+        setup.addWidget(self.amend)
         setup.addStretch()
         note = plain("总额度不代表最大亏损。停止后须自行管理已有仓位。")
         note.setProperty("role", "help")
         setup.addWidget(note)
         self._invalidate()
+
+    def localize(self):
+        self.form.sync()
+        if self.verified:
+            _, settings, limits = self.verified
+            self.limit_hint.setText(limit_summary(limits))
+            self.summary.setText(lead_code(self.code.text()) + "   ·   " + self.mode.currentText())
+            t = i18n.translate
+            if settings:
+                self.state.setText(f"{t('跟单中')} · {t('总额度')} {settings.get('copyTotalAmt', '—')} USDT"
+                                   f" · {t('总止损')} {settings.get('slTotalAmt') or '—'} USDT")
+            else:
+                self.state.setText(t("未跟单"))
+
+    def _load_current(self):
+        if not self.verified or not self.verified[1]:
+            return
+        _, settings, limits = self.verified
+        try:
+            current = Plan.from_settings(lead_code(self.code.text()), settings)
+            current.payload(limits, existing=True)
+            self.form.load(current)
+        except (KeyError, ValueError, TypeError, AttributeError):
+            self.amend.setEnabled(False)
+            self.status.setText(i18n.translate("当前设置不完整或不受支持，请在 OKX 修改。"))
+            return
+        self._loaded = settings
+        self.amend.setEnabled(True)
+        if not current.stop:
+            self.status.setText(i18n.translate("当前未设置总止损，请填写后再提交。"))
+            self.form.stop.setFocus()
 
     def _invalidate(self, *_):
         self._revision += 1
@@ -249,7 +280,18 @@ class OkxPage(QWidget):
         self.verified = None
         self.start.setEnabled(False)
         self.stop.setEnabled(False)
+        self.amend.setEnabled(False)
+        self.amend.hide()
+        self.start.show()
+        self.load_current.hide()
+        self.limit_hint.clear()
         self.state.setText("请先核对当前带单员的跟单状态")
+
+    def _credentials_changed(self):
+        if self._loaded is not None:
+            self.form.clear()
+        self._loaded = None
+        self._invalidate()
 
     def _clear_credentials(self):
         for field in self.tokens:
@@ -260,7 +302,9 @@ class OkxPage(QWidget):
     def _environment(self, *_):
         self._notice()
         self.summary.setText("切换环境后请重新验证")
-        for field in self.tokens + self.amounts + [self.instruments]:
+        self.form.clear()
+        self._loaded = None
+        for field in self.tokens:
             field.clear()
         self._invalidate()
 
@@ -270,14 +314,14 @@ class OkxPage(QWidget):
         self.ranks.setCurrentIndex(0)
         for t in (self.current, self.history):
             t.setEmptyHint("点击「查询仓位」获取当前带单员的数据")
-        for field in self.amounts + [self.instruments]:
-            field.clear()
+        self.form.clear()
+        self._loaded = None
         for t in (self.current, self.history):
             t.setRowCount(0)
         self._seen = None
         for field in self.metrics:
             field.setText("—")
-        self.summary.setText("等待查询")
+        self.summary.setText("请选择带单员并核对账户" if self.pages.currentIndex() == 2 else "等待查询")
         self.status.setText("尚未更改交易所跟单关系")
 
     def _select(self, index):
@@ -294,6 +338,8 @@ class OkxPage(QWidget):
             i18n.apply_widget(self.heading)
         if index == 2:
             self.auto.setChecked(False)
+        if not self.code.text().strip():
+            self.summary.setText(i18n.translate("请选择带单员并核对账户" if index == 2 else "浏览公开带单员，无需 API Key"))
         self.auto.setEnabled(index != 2)
         self._notice()
 
@@ -370,37 +416,51 @@ class OkxPage(QWidget):
             return
         def inspect(client):
             settings = account_status(client, code)
-            limits = {} if settings else one(client.request("public-config"))
+            try:
+                limits = one(client.request("public-config"))
+            except OkxError:
+                if not settings:
+                    raise
+                limits = {}  # Preserve the stop action when the public limits cannot be read.
             return settings, limits
         self._run("check", inspect, creds)
 
-    def submit(self, start):
+    def submit(self, start, *, amend=False):
         verified = self.verified
         if self.busy or not verified or time.monotonic() - verified[0] >= self.VERIFY_SECONDS:
             self._invalidate()
             self.status.setText("请先重新核对跟单状态")
             return
         _, settings, limits = verified
-        if bool(settings) == start:
+        if amend:
+            if not start or not settings or self._loaded != settings:
+                return
+        elif bool(settings) == start:
             return
+        t = i18n.translate
         try:
             code = lead_code(self.code.text())
             creds = self._credentials()
             plan = None
-            details = "停止跟单。已有仓位将保留，必须手动管理和平仓。"
+            details = t("停止跟单。已有仓位将保留，必须手动管理和平仓。")
             if start:
-                plan = Plan(code, self.instruments.text(), *(f.text().strip() for f in self.amounts))
-                payload = plan.payload(limits)
-                details = (f"启动逐仓固定金额跟单 · {payload['instId']}\n每单 {plan.amount} USDT"
-                           f" · 总额度 {plan.total} USDT · 总止损 {plan.stop} USDT\n"
-                           "由交易所执行，退出软件后仍会继续跟单。")
-        except (ValueError, KeyError) as exc:
-            self.status.setText(str(exc))
+                plan = self.form.read(code)
+                if amend:
+                    amendment(plan, settings, limits)
+                    previous = Plan.from_settings(code, settings)
+                    details = t("修改前") + "\n" + describe(previous) + "\n\n" + t("修改后") + "\n"
+                else:
+                    plan.payload(limits)
+                    details = t("检查并启动跟单") + "\n"
+                details += describe(plan) + "\n" + self.form.hint.text()
+                details += "\n" + t("由交易所执行，退出软件后仍会继续跟单。")
+        except (ValueError, KeyError, TypeError) as exc:
+            self.status.setText(t(str(exc)))
             return
         answer, ok = QInputDialog.getText(
-            self, "确认 OKX 操作",
-            f"{self.mode.currentText()} · Key 尾号 {creds.key[-4:] if len(creds.key) > 8 else '***'}\n带单员 {code}\n{details}\n"
-            "输入完整带单员代码确认操作")
+            self, t("确认 OKX 操作"),
+            f"{self.mode.currentText()} · Key …{creds.key[-4:] if len(creds.key) > 8 else '***'}\n"
+            f"{t('带单员')} {code}\n{details}\n" + t("输入完整带单员代码确认操作"))
         if not ok or answer != code:
             self.status.setText("操作已取消，未发送请求")
             return
@@ -408,10 +468,16 @@ class OkxPage(QWidget):
             self._invalidate()
             self.status.setText("核对结果已过期，请重新核对")
             return
+        if start and self.form.read(code) != plan:
+            self._invalidate()
+            self.status.setText(t("参数已更改，请重新核对。"))
+            return
+        self._amending = amend
         self._invalidate()
         deadline = verified[0] + self.VERIFY_SECONDS
         token = self._write_cancel = threading.Event()
-        self._run("write", lambda c: change_copy(c, code, plan, deadline=deadline,
+        self._run("write", lambda c: change_copy(c, code, plan, baseline=settings if amend else None,
+                                                  deadline=deadline,
                                                   cancelled=token), creds)
 
     def _finish(self, job, data, error):
@@ -470,18 +536,24 @@ class OkxPage(QWidget):
             self._seen = keys
         elif job == "check":
             settings, limits = data
+            if self._loaded is not None and self._loaded != settings:
+                self._loaded = None
+                self.form.clear()
             self.verified = started, settings, limits
-            self.summary.setText(lead_code(self.code.text()) + "   ·   " + self.mode.currentText())
+            self.localize()
             if settings:
-                self.state.setText(f"跟单中 · 总额度 {settings.get('copyTotalAmt', '—')} USDT"
-                                   f" · 总止损 {settings.get('slTotalAmt') or '—'} USDT")
                 self.stop.setEnabled(True)
+                self.start.hide()
+                self.load_current.show()
+                self.load_current.setEnabled(bool(limits))
+                self.amend.show()
+                self.amend.setEnabled(bool(limits) and self._loaded == settings)
             else:
-                self.state.setText(f"未跟单 · 最低每单 {limits.get('minCopyAmt', '—')} USDT")
                 self.start.setEnabled(True)
         elif job == "write":
-            self.status.setText(("已启动交易所跟单" if data else "已停止跟单，请手动管理已有仓位")
-                                + " · 请再次核对状态")
+            message = "已修改跟单设置" if self._amending else "已启动交易所跟单"
+            self.status.setText(i18n.translate(message if data else "已停止跟单，请手动管理已有仓位")
+                                + " · " + i18n.translate("请再次核对状态"))
 
     def shutdown(self):
         self._closed = True

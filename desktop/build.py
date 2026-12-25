@@ -125,7 +125,7 @@ def main():
             "--collect-submodules", "chatdsn", "--collect-submodules", "python_socks.sync",
             "--hidden-import", "socks", "--exclude-module", "tests", "--exclude-module", "numpy",
             "--exclude-module", "PIL", "--icon", icon(), "--add-data", f"{WORK / 'icon.png'}:."]
-    for stem in ("binance-setup", "okx-positions"):
+    for stem in ("binance-setup", "okx-positions", "okx-settings"):
         for suffix in (".png", "-en.png"):
             image = ROOT / "docs" / (stem + suffix)
             args.extend(["--add-data", f"{image}:docs"])

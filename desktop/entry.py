@@ -31,6 +31,10 @@ def smoke():
                 app.processEvents()
                 if ui.market_stack.currentWidget() is not page or ui.following:
                     raise RuntimeError("exchange switch failed")
+            form = ui.okx_page.form
+            form.mode.setCurrentIndex(1)
+            if form.ratio.isHidden() or not form.fixed.isHidden() or ui.okx_page.start.isEnabled():
+                raise RuntimeError("OKX setup did not switch safely")
             ui.help_btn.click()
             app.processEvents()
             for expected in ("en", "zh"):
@@ -38,7 +42,7 @@ def smoke():
                 app.processEvents()
                 if ui.lang_box.currentData() != expected or ui.following:
                     raise RuntimeError("language switch failed")
-                for index in (0, 1):
+                for index in range(ui.guide.tabs.count()):
                     ui.guide.tabs.setCurrentIndex(index)
                     app.processEvents()
                     if ui.guide.preview.image.isNull() or ui.guide.english != (expected == "en"):

@@ -41,7 +41,7 @@ class Credentials:
 class OkxClient:
     BASE = "https://www.okx.com/api/v5/"
     PRIVATE = {"current-lead-traders", "copy-settings"}
-    WRITES = {"first-copy-settings", "stop-copy-trading"}
+    WRITES = {"first-copy-settings", "amend-copy-settings", "stop-copy-trading"}
 
     def __init__(self, credentials=None):
         self.credentials = credentials

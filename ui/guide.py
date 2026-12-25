@@ -21,6 +21,9 @@ PAGES = (
     ("okx-positions",
      "点击「获取榜单」选择带单员，或粘贴主页链接后查询仓位。公开查询无需密钥。退出 CopyDesk 不会停止 OKX 官方跟单。",
      "Click Load Traders or paste a trader link, then select Get Positions. Public data needs no key. Quitting CopyDesk does not stop copying on OKX."),
+    ("okx-settings",
+     "核对状态后可载入现有设置。倍数 0.5 表示订单价值的一半，单笔止盈止损按百分数填写。总额度不保证最大亏损。",
+     "Check status to load current settings. A multiplier of 0.5 means half the order value. Enter targets and stops as percentages. The budget does not cap losses."),
 )
 
 
@@ -64,6 +67,7 @@ class Guide(QDialog):
         self.tabs = QTabBar()
         self.tabs.addTab("Binance")
         self.tabs.addTab("OKX")
+        self.tabs.addTab("")
         self.tabs.setCurrentIndex(market)
         tools.addWidget(self.tabs)
         tools.addStretch()
@@ -104,6 +108,7 @@ class Guide(QDialog):
 
     def localize(self, language):
         self.english = language == "en"
+        self.tabs.setTabText(2, self._text("OKX 跟单", "OKX settings"))
         self.title.setText(self._text("离线使用指南", "Offline guide"))
         self.folder_btn.setText(self._text("打开数据目录", "Data folder"))
         self.copy.setText(self._text("复制版本信息", "Copy system info"))

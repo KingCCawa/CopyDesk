@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import unittest
+from dataclasses import replace
 from decimal import Decimal
 from threading import Thread
 from unittest.mock import MagicMock, patch
@@ -11,7 +12,7 @@ from unittest.mock import MagicMock, patch
 from requests import Timeout
 
 from network.okx import Credentials, OkxClient, OkxError
-from core.okx import (LeadMonitor, Plan, account_status, change_copy, lead_code,
+from core.okx import (LeadMonitor, Plan, account_status, amendment, change_copy, lead_code,
                       position, positions)
 
 CODE = "AbC0123456789XYZ"
@@ -19,7 +20,13 @@ INST = "BTC-USDT-SWAP"
 ROW = dict(uniqueCode=CODE, instType="SWAP", subPosId="100", instId=INST,
            subPos="-4", posSide="net", markPx="50000", openAvgPx="50100")
 SPECS = {INST: dict(ctVal="0.01", ctMult="1", ctValCcy="BTC", ctType="linear")}
-LIMITS = dict(minCopyAmt="10", maxCopyAmt="100", maxCopyTotalAmt="1000")
+LIMITS = dict(minCopyAmt="10", maxCopyAmt="100", maxCopyTotalAmt="1000",
+              minCopyRatio="0.01", maxCopyRatio="2", maxTpRatio="3", maxSlRatio="0.5")
+ACTIVE = dict(uniqueCode=CODE, copyState="1", instType="SWAP", ccy="USDT",
+              copyMgnMode="isolated", copyInstIdType="custom", copyMode="fixed_amount",
+              instIds=[dict(instId=INST, enabled="1"), dict(instId="ETH-USDT-SWAP", enabled="0")],
+              copyAmt="10", copyTotalAmt="30", slTotalAmt="5", subPosCloseType="copy_close",
+              tpRatio="0.125", slRatio="0.01", tag="origin1")
 PLAN = Plan(CODE, INST, "10", "30", "5")
 
 
@@ -74,6 +81,54 @@ class OkxTests(unittest.TestCase):
                 Plan(CODE, INST, amt, total, loss).payload(LIMITS)
         with self.assertRaises(ValueError):
             Plan(CODE, "BTC-USD-SWAP", "10", "30", "5").payload(LIMITS)
+
+    def test_order_value_and_percent_units(self):
+        fixed = PLAN.payload(LIMITS)
+        self.assertTrue({"copyRatio", "tpRatio", "slRatio"}.isdisjoint(fixed))
+        for margin in ("copy", "isolated", "cross"):
+            for close in ("copy_close", "market_close", "manual_close"):
+                plan = replace(PLAN, mode="ratio_copy", amount="0.5", margin=margin, scope="copy",
+                               instruments="", take_pct="12.500", loss_pct="0.1", on_stop=close)
+                payload = plan.payload(LIMITS)
+                self.assertEqual(payload, dict(uniqueCode=CODE, copyMgnMode=margin,
+                                 copyInstIdType="copy", copyMode="ratio_copy", copyRatio="0.5",
+                                 copyTotalAmt="30", slTotalAmt="5", tpRatio="0.125",
+                                 slRatio="0.001", subPosCloseType=close))
+                self.assertEqual(Plan.from_settings(CODE, dict(payload, copyState="1", ccy="USDT")),
+                                 replace(plan, take_pct="12.5"))
+
+    def test_reject_invalid_modes_ranges_and_missing_limits(self):
+        for bad in (dict(mode="other"), dict(margin="invalid"), dict(on_stop="invalid"),
+                    dict(scope="copy"), dict(scope="all"), dict(instruments=INST + "," + INST.lower()),
+                    dict(mode="ratio_copy", amount="0.009"), dict(mode="ratio_copy", amount="2.01"),
+                    dict(take_pct="300.01"), dict(loss_pct="50.1"), dict(loss_pct="0"),
+                    dict(amount="1e1"), dict(amount="-1"), dict(amount="1.111111111")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                replace(PLAN, **bad).payload(LIMITS)
+        for key in ("minCopyRatio", "maxCopyRatio", "maxSlRatio", "maxTpRatio", "minCopyAmt"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                replace(PLAN, mode="ratio_copy", amount="0.5", take_pct="1", loss_pct="2").payload(
+                    {k: v for k, v in LIMITS.items() if k != key})
+
+    def test_edit_preserves_tag_and_protection(self):
+        old = Plan.from_settings(CODE, ACTIVE)
+        self.assertEqual(old, replace(PLAN, take_pct="12.5", loss_pct="1"))
+        for plan in (old, replace(old, amount="10.0"), replace(old, take_pct=""), replace(old, loss_pct="")):
+            with self.assertRaises(ValueError):
+                amendment(plan, ACTIVE, LIMITS)
+        c = MagicMock()
+        c.request.side_effect = [[{"uniqueCode": CODE}], [ACTIVE], [LIMITS], [{"result": True}]]
+        updated = replace(old, total="40")
+        self.assertTrue(change_copy(c, CODE, updated, baseline=ACTIVE))
+        c.request.assert_called_with("amend-copy-settings", tag="origin1", **updated.payload(LIMITS))
+
+    def test_amendment_cannot_restart_or_overwrite_external_changes(self):
+        for reads in ([[]], [[{"uniqueCode": CODE}], [dict(ACTIVE, slRatio="0.03")]]):
+            c = MagicMock()
+            c.request.side_effect = reads
+            with self.assertRaises(OkxError):
+                change_copy(c, CODE, PLAN, baseline=ACTIVE)
+            self.assertEqual(c.request.call_count, len(reads))
 
     def test_start_stop(self):
         c = MagicMock()
@@ -133,7 +188,7 @@ class OkxTests(unittest.TestCase):
         with OkxClient(credentials) as client:
             client.request("public-config")
             self.assertNotIn("OK-ACCESS-KEY", req.call_args.kwargs["headers"])
-            for endpoint in ("copy-settings", "first-copy-settings"):
+            for endpoint in ("copy-settings", "first-copy-settings", "amend-copy-settings"):
                 client.request(endpoint, uniqueCode=CODE)
                 args, kw = req.call_args
                 headers = kw["headers"]
@@ -189,6 +244,72 @@ class WindowTests(unittest.TestCase):
         self.addCleanup(page.shutdown)
         page.code.setText(CODE)
         return app, page
+
+    def test_copy_form_keeps_units_separate_and_hides_inactive_values(self):
+        app, page = self._page()
+        form = page.form
+        form.load(PLAN)
+        form.mode.setCurrentIndex(1)
+        self.assertTrue(form.fixed.isHidden())
+        self.assertEqual(form.read(CODE).amount, "")
+        form.ratio.setText("0.5")
+        form.scope.setCurrentIndex(1)
+        self.assertEqual(form.read(CODE).instruments, "")
+        form.mode.setCurrentIndex(0)
+        form.scope.setCurrentIndex(0)
+        self.assertEqual(form.read(CODE), PLAN)
+        form.mode.setCurrentIndex(1)
+        page.mode.setCurrentIndex(1)
+        self.assertFalse(form.ratio.text())
+        self.assertEqual(form.mode.currentIndex(), 0)
+
+    def test_amendment_requires_load_and_checks_changes_during_confirmation(self):
+        app, page = self._page()
+        for field in page.tokens:
+            field.setText("example")
+        page._finish("check", (ACTIVE, LIMITS), "")
+        self.assertFalse(page.amend.isEnabled())
+        self.assertTrue(page.start.isHidden())
+        page.load_current.click()
+        self.assertTrue(page.amend.isEnabled())
+        self.assertEqual(page.form.take.text(), "12.5")
+        page.form.total.setText("40")
+        with (patch.object(page, "_run") as run,
+              patch("ui.okx_page.QInputDialog.getText", return_value=("", False)) as confirm):
+            page.amend.click()
+            self.assertIn("30 USDT", confirm.call_args.args[2])
+            self.assertIn("40 USDT", confirm.call_args.args[2])
+            run.assert_not_called()
+            def change_input(*args):
+                page.form.total.setText("45")
+                return CODE, True
+            confirm.side_effect = change_input
+            page.amend.click()
+            run.assert_not_called()
+            self.assertIsNone(page.verified)
+        page.tokens[0].clear()
+        self.assertFalse(page.form.total.text())
+
+    def test_existing_copy_without_total_stop_requires_explicit_input(self):
+        app, page = self._page()
+        settings = dict(ACTIVE, slTotalAmt="")
+        page._finish("check", (settings, LIMITS), "")
+        page.load_current.click()
+        self.assertTrue(page.amend.isEnabled())
+        self.assertFalse(page.form.stop.text())
+        with self.assertRaises(ValueError):
+            amendment(page.form.read(CODE), settings, LIMITS)
+        page.form.stop.setText("3")
+        self.assertEqual(amendment(page.form.read(CODE), settings, LIMITS)["slTotalAmt"], "3")
+
+    def test_stop_stays_available_without_usable_settings(self):
+        app, page = self._page()
+        for settings, limits in ((ACTIVE, {}), (dict(ACTIVE, ccy="BTC"), LIMITS),
+                                 (dict(ACTIVE, slTotalAmt=None, ccy=None), LIMITS)):
+            page._finish("check", (settings, limits), "")
+            page.load_current.click()
+            self.assertFalse(page.amend.isEnabled())
+            self.assertTrue(page.stop.isEnabled())
 
     def test_delayed_results_are_scoped_to_the_original_request(self):
         app, page = self._page()

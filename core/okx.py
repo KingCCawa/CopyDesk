@@ -134,6 +134,25 @@ def account_status(client, raw):
     return settings
 
 
+def _decimal(text):
+    if not isinstance(text, str) or not re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,8})?", text):
+        raise ValueError("请输入正数，最多保留 8 位小数")
+    return positive(text)
+
+
+def _plain(value):
+    return format(value.normalize(), "f")
+
+
+def _percent(value):
+    if value in ("", None):
+        return ""
+    parsed = number(value)
+    if parsed is None or parsed < 0:
+        raise ValueError("无法读取 OKX 止盈止损比例")
+    return _plain(parsed * 100) if parsed else ""
+
+
 @dataclass(frozen=True)
 class Plan:
     code: str
@@ -141,27 +160,107 @@ class Plan:
     amount: str
     total: str
     stop: str
+    mode: str = "fixed_amount"
+    margin: str = "isolated"
+    scope: str = "custom"
+    take_pct: str = ""
+    loss_pct: str = ""
+    on_stop: str = "copy_close"
 
-    def payload(self, limits):
-        ids = [s.strip().upper() for s in self.instruments.split(",")]
-        if (len(ids) != len(set(ids)) or
-                not all(re.fullmatch(r"[A-Z0-9]+-USDT-SWAP", s) for s in ids)):
-            raise ValueError("请填写不重复的 USDT 永续合约，多个用英文逗号分隔")
-        if not all(re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,8})?", s)
-                   for s in (self.amount, self.total, self.stop)):
-            raise ValueError("请填写每单金额、总额度和总止损，单位 USDT")
-        amt, total, stop = map(positive, (self.amount, self.total, self.stop))
-        low, high, maximum = (positive(limits[k]) for k in
-                              ("minCopyAmt", "maxCopyAmt", "maxCopyTotalAmt"))
-        if not low <= amt <= high or not amt <= total <= maximum or stop > total:
-            raise ValueError(f"每单须为 {low}–{high}，总额度介于每单与 {maximum}，总止损不能超过总额度")
-        return dict(uniqueCode=lead_code(self.code), copyMgnMode="isolated",
-                    copyInstIdType="custom", instId=",".join(ids), copyMode="fixed_amount",
-                    copyAmt=self.amount, copyTotalAmt=self.total, slTotalAmt=self.stop,
-                    subPosCloseType="copy_close")
+    def payload(self, limits, *, existing=False):
+        if (self.mode not in ("fixed_amount", "ratio_copy")
+                or self.margin not in ("isolated", "cross", "copy")
+                or self.scope not in ("custom", "copy")
+                or self.on_stop not in ("copy_close", "manual_close", "market_close")):
+            raise ValueError("不支持的 OKX 跟单参数")
+        payload = dict(uniqueCode=lead_code(self.code), copyMgnMode=self.margin,
+                       copyInstIdType=self.scope, copyMode=self.mode, copyTotalAmt=self.total,
+                       slTotalAmt=self.stop, subPosCloseType=self.on_stop)
+        if self.scope == "custom":
+            ids = [s.strip().upper() for s in self.instruments.split(",")]
+            if (len(ids) != len(set(ids)) or
+                    not all(re.fullmatch(r"[A-Z0-9]+-USDT-SWAP", s) for s in ids)):
+                raise ValueError("请填写不重复的 USDT 永续合约，多个用英文逗号分隔")
+            payload["instId"] = ",".join(ids)
+        elif self.instruments:
+            raise ValueError("同步合约时不能同时指定自选合约")
+        size, total = map(_decimal, (self.amount, self.total))
+        if existing and self.stop == "":
+            payload.pop("slTotalAmt")
+            stop = 0
+        else:
+            if not self.stop:
+                raise ValueError("请填写总止损金额")
+            stop = _decimal(self.stop)
+        low = positive(limits.get("minCopyAmt"))
+        maximum = positive(limits.get("maxCopyTotalAmt"))
+        if not low <= total <= maximum or stop > total:
+            raise ValueError(f"总额度须为 {low}–{maximum} USDT，总止损不能超过总额度")
+        if self.mode == "ratio_copy":
+            lower, upper = (positive(limits.get(k)) for k in ("minCopyRatio", "maxCopyRatio"))
+            if not lower <= size <= upper:
+                raise ValueError(f"跟单倍数须为 {lower}–{upper}×")
+            payload["copyRatio"] = self.amount
+        else:
+            high = positive(limits.get("maxCopyAmt"))
+            if not low <= size <= min(total, high):
+                raise ValueError(f"每单须为 {low}–{high} USDT 且不超过总额度")
+            payload["copyAmt"] = self.amount
+        for pct, key, limit, name in ((self.take_pct, "tpRatio", "maxTpRatio", "止盈"),
+                                      (self.loss_pct, "slRatio", "maxSlRatio", "止损")):
+            if pct:
+                ratio = _decimal(pct) / 100
+                cap = positive(limits.get(limit))
+                if ratio > cap:
+                    raise ValueError(f"单笔{name}不能超过 {_plain(cap * 100)}%")
+                payload[key] = _plain(ratio)
+        return payload
+
+    @classmethod
+    def from_settings(cls, code, settings):
+        """Refuse partial settings instead of silently replacing unknown values."""
+        if (settings.get("copyState") != "1" or settings.get("ccy") != "USDT"
+                or settings.get("instType", "SWAP") != "SWAP" or settings.get("uniqueCode", code) != code):
+            raise ValueError("请到 OKX 核实合约及保证金币种")
+        mode, scope = settings["copyMode"], settings["copyInstIdType"]
+        ids = []
+        if scope == "custom":
+            rows = settings["instIds"]
+            if not isinstance(rows, list):
+                raise ValueError("合约列表不完整")
+            for row in rows:
+                if not isinstance(row, dict) or row.get("enabled") not in ("0", "1"):
+                    raise ValueError("合约启用状态不完整")
+                if row["enabled"] == "1":
+                    ids.append(row["instId"])
+        return cls(code, ",".join(sorted(ids)),
+                   str(settings["copyRatio" if mode == "ratio_copy" else "copyAmt"]),
+                   str(settings["copyTotalAmt"]), str(settings["slTotalAmt"] or ""),
+                   mode, settings["copyMgnMode"], scope, _percent(settings["tpRatio"]),
+                   _percent(settings["slRatio"]), settings["subPosCloseType"])
 
 
-def change_copy(client, code, plan, *, deadline=None, cancelled=None):
+def amendment(plan, prior, limits):
+    old = Plan.from_settings(plan.code, prior)
+    before = old.payload(limits, existing=True)
+    after = plan.payload(limits)
+    if any(k in before and k not in after for k in ("tpRatio", "slRatio")):
+        raise ValueError("请保留或修改已有单笔保护，移除保护请在 OKX 操作")
+    def comparable(payload):
+        amounts = {"copyAmt", "copyRatio", "copyTotalAmt", "slTotalAmt"}
+        return {k: number(v) if k in amounts else v for k, v in payload.items()}
+
+    if comparable(before) == comparable(after):
+        raise ValueError("跟单参数没有变化")
+    tag = prior.get("tag")
+    if tag:
+        if not isinstance(tag, str) or not re.fullmatch(r"[A-Za-z0-9]{1,16}", tag):
+            raise ValueError("原跟单标记无效")
+        after["tag"] = tag
+    return after
+
+
+def change_copy(client, code, plan, *, baseline=None, deadline=None, cancelled=None):
     """Recheck server state after confirmation. Never retry an ambiguous POST."""
     def verify_context():
         if cancelled is not None and cancelled.is_set():
@@ -171,8 +270,14 @@ def change_copy(client, code, plan, *, deadline=None, cancelled=None):
 
     verify_context()
     code = lead_code(code)
-    active = account_status(client, code) is not None
-    if plan is None:
+    current = account_status(client, code)
+    active = current is not None
+    if baseline is not None:
+        if not active or current != baseline or plan is None or plan.code != code:
+            raise OkxError("OKX 跟单设置已变化，未发送修改请求，请重新核对")
+        endpoint = "amend-copy-settings"
+        payload = amendment(plan, current, one(client.request("public-config")))
+    elif plan is None:
         if not active:
             raise OkxError("未查到正在跟单的关系，未发送停止请求")
         endpoint = "stop-copy-trading"
