@@ -2,15 +2,45 @@ name: CopyDesk desktop installers
 on:
   workflow_dispatch:
   push:
-    branches: [main, build/desktop-installers]
+    branches: [main]
     paths:
+      - '.github/workflows/desktop-packages.yml'
       - '**.py'
       - 'desktop/**'
       - 'requirements.txt'
 permissions:
   contents: read
 jobs:
+  prune-merged:
+    if: github.repository == 'KingCCawa/CopyDesk' && github.event_name == 'push' && github.event.before == '4a2113b83ed869c27317c74fc4e07dff944cb8f3'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Remove the four reviewed branches only if unchanged and fully merged
+        shell: bash
+        run: |
+          set -euo pipefail
+          leases=()
+          deletions=()
+          while read -r branch expected; do
+            test "$branch" != main
+            test "$(git rev-parse "refs/remotes/origin/$branch")" = "$expected"
+            git merge-base --is-ancestor "$expected" "$GITHUB_SHA"
+            leases+=("--force-with-lease=refs/heads/$branch:$expected")
+            deletions+=(":refs/heads/$branch")
+          done <<'BRANCHES'
+          build/desktop-installers 777d440331472a3b10ea80ce4f67aedf16b6d274
+          fix/exit-reconciliation 130c2702111f3cba9157c72d987fd92d60262d32
+          fix/protective-stops-and-residuals 39b762fafd05d716acbd31bd7487b46896491e32
+          refactor/terminal-reliability f76bdc9d367943c389123a69f450f900d270c894
+          BRANCHES
+          git push --atomic "${leases[@]}" origin "${deletions[@]}"
   package:
+    if: github.event.before != '4a2113b83ed869c27317c74fc4e07dff944cb8f3'
     strategy:
       fail-fast: false
       matrix:
