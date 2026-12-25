@@ -1,9 +1,14 @@
 """Offline regressions for trader selection and generated notification tones."""
 from io import BytesIO
+import os
+from pathlib import Path
+import plistlib
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 import wave
 
+from core import desktop
 from core.targets import binance_id, okx_code
 from ui import sounds
 
@@ -53,3 +58,76 @@ class DesktopTests(unittest.TestCase):
                 self.assertEqual(stream.getparams()[:3], (1, 2, 24000))
                 self.assertGreater(stream.getnframes(), 2400)
                 self.assertTrue(any(stream.readframes(stream.getnframes())))
+
+
+class InstallerTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.enterContext(patch.object(Path, "home", return_value=self.home))
+        self.enterContext(patch.object(desktop, "FROZEN", True))
+        self.enterContext(patch.dict(os.environ, LOCALAPPDATA=str(self.home),
+                                     XDG_CONFIG_HOME=str(self.home / "config"),
+                                     XDG_DATA_HOME=str(self.home / "data")))
+
+    def test_data_profiles(self):
+        for name, folder in [("linux", "data/copydesk"), ("darwin", "Library/Application Support/CopyDesk"),
+                             ("win32", "CopyDesk")]:
+            with patch.object(desktop.sys, "platform", name):
+                self.assertEqual(desktop.profile(), self.home / folder)
+        with patch.object(desktop, "FROZEN", False):
+            self.assertEqual(desktop.profile(), desktop.PROJECT)
+
+    def test_exclusive_and_released(self):
+        path = self.home / "gui.lock"
+        with desktop.lock(path):
+            with self.assertRaises(OSError):
+                with desktop.lock(path):
+                    self.fail("duplicate lock")
+        with desktop.lock(path):
+            pass
+
+    @unittest.skipIf(os.name == "nt", "POSIX integration")
+    def test_linux_login_toggle_and_foreign_entry(self):
+        with patch.object(desktop.sys, "platform", "linux"), patch.object(
+                desktop.sys, "executable", '/opt/Desk 50%/CopyDesk'):
+            path, content = desktop.login_entry()
+            self.assertIn(b'Exec="/opt/Desk 50%%/CopyDesk"', content)
+            self.assertEqual(desktop.sync_login(True), "已开启")
+            self.assertEqual(desktop.sync_login(True, check=True), "")
+            self.assertEqual(desktop.sync_login(False), "已关闭")
+            self.assertFalse(path.exists())
+            path.write_bytes(b"foreign")
+            for enabled in (True, False):
+                self.assertIn("fail", desktop.sync_login(enabled))
+                self.assertEqual(path.read_bytes(), b"foreign")
+
+    def test_launch_agent(self):
+        with patch.object(desktop.sys, "platform", "darwin"):
+            path, content = desktop.login_entry()
+            self.assertEqual(path.parent, self.home / "Library/LaunchAgents")
+            self.assertEqual(plistlib.loads(content)["ProgramArguments"], [desktop.sys.executable])
+
+    def test_external_players_do_not_inherit_account_keys(self):
+        with patch.dict(os.environ, BINANCE_API_KEY="mock", OKX_SECRET="mock"):
+            self.assertFalse({"BINANCE_API_KEY", "OKX_SECRET"} & desktop.system_env().keys())
+
+    def test_windows_installed_target(self):
+        import gui
+        target = self.home / "CopyDesk.exe"
+        target.touch()
+        link = self.home / "CopyDesk.lnk"
+
+        def shortcut(*args, env, **kwargs):
+            self.assertEqual(env["COPYDESK_PYTHON"], str(target))
+            self.assertEqual(env["COPYDESK_ARGS"], "")
+            Path(env["COPYDESK_LINK"]).write_bytes(str(target).encode("utf-16-le"))
+            return gui.subprocess.CompletedProcess(args, 0)
+
+        with patch.object(gui.sys, "platform", "win32"), patch.object(gui.sys, "executable", str(target)), \
+                patch.object(gui, "STARTUP_LNK", link), patch.dict(os.environ, APPDATA=str(self.home)), \
+                patch.object(gui.subprocess, "run", side_effect=shortcut):
+            self.assertEqual(gui.sync_autostart(True), "已开启")
+            self.assertEqual(gui.ensure_autostart(), "")
+            self.assertEqual(gui.sync_autostart(False), "已关闭")

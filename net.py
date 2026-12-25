@@ -111,7 +111,8 @@ def _dotenv_value(key: str, default: str = "") -> str:
     """环境变量优先，其次读项目根 .env；让 CLI 和 GUI 拿到同一份网络配置。"""
     if key in os.environ:
         return os.environ[key]
-    p = Path(__file__).resolve().parent / ".env"
+    from core.desktop import DATA
+    p = DATA / ".env"
     if p.exists():
         for line in p.read_text(encoding="utf-8").splitlines():
             line = line.strip()

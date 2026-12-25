@@ -60,6 +60,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication,
                                QTableWidget, QTableWidgetItem, QTextEdit,
                                QVBoxLayout, QWidget)
 
+from core import desktop
 from ui import sounds
 from core.targets import binance_id
 
@@ -90,12 +91,12 @@ from ui.session import SessionMixin
 from core.lead import LeadFeedMixin
 from PySide6.QtGui import QKeySequence, QShortcut
 
-CONFIG_FILE = ROOT / "gui-config.json"
-ENV_FILE = ROOT / ".env"
-STATE_FILE = ROOT / "state.db"
+CONFIG_FILE = desktop.DATA / "gui-config.json"
+ENV_FILE = desktop.DATA / ".env"
+STATE_FILE = desktop.DATA / "state.db"
 # 界面日志同时落盘一份。只放内存的话，程序重启后「昨晚到底跑没跑、
 # 有没有取数失败」就查不到了 —— 错过一次开仓只能靠猜。
-LOG_DIR = ROOT / "logs"
+LOG_DIR = desktop.DATA / "logs"
 LOG_FILE = LOG_DIR / "gui.log"
 
 
@@ -263,11 +264,10 @@ def sleep_already_disabled() -> bool:
 def set_keep_awake(on: bool) -> str:
     """申请 / 释放「保持系统唤醒」。不碰显示器。
 
-    返回 "skip" 表示「不需要申请」：平台不是 Windows，或电源方案里睡眠
-    本来就是「从不」。调用方据此决定要不要写日志解释。
+    Windows 电源方案无需申请时返回 skip。
     """
     if sys.platform != "win32":
-        return "skip"
+        return desktop.inhibit(on)
     if on and sleep_already_disabled():
         return "skip"
     try:
@@ -442,7 +442,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         # 开机自启：配置说「开」就保证快捷方式在。正常情况只是读几个文件，
         # 只有缺失 / 指错 / 有历史残留时才起 PowerShell 重建。
         # 离屏实例（自检、截图）不碰启动文件夹。
-        if enable_store and sys.platform == "win32" and self.cfg.get("autostart"):
+        if enable_store and self.cfg.get("autostart"):
             state = ensure_autostart()
             if state:
                 self._log("WARN" if state.startswith("fail") else "INFO",
@@ -686,7 +686,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             return ""
         data["autostart"] = old
         self.cb_autostart.setChecked(old)
-        detail = "仅支持 Windows" if state == "skip" else state.removeprefix("fail ")
+        detail = state.removeprefix("fail ")
         warning = f"开机自启设置未更改 · {detail}"
         self._log("WARN", warning)
         return warning
@@ -1147,6 +1147,26 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             return HTCAPTION
         return None
 
+    def eventFilter(self, widget, event):
+        # Non-Windows compositors handle drag/resize with native system gestures.
+        if (event.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick)
+                and event.button() == Qt.LeftButton and isinstance(widget, QWidget)
+                and widget.window() is self and self.windowHandle()):
+            p = self.mapFromGlobal(event.globalPosition().toPoint())
+            hit = self._local_hit(p.x(), p.y())
+            if hit == HTCAPTION:
+                if event.type() == QEvent.MouseButtonDblClick:
+                    self._toggle_max()
+                    return True
+                return self.windowHandle().startSystemMove()
+            edges = {HTLEFT: Qt.LeftEdge, HTRIGHT: Qt.RightEdge,
+                     HTTOP: Qt.TopEdge, HTBOTTOM: Qt.BottomEdge,
+                     HTTOPLEFT: Qt.TopEdge | Qt.LeftEdge, HTTOPRIGHT: Qt.TopEdge | Qt.RightEdge,
+                     HTBOTTOMLEFT: Qt.BottomEdge | Qt.LeftEdge, HTBOTTOMRIGHT: Qt.BottomEdge | Qt.RightEdge}
+            if hit in edges:
+                return self.windowHandle().startSystemResize(edges[hit])
+        return super().eventFilter(widget, event)
+
     def _limit_max_size(self, msg):
         """最大化只铺满工作区，别盖住任务栏。
 
@@ -1296,7 +1316,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         # 标记已完成，之后不再切库；这样无论换不换带单员，库文件路径恒定。
         from state_store import StateStore, merge_state_db
         _pid = str(self.cfg.get("portfolio_id") or "").strip()
-        _per = ROOT / f"state-{_pid}.db"
+        _per = desktop.DATA / f"state-{_pid}.db"
         if (self._config_writable and _pid.isdigit() and len(_pid) >= 10
                 and _per.exists() and _per.stat().st_size > 0):
             try:
@@ -1308,7 +1328,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                 self.store = StateStore(STATE_FILE)
                 self._load_announced()
                 try:
-                    _per.rename(ROOT / f"state-{_pid}.db.merged")
+                    _per.rename(desktop.DATA / f"state-{_pid}.db.merged")
                 except OSError:
                     pass
                 self._log("INFO", "已把旧交易员库 state-%s.db 并入 state.db "
@@ -2900,6 +2920,8 @@ STARTUP_LNK = (Path(os.getenv("APPDATA") or str(Path.home()))
 
 
 def _is_our_link(link: Path) -> bool:
+    if desktop.FROZEN:
+        return _lnk_mentions(link, sys.executable)
     if _lnk_mentions(link, str(ROOT / "gui.py")):
         return True
     # Only migrate the known prior location while it no longer hosts a separate copy.
@@ -2943,14 +2965,14 @@ try {
     $shell = New-Object -ComObject WScript.Shell
     $link = $shell.CreateShortcut($env:COPYDESK_LINK)
     $link.TargetPath = $env:COPYDESK_PYTHON
-    $link.Arguments = $env:COPYDESK_ARGS
+    $link.Arguments = [string]$env:COPYDESK_ARGS
     $link.WorkingDirectory = $env:COPYDESK_DIR
     $link.Description = 'CopyDesk（跟单台）'
     $link.WindowStyle = 7
     $link.Save()
     $check = $shell.CreateShortcut($env:COPYDESK_LINK)
     if ($check.TargetPath -ne $env:COPYDESK_PYTHON -or
-        $check.Arguments -ne $env:COPYDESK_ARGS -or
+        [string]$check.Arguments -ne [string]$env:COPYDESK_ARGS -or
         $check.WorkingDirectory -ne $env:COPYDESK_DIR) {
         throw '快捷方式回读不一致'
     }
@@ -2964,10 +2986,10 @@ try {
 def sync_autostart(enabled: bool) -> str:
     """Only replace links belonging to this installation, after verification."""
     if sys.platform != "win32":
-        return "skip"
+        return desktop.sync_login(enabled)
     if not os.environ.get("APPDATA"):
         return "fail 无法定位当前用户的启动目录"
-    script = ROOT / "gui.py"
+    script = Path(sys.executable) if desktop.FROZEN else ROOT / "gui.py"
     try:
         if not enabled:
             for link in (STARTUP_LNK, STARTUP_LNK.with_name("币安跟单.lnk")):
@@ -2983,8 +3005,9 @@ def sync_autostart(enabled: bool) -> str:
             link = Path(folder) / STARTUP_LNK.name
             env = {key: value for key, value in os.environ.items()
                    if not key.upper().startswith(("BINANCE_", "OKX_"))}
-            env.update(COPYDESK_LINK=str(link), COPYDESK_DIR=str(ROOT),
-                       COPYDESK_ARGS=f'"{script}"', COPYDESK_PYTHON=_pythonw())
+            env.update(COPYDESK_LINK=str(link), COPYDESK_DIR=str(script.parent),
+                       COPYDESK_ARGS="" if desktop.FROZEN else f'"{script}"',
+                       COPYDESK_PYTHON=str(script) if desktop.FROZEN else _pythonw())
             r = subprocess.run(
                 ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _SAVE_LINK],
                 env=env, capture_output=True, timeout=30, creationflags=_NO_WINDOW)
@@ -3014,14 +3037,14 @@ def ensure_autostart() -> str:
     只是被单实例锁挡回去了。
     """
     if sys.platform != "win32":
-        return ""
+        return desktop.sync_login(True, check=True)
     try:
         stale = [p for p in STARTUP_LNK.parent.glob("*.lnk")
                  if p != STARTUP_LNK and _is_our_link(p)]
     except OSError:
         stale = []
     healthy = (STARTUP_LNK.exists()
-               and _lnk_mentions(STARTUP_LNK, str(ROOT / "gui.py")))
+               and _lnk_mentions(STARTUP_LNK, sys.executable if desktop.FROZEN else str(ROOT / "gui.py")))
     if healthy and not stale:
         return ""
     state = sync_autostart(True)
@@ -3044,15 +3067,9 @@ def acquire_single_instance():
     各自下单，等于仓位翻倍，而且彼此不知道对方挂过什么。
     用文件锁，进程退出自动释放，不会留死锁。
     """
-    if sys.platform != "win32":
-        return True
-    import msvcrt
     try:
-        fh = open(ROOT / "gui.lock", "a+")
-        fh.seek(0)
-        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-        return fh          # 句柄要一直拿着，关掉就等于解锁
-    except OSError:
+        return desktop.lock(desktop.DATA / "gui.lock")
+    except (BlockingIOError, PermissionError):
         return None
 
 
@@ -3114,6 +3131,9 @@ def main():
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication(sys.argv[:1])
     app.setApplicationName("CopyDesk")
+    if desktop.FROZEN:
+        from PySide6.QtGui import QIcon
+        app.setWindowIcon(QIcon(str(ROOT / "icon.png")))
     # Fusion 让 QSS 完全接管绘制；Windows 原生风格会忽略一部分 QSS 规则
     # （尤其 QComboBox 下拉和 QTabBar），换主题时看起来像没换干净。
     app.setStyle("Fusion")
@@ -3303,16 +3323,23 @@ def main():
 
     # 真实启动前补一份本地配置（仅当文件缺失）；已存在的 key / 带单员 ID /
     # 盈亏数据一律不动。自检分支上面已 return，不会走到这里。
-    ensure_local_files()
-
-    lock = acquire_single_instance()
+    try:
+        desktop.DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
+        lock = acquire_single_instance()
+    except OSError as exc:
+        QMessageBox.critical(None, "CopyDesk", str(exc))
+        raise SystemExit(5)
     if lock is None:
-        _focus_existing_window()
+        if not _focus_existing_window():
+            QMessageBox.warning(None, "CopyDesk", f"请检查是否已启动，或数据目录是否可写。\n{desktop.DATA}")
         print("已有一个实例在运行（gui.lock 被占用），已切到已有窗口。"
               "两个实例会各自下一遍单，仓位会翻倍。")
         raise SystemExit(4)
 
+    ensure_local_files()
     ui = App()
+    if sys.platform != "win32":
+        app.installEventFilter(ui)
     ui.show()
     # 首次使用门禁：没绑 Key、带单员 ID 还是示例值时不自动轮询，
     # 否则一上来就是一轮轮取数失败，用户还得自己猜哪里没配。先把人

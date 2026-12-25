@@ -22,8 +22,9 @@ import requests
 
 from net import BinanceHttp
 
-ROOT = Path(__file__).resolve().parent
-ENV_FILE = ROOT / ".env"
+from core.desktop import DATA
+
+ENV_FILE = DATA / ".env"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 

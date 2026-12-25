@@ -3,7 +3,14 @@ from array import array
 from functools import lru_cache
 from io import BytesIO
 from math import exp, pi, sin
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
 import threading
+
+from core.desktop import system_env
 import wave
 
 try:
@@ -52,13 +59,28 @@ def render(name):
 
 
 def play(name):
-    if winsound is None or not _playing.acquire(False):
+    player = None
+    if winsound is None:
+        candidates = ("/usr/bin/afplay",) if sys.platform == "darwin" else ("pw-play", "paplay", "aplay")
+        player = next((p for p in map(shutil.which, candidates) if p), None)
+        if not player:
+            return False
+    if not _playing.acquire(False):
         return False
 
     def worker():
         try:
+            if player:
+                with tempfile.TemporaryDirectory() as folder:
+                    path = Path(folder) / "tone.wav"
+                    path.write_bytes(render(name))
+                    subprocess.run([player, str(path)], env=system_env(), timeout=5,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
             winsound.PlaySound(render(name), winsound.SND_MEMORY | winsound.SND_NODEFAULT)
-        except (RuntimeError, OSError):
+        except (RuntimeError, OSError, subprocess.SubprocessError):
+            if player:
+                return
             try:
                 winsound.MessageBeep()
             except (RuntimeError, OSError):

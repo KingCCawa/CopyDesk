@@ -392,7 +392,8 @@ def main() -> int:
     # 命令行没给就跟本地配置走，这样本机回归仍然测真实接口；
     # 别人 clone 下来没有 gui-config.json，自然落到下面的 SKIP。
     if pid in ("", EXAMPLE_PORTFOLIO_ID):
-        cfg_path = Path(__file__).resolve().parent / "gui-config.json"
+        from core.desktop import DATA
+        cfg_path = DATA / "gui-config.json"
         try:
             pid = str(json.loads(cfg_path.read_text(encoding="utf-8"))
                       .get("portfolio_id") or pid)
