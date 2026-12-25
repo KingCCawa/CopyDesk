@@ -3,6 +3,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QColor
 from PySide6.QtWidgets import QTableWidget, QHeaderView
 from theme_qss import CURRENT
+import i18n
 
 
 class DataTable(QTableWidget):
@@ -50,5 +51,5 @@ class DataTable(QTableWidget):
         if not self.rowCount() and self._hint:
             p = QPainter(self.viewport())
             p.setPen(QColor(CURRENT["FAINT"]))
-            p.drawText(self.viewport().rect(), Qt.AlignCenter, self._hint)
+            p.drawText(self.viewport().rect(), Qt.AlignCenter, i18n.translate(self._hint))
             p.end()

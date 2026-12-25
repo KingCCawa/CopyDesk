@@ -424,9 +424,6 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self._on_mode_change()
         self._refresh_cfg()
         self._redraw_log()
-        # 启动时若配置是英文，在全部控件与初始渲染完成后统一贴译文。
-        i18n.apply_widget(self)
-
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self._refresh_clock)
@@ -450,6 +447,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                 if state.startswith("fail"):
                     self.statusBar().showMessage(f"开机自启未生效 · {state[5:]}", 10000)
         self._refresh_lead_name()
+        self._apply_language(i18n.get_language())
 
     # ---------- 配置 ----------
     def _has_credentials(self) -> bool:
@@ -636,8 +634,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         # 语言切换同样即时生效：先 set 再整棵树重贴文本。
         new_lang = str(self.cfg.get("language", "zh")).lower()
         if new_lang != i18n.get_language():
-            i18n.set_language(new_lang)
-            i18n.apply_widget(self)
+            self._apply_language(new_lang)
         # 杠杆要立刻进 rule：仓位对账页的保证金/可用额用的就是它，
         # 等下一轮才更新的话，用户会以为改了没生效。
         try:
@@ -672,7 +669,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             draft = self.edit_pid.text().strip()
             message = ("设置已保存，带单员 ID 需单独应用"
                        if draft and draft != self.cfg["portfolio_id"] else "设置已保存")
-            self.statusBar().showMessage(startup_warning or message, 10000 if startup_warning else 3500)
+            self.statusBar().showMessage(startup_warning or i18n.translate(message), 10000 if startup_warning else 3500)
             return True
 
     def _save_autostart(self, data):
@@ -840,6 +837,14 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.terminal = Terminal(self, self.parameter_panel)
         head.addWidget(self.terminal.bar)
         head.addSpacing(8)
+        self.language_btn = QPushButton()
+        self.language_btn.setObjectName("textAction")
+        self.language_btn.setProperty("keepNativeLanguage", True)
+        self.language_btn.setFixedWidth(52)
+        self.language_btn.setCursor(Qt.PointingHandCursor)
+        self.language_btn.clicked.connect(
+            lambda: self._switch_language("zh" if i18n.get_language() == "en" else "en"))
+        head.addWidget(self.language_btn)
         self.theme_btn = QPushButton()
         self.theme_btn.setObjectName("themeButton")
         self.theme_btn.setFixedWidth(38)
@@ -969,9 +974,10 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         if not self.okx_button.isChecked():
             return
         page = self.okx_page
-        mode = page.mode.currentText() if page.pages.currentIndex() == 2 else "公开查询"
+        mode = ("OKX 实盘 · 真实资金" if page.mode.currentData() == "live" else "OKX 模拟环境"
+                ) if page.pages.currentIndex() == 2 else "公开查询"
         background = "币安跟单中" if self.following else "币安监控中" if self.running.is_set() else ""
-        self.okx_header.setText("   ·   ".join(filter(None, (mode, background))))
+        self.okx_header.setText("   ·   ".join(i18n.translate(t) for t in (mode, background) if t))
 
     def _binance_tab(self, index):
         self.binance_button.setChecked(True)
@@ -1051,6 +1057,42 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             it.setForeground(QColor(color))
         it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
         return it
+
+    def _apply_language(self, language):
+        i18n.set_language(language)
+        english = i18n.get_language() == "en"
+        self.lang_box.setCurrentIndex(self.lang_box.findData(i18n.get_language()))
+        self.language_btn.setText("中文" if english else "EN")
+        self.language_btn.setToolTip("Switch to Chinese" if english else "切换到英文 · English")
+        self.language_btn.setAccessibleName(self.language_btn.toolTip())
+        self.setWindowTitle("CopyDesk" if english else "CopyDesk（跟单台）")
+        i18n.apply_widget(self)
+        self._market_header()
+        self.pnl_curve.update()
+        for button in self.navigation.items + self.okx_page.navigation.items:
+            button.setAccessibleName(button.text())
+            button.setToolTip(button.text())
+        self._redraw_log()
+
+    def _switch_language(self, language):
+        """Apply a preference without committing edits in other settings."""
+        if language not in ("zh", "en") or language == i18n.get_language():
+            return
+        if self._config_writable:
+            try:
+                saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8")) if CONFIG_FILE.exists() else {}
+                if not isinstance(saved, dict):
+                    raise ValueError("invalid profile")
+                saved["language"] = language
+                tmp = CONFIG_FILE.with_suffix(".json.tmp")
+                tmp.write_text(json.dumps(saved, ensure_ascii=False, indent=2), encoding="utf-8")
+                tmp.replace(CONFIG_FILE)
+            except (OSError, ValueError):
+                self.lang_box.setCurrentIndex(self.lang_box.findData(i18n.get_language()))
+                QMessageBox.warning(self, "CopyDesk", i18n.translate("无法保存语言设置，请检查配置文件。"))
+                return
+        self.cfg["language"] = language
+        self._apply_language(language)
 
     def _sync_theme_button(self):
         light = self.theme.current == "light"
@@ -3079,7 +3121,7 @@ def _focus_existing_window(title: str = "CopyDesk（跟单台）") -> bool:
         return False
     try:
         u = ctypes.windll.user32
-        hwnd = u.FindWindowW(None, title) or u.FindWindowW(None, "币安跟单 · 等比复刻")
+        hwnd = u.FindWindowW(None, title) or u.FindWindowW(None, "CopyDesk") or u.FindWindowW(None, "币安跟单 · 等比复刻")
         if not hwnd:
             return False
         if u.IsIconic(hwnd):

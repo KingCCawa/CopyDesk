@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160"><img alt="Desktop preview" src="https://img.shields.io/badge/Desktop-Preview-FBC63F?style=flat-square&amp;logo=githubactions&amp;logoColor=white"></a>
+  <a href="https://github.com/KingCCawa/CopyDesk/releases/tag/v0.2.0"><img alt="Desktop v0.2.0" src="https://img.shields.io/badge/Desktop-v0.2.0-FBC63F?style=flat-square&amp;logo=githubactions&amp;logoColor=white"></a>
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white">
   <img alt="PySide6" src="https://img.shields.io/badge/Qt-PySide6-207A68?style=flat-square&amp;logo=qt&amp;logoColor=white">
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-344158?style=flat-square"></a>
@@ -20,7 +20,9 @@
 
 | Binance · Account setup | OKX · Open positions |
 | :---: | :---: |
-| [![Binance · Account setup](docs/binance-setup.png)](docs/binance-setup.png) | [![OKX · Open positions](docs/okx-positions.png)](docs/okx-positions.png) |
+| [![Binance · Account setup](docs/binance-setup-en.png)](docs/binance-setup-en.png) | [![OKX · Open positions](docs/okx-positions-en.png)](docs/okx-positions-en.png) |
+
+[Images missing? Download the English and Chinese screenshots for offline viewing](https://github.com/KingCCawa/CopyDesk/releases/download/v0.2.0/CopyDesk-Screenshots.zip)
 
 > [!IMPORTANT]
 > **Binance copying runs on your computer. OKX Copy Trading runs at the exchange.** Quitting CopyDesk interrupts local monitoring. Submitted orders can still fill, and an active OKX copy relationship continues until you stop it at OKX.
@@ -29,18 +31,18 @@
 
 ## <img src="desktop/icon.svg" width="26" alt=""> Install CopyDesk
 
-Sign in to GitHub, download your platform’s ZIP, and extract it. The desktop packages include Python and Qt. **Launch CopyDesk from your applications menu** after installation.
+Choose a platform below or see the [v0.2.0 release](https://github.com/KingCCawa/CopyDesk/releases/tag/v0.2.0). Python and Qt are bundled. Open CopyDesk directly after installation.
 
 | Platform | Download | Launch |
 | --- | --- | --- |
-| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160/artifacts/17855916934) | Run Setup, then open CopyDesk from Start or the desktop |
-| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160/artifacts/17856295786) | Open the disk image and drag CopyDesk to Applications |
-| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160/artifacts/17855234994) | Same steps. Check About This Mac to identify your processor |
-| Linux x86_64 | [DEB and portable archive](https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160/artifacts/17856710382) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
+| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v0.2.0/CopyDesk-Windows-x64-Setup.exe) | Run Setup, then open CopyDesk from Start or the desktop |
+| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.2.0/CopyDesk-macOS-arm64.dmg) | Open the disk image and drag CopyDesk to Applications |
+| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.2.0/CopyDesk-macOS-x86_64.dmg) | Same steps. Check About This Mac to identify your processor |
+| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v0.2.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v0.2.0/CopyDesk-Linux-x86_64.tar.gz) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
 
-These [preview builds](https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160) come from [this exact revision](https://github.com/KingCCawa/CopyDesk/tree/fe6ef446a2cdbfca1b22864db7885d51208eb899), which may differ from `main`. The downloads expire on **March 25, 2027**. Each ZIP includes `SHA256SUMS.txt`. Windows builds are unsigned and Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch. Verify the source and keep system protections enabled.
+Check downloads against [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v0.2.0/SHA256SUMS.txt). Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch.
 
-**Start with Simulation or public data.** The preview has not been verified end to end with live accounts.
+**Start with Simulation or public data.** Live execution has not been verified end to end with live accounts.
 
 <details>
 <summary><b>Upgrading from a source checkout or moving to another computer</b></summary>
@@ -63,7 +65,7 @@ Review open orders, positions and protective stops before interrupting monitorin
 
 ## Quick start
 
-The interface opens in Chinese by default. For English, go to **运行配置 → 偏好设置 → 界面语言**, select **English**, then click **保存配置**. Screenshots use offline examples.
+Click **EN** in the top bar to switch CopyDesk to English, or choose **运行配置 → 偏好设置 → 界面语言 → English**. Click **中文** to switch back. Your choice is saved immediately. Some diagnostics and exchange messages may stay in their original language. Screenshots use offline examples.
 
 ### Try Binance with simulated funds
 
@@ -91,16 +93,16 @@ Check the allocation, leverage, per-symbol exposure, total exposure and stop lim
 
 Stopping monitoring also stops local copying. Existing orders and positions can remain open. Review them at the exchange before changing traders or accounts. The close-all action can affect symbols held only manually. For mixed positions in the same direction, check the remaining quantity after closing.
 
-**Desktop preview** checks account fills to distinguish managed positions from manual replacements. Missing IDs, unavailable fills or inconsistent history can block automated actions, including emergency exits. Inspect the exchange directly and retry reconciliation in Risk Center. For an uncertain order, keep the database and look up the original client order ID before taking further action.
+**Desktop v0.2.0** checks account fills to distinguish managed positions from manual replacements. Missing IDs, unavailable fills or inconsistent history can block automated actions, including emergency exits. Inspect the exchange directly and retry reconciliation in Risk Center. For an uncertain order, keep the database and look up the original client order ID before taking further action.
 
-Exchange stops are optional on Binance Testnet and Live. A pending request does not prove protection is active. A reduction can cancel the existing stop. Check and restore protection for the remaining position. Review partial exits and unresolved amounts in Risk Center. See [the testnet checklist](https://github.com/KingCCawa/CopyDesk/blob/fe6ef446a2cdbfca1b22864db7885d51208eb899/docs/TESTNET.md) and [the preview operations guide](https://github.com/KingCCawa/CopyDesk/blob/fe6ef446a2cdbfca1b22864db7885d51208eb899/docs/TERMINAL.md) for recovery scenarios in Chinese.
+Exchange stops are optional on Binance Testnet and Live. A pending request does not prove protection is active. A reduction can cancel the existing stop. Check and restore protection for the remaining position. Review partial exits and unresolved amounts in Risk Center. See [the testnet checklist](https://github.com/KingCCawa/CopyDesk/blob/v0.2.0/docs/TESTNET.md) and [the operations guide](https://github.com/KingCCawa/CopyDesk/blob/v0.2.0/docs/TERMINAL.md) for recovery scenarios in Chinese.
 
 </details>
 
 <details>
 <summary><b>OKX · Check, start or stop exchange-managed copying</b></summary>
 
-Select **OKX Copy Trading**, verify the trader and environment, and enter the matching key, secret and passphrase. Select **Check Copy Status**. Demo is the default. An unsupported demo request does not switch to live automatically.
+Select **OKX → Copy Trading**, verify the trader and environment, and enter the matching key, secret and passphrase. Select **Check Copy Status**. Demo is the default. An unsupported demo request does not switch to live automatically.
 
 For a new relationship, specify USDT perpetual instruments, fixed amount per order, total allocation and total stop loss. Verify isolated margin and confirm the complete trader code. The status check expires after 60 seconds, including network time. Check again after changing credentials, trader or environment.
 
@@ -147,6 +149,6 @@ python gui.py
 
 The offline suite isolates account files and disables external connections. Add `--stress` to replay 10,000 simulated polls with 48 restarts across long and short positions. The separate `run_all.py` tool includes network and account probes.
 
-To rebuild installers, use the [desktop preview source](https://github.com/KingCCawa/CopyDesk/tree/fe6ef446a2cdbfca1b22864db7885d51208eb899). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
+To rebuild installers, use the [v0.2.0 source](https://github.com/KingCCawa/CopyDesk/tree/v0.2.0). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
 
 [Operations guide (中文)](docs/TERMINAL.md) · [Maintenance](MAINTENANCE.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY.md) · [MIT license](LICENSE)

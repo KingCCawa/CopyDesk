@@ -1,5 +1,6 @@
 """Read-only Binance portfolio search. A selection only fills the draft field."""
 import threading
+import i18n
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLineEdit, QPushButton,
@@ -14,7 +15,7 @@ class LeadPicker(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.resize(710, 510)
-        self.setWindowTitle("CopyDesk · 币安带单员")
+        self.setWindowTitle(i18n.translate("CopyDesk · 币安带单员"))
         self.loaded.connect(self._finish, Qt.QueuedConnection)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 18, 18, 18)
@@ -62,6 +63,7 @@ class LeadPicker(QDialog):
         layout.addLayout(foot)
         self.grid.itemSelectionChanged.connect(
             lambda: self.select_btn.setEnabled(bool(self.grid.selectedItems())))
+        i18n.apply_widget(self)
         self.search()
 
     def choose(self, *_):
@@ -102,7 +104,8 @@ class LeadPicker(QDialog):
         for i, row in enumerate(rows):
             for j, value in enumerate(row):
                 self.grid.setItem(i, j, QTableWidgetItem(value))
-        self.count.setText(f"第 {self.page} 页 · 共 {count} 个项目")
+        self.count.setText(f"Page {self.page} · {count} traders" if i18n.get_language() == "en"
+                           else f"第 {self.page} 页 · 共 {count} 个项目")
         self.prev.setEnabled(self.page > 1)
         self.next.setEnabled(bool(rows) and self.page * 20 < count)
         self.search_btn.setEnabled(True)

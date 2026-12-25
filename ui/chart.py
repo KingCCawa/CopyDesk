@@ -1,5 +1,6 @@
 """Time-scaled USDT account value, drawn from recorded snapshots only."""
 import time
+import i18n
 from bisect import bisect_left
 from math import isfinite
 from PySide6.QtCore import QPointF, QRectF, Qt
@@ -105,10 +106,10 @@ class EquityCurve(QWidget):
             p.restore()
             p.setFont(self.font())
             p.setPen(QColor(CURRENT["TEXT"]))
-            p.drawText(QRectF(0, y, self.width(), 20), Qt.AlignCenter, "暂无净值记录")
+            p.drawText(QRectF(0, y, self.width(), 20), Qt.AlignCenter, i18n.translate("暂无净值记录"))
             p.setPen(faint)
             p.drawText(QRectF(0, y+24, self.width(), 20), Qt.AlignCenter,
-                       "设置带单员并开始监控后，这里将显示账户净值变化。")
+                       i18n.translate("设置带单员并开始监控后，这里将显示账户净值变化。"))
             return
         lo, hi = self._range
         n = len(self._pts)

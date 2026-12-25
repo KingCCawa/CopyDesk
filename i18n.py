@@ -22,6 +22,104 @@ _lang = "zh"
 
 # 精确整句/标签映射（优先匹配）。键是界面上的中文原文。
 TEXT: dict[str, str] = {
+    "30–900 秒，从原始订单时间起算。过期后不再新开或自动补差。已有挂单、平仓不受此限制。": "30–900 seconds from the original order. Expired entries and top-ups are skipped. Existing orders and exits are unaffected.",
+    "交易员当前仓位": "Trader positions",
+    "仅本地撮合，绑定 API 后可切换环境。": "Local fills only. Connect an account to change modes.",
+    "优先使用环境变量和系统代理，未配置时直连。": "Use environment or system proxy settings when available. Otherwise connect directly.",
+    "保护状态": "Protection",
+    "修改幅度不影响已有挂单。追单会撤单并按市价下单。": "Changes apply to new orders. Chasing cancels the limit order and submits a market order.",
+    "停止跟单后仍可能有未成交委托。请检查挂单和交易所持仓。风控触发后，确认订单状态再手动恢复。程序退出后本地风控不再运行。": "Check open orders and positions after stopping. Verify orders before resetting a risk lock. Local controls stop when you quit.",
+    "允许杠杆": "Leverage limit",
+    "允许的最高杠杆": "Maximum leverage",
+    "入场方式": "Entry method",
+    "公开仓位可能隐藏或延迟。币数和名义金额仅换算标准 USDT 线性永续。": "Positions may be delayed or hidden. Asset amounts and notional values are estimates for standard linear USDT perpetuals only.",
+    "切换带单员会尝试撤销原入场挂单并重建跟单记录。切换前请先核对当前持仓。": "Switching traders attempts to cancel entry orders and rebuilds your copy ledger. Review positions first.",
+    "切换平台保留输入，退出程序清空凭证。模拟环境是否支持跟单以 OKX 返回为准。": "Switching tabs keeps credentials in memory. Exiting clears them. OKX determines demo availability.",
+    "单品种上限": "Per-symbol limit",
+    "单品种金额上限": "Per-symbol cap",
+    "只订阅本账户。收到推送即核对持仓，带单员的公开订单仍按间隔同步。": "Subscribe to your own account for immediate position checks. Public trader orders still sync on a timer.",
+    "后台持仓检查": "Position checks",
+    "尚未同步": "Awaiting sync",
+    "已实现净亏损": "Realized net loss",
+    "币安网页 → 头像 → 账户 → API 管理 → 创建 API Key。启用代理时，请按实际出口 IP 核对访问白名单。凭证只写入本机 .env。": "Binance → Profile → Account → API Management → Create API. Check the IP allowlist if using a proxy. Credentials stay in the local .env file.",
+    "开机自启只打开程序。启动后是否自动监控币安由下方选项决定。": "Auto-start opens CopyDesk. The next option controls whether Binance monitoring starts automatically.",
+    "待确认委托": "Unconfirmed orders",
+    "待重试撤单": "Cancel retries",
+    "总金额上限": "Total exposure cap",
+    "总额度不代表最大亏损。停止后须自行管理已有仓位。": "Allocation does not cap losses. Manage existing positions yourself after stopping.",
+    "成交同步": "Fill sync",
+    "按账户权益": "Use equity",
+    "新增仓位限制": "Entry limits",
+    "无": "None",
+    "无委托锁": "No order lock",
+    "日志保留条数，改动在下次启动生效。": "Log retention takes effect on next launch.",
+    "暂无快照": "No snapshots",
+    "更优幅度": "Price improvement",
+    "未设置": "Unset",
+    "未连接。使用模拟盘时可跳过此项。": "Disconnected. Skip this step for Simulation.",
+    "条 · 最小 100": "rows · minimum 100",
+    "模拟资金对账": "Simulation balances",
+    "测试仅访问公开接口，不会提交账户凭证。保存后对后续请求生效。": "Only public endpoints are tested. No account credentials are sent. Save to apply settings to future requests.",
+    "目标含全部可见仓位，账本含挂单预留。过期批次不补差，试算不下单。": "Targets include visible positions. The ledger reserves pending entries. Expired batches are skipped. Preview submits no orders.",
+    "秒 · 最短 5 秒，重新启动监控后生效": "seconds · minimum 5 · restart monitoring to apply",
+    "等待新订单  ·  首次同步的历史记录不计入统计  ·  订单时间不等于成交时间": "Waiting for new orders  ·  Initial history excluded  ·  Order time may differ from fill time",
+    "等待首次同步。获取带单员流水和账户持仓后可逐项核对。": "Waiting for the first sync of trader activity and account positions.",
+    "累计亏损达到管理额度的这一比例时触发保护。填 0 关闭。": "Protection triggers at this loss percentage of managed capital. Set to 0 to disable.",
+    "若委托回执丢失，程序会暂停新增委托。可在风控中心查看待核实的订单号。": "Missing confirmations pause new orders. Check the order IDs in Risk Center.",
+    "订单与同步": "Orders and sync",
+    "试算本金": "Preview capital",
+    "账户保护": "Account protection",
+    "轮询待机": "Polling idle",
+    "轮询间隔": "Poll interval",
+    "还没有快照。开始监控后按「成交 / 权益变化 / 15 分钟锚点」记录；dry-run 与实盘分开存，切模式不会串数据。": "No snapshots yet. Monitoring records fills, equity changes and 15-minute checkpoints. Simulation and live data stay separate.",
+    "退出程序会停止刷新，已开启的 OKX 官方跟单将继续。": "Quitting stops updates. OKX Copy Trading continues at the exchange.",
+    "金额按 USDT 名义价值估算，包含已有仓位及挂单。金额填 0 表示不设此项限制。": "USDT notional includes existing positions and pending orders. Set an amount to 0 to disable that limit.",
+    "间隔过短可能触发接口限流。请求失败时程序会延长重试间隔。": "Short intervals may trigger rate limits. Failed requests increase the retry delay.",
+    "风险锁定方向": "Blocked sides",
+    "实盘成交推送（WebSocket，断开时使用 REST）": "Live fills via WebSocket with REST fallback",
+    "1年": "1Y",
+    "30天": "30D",
+    "7天": "7D",
+    "90天": "90D",
+    "保存设置": "Save settings",
+    "保存限制": "Save limits",
+    "撤销选中挂单": "Cancel selected",
+    "更优价": "Better price",
+    "查看对账  ›": "Reconcile  ›",
+    "查看挂单": "Open orders",
+    "查看风控中心": "Risk Center",
+    "测试连接": "Test connection",
+    "滑点容差": "Slippage",
+    "设置风险限制": "Set risk limits",
+    "例如 BTC-USDT-SWAP,ETH-USDT-SWAP": "Example BTC-USDT-SWAP,ETH-USDT-SWAP",
+    "仅直连": "Direct only",
+    "仅系统代理": "System proxy only",
+    "自动选择": "Automatic",
+    "自定义代理": "Custom proxy",
+    "合约": "Contract",
+    "已实现": "Realized",
+    "已挂秒": "Age (s)",
+    "币数": "Quantity",
+    "平仓价": "Exit price",
+    "张数": "Contracts",
+    "状态": "Status",
+    "无法保存语言设置，请检查配置文件。": "Could not save language. Check the configuration file.",
+    "最近 100 条平仓记录，部分字段可能未公开。": "Up to 100 recent exits. Some fields may be private.",
+    "关闭窗口或停止币安跟单不会停止 OKX 官方跟单。币安风控不覆盖 OKX。": "OKX copying continues if you quit or stop Binance. Binance limits do not apply to OKX.",
+    "实盘使用真实资金。关闭窗口或停止币安跟单不会停止 OKX 官方跟单。币安风控不覆盖 OKX。": "Live orders use real funds. OKX copying continues if you quit or stop Binance. Binance limits do not apply to OKX.",
+    "读取系统或环境代理。没有代理时停止请求。": "Requires a system or environment proxy. Requests stop if none is available.",
+    "支持 HTTP、HTTPS、SOCKS5。代理失败时不会切换直连。": "HTTP, HTTPS and SOCKS5. No direct fallback if the proxy fails.",
+    "忽略系统代理。操作系统的 TUN 路由仍可能生效。": "Ignores system proxies. OS-level TUN routes may still apply.",
+    "正在测试公开接口…": "Testing public endpoints…",
+    "设置已保存": "Settings saved",
+    "设置已保存，带单员 ID 需单独应用": "Settings saved. Apply the trader ID separately.",
+    "切换环境后请重新验证": "Verify again after changing the environment.",
+    "尚未更改交易所跟单关系": "Exchange copy settings unchanged",
+    "正在请求 OKX…": "Contacting OKX…",
+    "凭证已清空，交易所跟单关系未变更": "Credentials cleared. OKX copy settings unchanged.",
+    "仅监控": "Monitoring only",
+    "等待查询": "Ready to query",
+    "币安 · Ctrl+1 至 Ctrl+7": "Binance · Ctrl+1 to Ctrl+7",
     "风控中心": "Risk Center",
     "交易": "Trading",
     "管理": "Manage",
@@ -91,7 +189,33 @@ TEXT: dict[str, str] = {
         "Search by name or paste a Binance Futures trader link or ID. Simulation requires no API key.",
     "当前带单": "Open Positions",
     "历史平仓": "Closed Positions",
-    "OKX 官方跟单": "OKX Copy Trading",
+    "OKX 官方跟单": "Copy Trading",
+    "选择带单员或粘贴链接，点击「查询仓位」": "Select a trader or paste a link, then click Get Positions.",
+    "点击「查询仓位」获取当前带单员的数据": "Click Get Positions to load this trader.",
+    "本次查询没有返回当前仓位": "No open positions returned",
+    "本次查询没有返回已平仓记录": "No closed positions returned",
+    "正在查询币安公开带单员…": "Loading public Binance traders…",
+    "没有匹配的公开带单员": "No matching public traders",
+    "暂无持仓": "No open positions",
+    "当前环境暂无本机流水": "No local fills for this environment",
+    "当前没有差异": "Positions match",
+    "暂无可对账仓位": "No positions to reconcile",
+    "暂无记录": "No records",
+    "暂无净值记录": "No equity history",
+    "设置带单员并开始监控后，这里将显示账户净值变化。": "Select a trader and start monitoring to see your equity history.",
+    "开仓时间": "Opened",
+    "平仓时间": "Closed",
+    "输入昵称搜索，留空查看公开榜单": "Search by nickname or leave blank to browse traders",
+    "搜索": "Search",
+    "昵称": "Nickname",
+    "跟单人数": "Copiers",
+    "按管理规模排序。选择后需另行点击「应用带单员」。": "Sorted by assets under management. Click Apply Trader to confirm your choice.",
+    "上一页": "Previous",
+    "下一页": "Next",
+    "填入 ID": "Use ID",
+    "已填入候选 ID，点击「应用带单员」后才会切换。": "ID filled in. Click Apply Trader to switch.",
+    "账户或验证环境有变化，请重新连接。": "Account or environment changed. Connect again.",
+    "CopyDesk · 币安带单员": "CopyDesk · Binance traders",
     "公开查询": "Public Data",
     "获取榜单": "Load Traders",
     "查询仓位": "Get Positions",
@@ -306,7 +430,6 @@ TEXT: dict[str, str] = {
     "涨跌配色": "Price Colors",
     "界面语言": "Interface Language",
     "入场挂单 ": "Entry order ",
-    "试听": "Test Sound",
     "显示": "Show",
     "保存": "Save",
     "保存配置": "Save Config",
@@ -532,6 +655,12 @@ WORDS: list[tuple[str, str]] = sorted(
 # 动态日志的固定标签（含 = 或 · 的完整短语）。按长度降序，先长后短。
 # 这些是完整短语，替换后不会留下半截中文。
 LOG_PHRASES: list[tuple[str, str]] = sorted([
+    (" 个在持仓位 · 总名义 ", " open positions · Notional "),
+    (" U · 余额 ", " U · Balance "),
+    (" U · 总敞口 ", " U · Exposure "),
+    ("币安监控中", "Monitoring Binance"),
+    ("币安跟单中", "Copying on Binance"),
+    ("公开查询", "Public data"),
     ("跟进结果", "Follow result"),
     ("仅撤单=", "cancel-only="),
     ("跳过=", "skipped="),
@@ -628,6 +757,8 @@ def _restore_or_translate(widget, key: str, getter, setter) -> None:
     else:
         src = current
     shown = translate(src)
+    if shown != src and isinstance(widget, QPushButton) and key == "text":
+        shown = shown.replace("&", "&&")
     if current != shown:
         setter(shown)
     if cache != [src, shown]:
@@ -642,6 +773,8 @@ def apply_widget(root: QWidget) -> None:
     if root is None or not _lang:
         return
     for w in [root] + list(root.findChildren(QWidget)):
+        if w.property("keepNativeLanguage"):
+            continue
         if isinstance(w, QTabWidget):
             for i in range(w.count()):
                 src = w.property(_SRC + "_tab")
@@ -658,6 +791,9 @@ def apply_widget(root: QWidget) -> None:
             for i in range(min(len(src), w.count())):
                 w.setItemText(i, translate(src[i]) if _lang == "en" else src[i])
         if isinstance(w, QTableWidget):
+            if w.property(_SRC + "_lang") != _lang:
+                w.setProperty(_SRC + "_lang", _lang)
+                w.viewport().update()
             for c in range(w.columnCount()):
                 item = w.horizontalHeaderItem(c)
                 if item is not None:

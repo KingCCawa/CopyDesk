@@ -72,9 +72,52 @@ def verify_markets(ui, app):
     ui.nb.setCurrentIndex(0)
 
 
+def verify_language(ui, app):
+    import json
+    import sys
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    module = sys.modules[type(ui).__module__]
+    draft = ui.edit_pid.text()
+    mode = ui.mode_box.currentData(), ui.okx_page.mode.currentData()
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "gui-config.json"
+        before = {"language": "zh", "portfolio_id": "1111111111111111", "keep": 7}
+        path.write_text(json.dumps(before), encoding="utf8")
+        with patch.object(module, "CONFIG_FILE", path), patch.object(ui, "_config_writable", True):
+            ui.resize(980, 600)
+            ui.edit_pid.setText("2222222222222222")
+            ui.okx_button.click()
+            app.processEvents()
+            QTest.mouseClick(ui.language_btn, Qt.LeftButton)
+            app.processEvents()
+            assert ui.okx_button.isChecked() and ui.lang_box.currentData() == "en"
+            assert ui.okx_page.heading.text() == "Open Positions"
+            assert ui.language_btn.text() == "中文" and ui.navigation.items[6].text() == "Settings"
+            assert json.loads(path.read_text()) == dict(before, language="en")
+            assert ui.edit_pid.text() == "2222222222222222"
+            assert ui._load_config()["language"] == "en"
+            ui.binance_button.click()
+            ui._binance_tab(6)
+            ui.settings_pages.setCurrentIndex(3)
+            ui.lang_box.setCurrentIndex(ui.lang_box.findData("zh"))
+            ui.lang_box.activated.emit(ui.lang_box.currentIndex())
+            app.processEvents()
+            assert ui.language_btn.text() == "EN" and ui.navigation.items[6].text() == "运行配置"
+            assert json.loads(path.read_text()) == before
+            assert mode == (ui.mode_box.currentData(), ui.okx_page.mode.currentData())
+            ui.edit_pid.setText(draft)
+            ui.settings_pages.setCurrentIndex(0)
+            ui.nb.setCurrentIndex(0)
+
+
 def verify_ui(ui, app):
     assert ui._offline and ui.store is None
     verify_markets(ui, app)
+    verify_language(ui, app)
     nav = ui.navigation.items
     assert len(nav) == ui.nb.count() == 7
     for width, height in ((980, 600), (1366, 768), (1440, 900)):

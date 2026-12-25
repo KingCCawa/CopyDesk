@@ -442,6 +442,8 @@ class SettingsMixin:
         self.lang_box.addItem("English", "en")
         self.lang_box.setCurrentIndex(
             1 if str(self.cfg.get("language", "zh")).lower() == "en" else 0)
+        self.lang_box.setProperty("keepNativeLanguage", True)
+        self.lang_box.activated.connect(lambda index: self._switch_language(self.lang_box.itemData(index)))
         self._combos["language"] = self.lang_box
         lang_row.addWidget(self.lang_box)
         lang_row.addStretch(1)

@@ -19,7 +19,7 @@ WORK = ROOT / "build/desktop"
 DIST = ROOT / "dist"
 OUT = DIST / "installers"
 APP = DIST / "CopyDesk"
-VERSION = "0.1." + os.environ.get("GITHUB_RUN_NUMBER", "0")
+VERSION = "0.2.0"
 
 
 def run(*args, **kw):

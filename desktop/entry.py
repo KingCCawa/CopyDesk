@@ -31,6 +31,11 @@ def smoke():
                 app.processEvents()
                 if ui.market_stack.currentWidget() is not page or ui.following:
                     raise RuntimeError("exchange switch failed")
+            for expected in ("en", "zh"):
+                ui.language_btn.click()
+                app.processEvents()
+                if ui.lang_box.currentData() != expected or ui.following:
+                    raise RuntimeError("language switch failed")
             if not ui.close():
                 raise RuntimeError("window failed to close")
             logging.shutdown()
