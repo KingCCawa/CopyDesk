@@ -1,117 +1,152 @@
-# CopyDesk（跟单台）
+<p align="center"><strong>English</strong>　/　<a href="README.zh-CN.md"><strong>简体中文</strong></a></p>
 
-在一个 Windows 桌面窗口里查看币安合约带单和 OKX 永续带单。点击左上角 **币安** 或 **OKX**，黄色按钮表示当前平台。切换时保留各自的页面和输入，重复点击已选平台也不会重置页面。
+<p align="center"><img src="docs/copydesk.png" width="100%" alt="CopyDesk · Binance / OKX"></p>
 
-**第一次用，建议先试币安本地模拟或 OKX 公开查询。** 两者都不需要 API 凭证。切换页面不会改变交易所的跟单关系，也不会停止后台监控。两个平台的凭证、执行方式和风控分别管理。
+<p align="center">
+  <a href="#install"><strong>Download</strong></a>　·
+  <a href="#start">Quick start</a>　·
+  <a href="#dev">Development</a>　·
+  <a href="https://github.com/KingCCawa/CopyDesk/issues">Report an issue</a>
+</p>
 
-| 想做什么 | 从哪里开始 | 执行位置 |
+<p align="center">
+  <a href="https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160"><img alt="Desktop preview" src="https://img.shields.io/badge/Desktop-Preview-FBC63F?style=flat-square&amp;logo=githubactions&amp;logoColor=white"></a>
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white">
+  <img alt="PySide6" src="https://img.shields.io/badge/Qt-PySide6-207A68?style=flat-square&amp;logo=qt&amp;logoColor=white">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-344158?style=flat-square"></a>
+</p>
+
+**CopyDesk** brings Binance Futures and OKX perpetuals into one desktop app. Browse lead traders, inspect open positions, and try a Binance strategy with simulated funds. Switch exchanges without losing your place.
+
+| Binance · Account setup | OKX · Open positions |
+| :---: | :---: |
+| [![Binance · Account setup](docs/binance-setup.png)](docs/binance-setup.png) | [![OKX · Open positions](docs/okx-positions.png)](docs/okx-positions.png) |
+
+> [!IMPORTANT]
+> **Binance copying runs on your computer. OKX Copy Trading runs at the exchange.** Quitting CopyDesk interrupts local monitoring. Submitted orders can still fill, and an active OKX copy relationship continues until you stop it at OKX.
+
+<a name="install"></a>
+
+## <img src="desktop/icon.svg" width="26" alt=""> Install CopyDesk
+
+Sign in to GitHub, download your platform’s ZIP, and extract it. The desktop packages include Python and Qt. **Launch CopyDesk from your applications menu** after installation.
+
+| Platform | Download | Launch |
 | --- | --- | --- |
-| 查看币安带单员或模拟跟单 | 币安 → 选择带单员 → 从榜单选择 | 公开流水和本机模拟撮合 |
-| 使用币安测试网或实盘 | 币安 → 运行配置 → 交易接入 | 本机引擎向所选币安环境提交委托 |
-| 查看 OKX 当前带单和历史平仓 | OKX → 获取榜单 | 只读公开数据 |
-| 核对或变更 OKX 跟单关系 | OKX → OKX 官方跟单 | OKX 交易所执行，退出程序后仍可能继续 |
+| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160/artifacts/17855916934) | Run Setup, then open CopyDesk from Start or the desktop |
+| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160/artifacts/17856295786) | Open the disk image and drag CopyDesk to Applications |
+| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160/artifacts/17855234994) | Same steps. Check About This Mac to identify your processor |
+| Linux x86_64 | [DEB and portable archive](https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160/artifacts/17856710382) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
 
-## 安装与启动
+These [preview builds](https://github.com/KingCCawa/CopyDesk/actions/runs/51804938160) come from [this exact revision](https://github.com/KingCCawa/CopyDesk/tree/fe6ef446a2cdbfca1b22864db7885d51208eb899), which may differ from `main`. The downloads expire on **March 25, 2027**. Each ZIP includes `SHA256SUMS.txt`. Windows builds are unsigned and Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch. Verify the source and keep system protections enabled.
 
-项目已经安装依赖时，双击根目录的 [start-gui.bat](start-gui.bat) 即可。若旧版窗口仍在运行，先检查监控、持仓和挂单，等可以安全退出时再重新启动，以便载入新版。
+**Start with Simulation or public data.** The preview has not been verified end to end with live accounts.
 
-新电脑建议安装 64 位 Python 3.12，在项目文件夹打开 PowerShell，依次运行以下命令。
+<details>
+<summary><b>Upgrading from a source checkout or moving to another computer</b></summary>
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -B offline_check.py
-.\start-gui.bat
+Review open orders, positions and protective stops before interrupting monitoring. Disable auto-start in the old copy and exit all instances. A source checkout stores data in its project folder. Installed copies use the following locations.
+
+| Platform | Profile folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\CopyDesk` |
+| macOS | `~/Library/Application Support/CopyDesk` |
+| Linux | `$XDG_DATA_HOME/copydesk`, defaulting to `~/.local/share/copydesk` |
+
+1. Back up `.env`, `gui-config.json`, all `state*.db*` files including matching WAL and SHM files, and any logs you need. Treat all copies as private.
+2. Before first launch, copy the backup into an empty profile folder. The app does not scan your machine for previous installations. Keep existing profiles separate to avoid mixing accounts.
+3. Check the account, lead trader, mode, monitoring preferences and positions. Run only one copy per account. Source and installed versions have separate locks. Disable auto-start before uninstalling. Your profile remains on disk.
+
+</details>
+
+<a name="start"></a>
+
+## Quick start
+
+The interface opens in Chinese by default. For English, go to **运行配置 → 偏好设置 → 界面语言**, select **English**, then click **保存配置**. Screenshots use offline examples.
+
+### Try Binance with simulated funds
+
+1. Select **Binance → Select Trader → Browse Traders**. Search by nickname, double-click a result, or paste a Binance Futures profile URL or numeric portfolio ID. Confirm the ID and click **Apply Trader**.
+2. Choose **Simulation** and click **Monitor**. No API key is required. The first sync establishes a baseline. Monitoring alone does not start order execution.
+3. Open **Copy P&L → Position Recon** to compare target, ledger and simulated positions. To change simulated capital, preview the result, stop monitoring, apply the change and sync again.
+4. Review **Settings → Limits**. Click **Review & start** and confirm the mode, trader and amount before starting. Use the event log and pending orders to see what happened.
+
+Public records can arrive late or have gaps. Entries must still be open and within the configured time window, which defaults to 240 seconds. A reconciliation difference alone does not trigger a trade.
+
+### Browse OKX without a key
+
+1. Select **OKX → Load Traders** and choose a trader. Alternatively, paste an OKX profile URL or a case-sensitive 16- or 18-character `uniqueCode` and click **Get Positions**.
+2. Compare **Open Positions** and **Closed Positions**. The app shows up to 100 recent closes. Missing public fields show a dash. A contract count and a coin quantity use different units.
+3. Enable 15-second refresh to hear alerts for new activity after the first snapshot. Switching back to Binance keeps the refresh running. Changing traders or opening OKX Copy Trading stops it.
+
+## Account connections and risk controls
+
+<details>
+<summary><b>Binance · Testnet, live orders and position ownership</b></summary>
+
+Stop monitoring before changing accounts. Under **Settings → Account**, select the target environment, enter its API key and secret, then click **Save & Connect**. CopyDesk stores verified Binance credentials locally in `.env`. Select the matching execution mode, save, and wait for both the account and lead trader to sync.
+
+Check the allocation, leverage, per-symbol exposure, total exposure and stop limits. **An allocation of zero uses the full available calculation base. Live mode submits real orders.** Review the confirmation screen every time.
+
+Stopping monitoring also stops local copying. Existing orders and positions can remain open. Review them at the exchange before changing traders or accounts. The close-all action can affect symbols held only manually. For mixed positions in the same direction, check the remaining quantity after closing.
+
+**Desktop preview** checks account fills to distinguish managed positions from manual replacements. Missing IDs, unavailable fills or inconsistent history can block automated actions, including emergency exits. Inspect the exchange directly and retry reconciliation in Risk Center. For an uncertain order, keep the database and look up the original client order ID before taking further action.
+
+Exchange stops are optional on Binance Testnet and Live. A pending request does not prove protection is active. A reduction can cancel the existing stop. Check and restore protection for the remaining position. Review partial exits and unresolved amounts in Risk Center. See [the testnet checklist](https://github.com/KingCCawa/CopyDesk/blob/fe6ef446a2cdbfca1b22864db7885d51208eb899/docs/TESTNET.md) and [the preview operations guide](https://github.com/KingCCawa/CopyDesk/blob/fe6ef446a2cdbfca1b22864db7885d51208eb899/docs/TERMINAL.md) for recovery scenarios in Chinese.
+
+</details>
+
+<details>
+<summary><b>OKX · Check, start or stop exchange-managed copying</b></summary>
+
+Select **OKX Copy Trading**, verify the trader and environment, and enter the matching key, secret and passphrase. Select **Check Copy Status**. Demo is the default. An unsupported demo request does not switch to live automatically.
+
+For a new relationship, specify USDT perpetual instruments, fixed amount per order, total allocation and total stop loss. Verify isolated margin and confirm the complete trader code. The status check expires after 60 seconds, including network time. Check again after changing credentials, trader or environment.
+
+**Live orders use real funds. Total allocation does not guarantee a maximum loss.** To stop copying, recheck the status and confirm the option that keeps existing positions. Manage those positions yourself. Verify timeouts directly at OKX. Binance limits and ledgers do not cover OKX activity.
+
+OKX credentials stay in memory until you change OKX environments, clear credentials or exit. The app uses the global endpoint. Availability depends on your region, account and permissions. See [OKX API v5](https://www.okx.com/docs-v5/en/#order-book-trading-copy-trading).
+
+</details>
+
+## Alerts and shortcuts
+
+Choose from six locally generated tones in Binance activity or the OKX header. Both views share the same preference. Use the preview button to test your output device. Linux needs one of `pw-play`, `paplay` or `aplay`.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl + 1–7 | Open a Binance page, including activity on 2 and settings on 7 |
+| Ctrl + 8 | Return to the last OKX page |
+| Ctrl + B | Toggle the Binance parameters panel |
+| F5 | Refresh the current exchange when available |
+
+<details>
+<summary><b>Troubleshooting</b></summary>
+
+- **Missing trader** — Check that the profile is public. Use the full trader link instead of an account UID or short URL.
+- **Timeout** — Check the clock, proxy and service availability. A public connection test cannot verify private account permissions.
+- **Disabled action** — Apply the trader and sync the correct environment. On OKX, refresh the copy status.
+- **Pending close** — Inspect the exchange before resuming. A deferred exit may still run after its public record disappears.
+- **Auto-start failed** — Read the event log. CopyDesk preserves unrelated startup entries.
+- **Collapsed navigation** — Widen the window or hover over an icon.
+
+</details>
+
+<a name="dev"></a>
+
+## Development
+
+Use a Python 3.12 virtual environment in the project root. For a source checkout, run the following commands.
+
+```sh
+python -m pip install -r requirements.txt
+python -B offline_check.py
+python gui.py
 ```
 
-启动器会优先使用项目内的 `.venv`。迁移到另一台电脑时请重新创建虚拟环境。旧版的个人配置可能启用了自动监控，首次升级请先核对执行模式。
+The offline suite isolates account files and disables external connections. Add `--stress` to replay 10,000 simulated polls with 48 restarts across long and short positions. The separate `run_all.py` tool includes network and account probes.
 
-## 币安
+To rebuild installers, use the [desktop preview source](https://github.com/KingCCawa/CopyDesk/tree/fe6ef446a2cdbfca1b22864db7885d51208eb899). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
 
-![币安交易接入界面，示例未绑定账户](docs/binance-setup.png)
-
-### 选带单员并跑一次模拟
-
-1. 点标题栏 **选择带单员**，或按 **Ctrl+7** 后进入「交易接入」。
-2. 点 **从榜单选择**，留空浏览公开榜单，或输入昵称搜索。双击目标行，或选中后点「填入 ID」。也可以直接粘贴币安合约带单员主页链接或数字 ID。链接一般包含 `/copy-trading/lead-details/`。
-3. 核对数字 ID 后点 **应用带单员**。填入候选值和保存其他设置都不会切换带单员。更换已使用的带单员前请先核实挂单、仓位和账本，切换时程序会尝试撤销入场挂单并重建跟单记录。
-4. 右侧「执行模式」选 **模拟盘**，点 **开始监控**。等首次同步成功，在「跟单盈亏 → 仓位对账」查看目标、账本、实际和差额。只监控时不会启动自动跟单。
-5. 需要调整模拟本金时，先在「仓位对账」试算。试算不会改写历史，停止监控后才能点「应用模拟本金」。重新开始监控并等数据同步。
-6. 在「运行配置 → 风控限制」核对限额，然后点 **检查并跟单**。确认窗口显示模拟盘、正确的带单员和金额后再点「确认启动」。在「操作播报」「成交事件」「未成交挂单」和「事件日志」查看结果。
-
-公开流水可能延迟或缺失。启动监控时会建立历史基线。自动开仓只考虑有效期内仍未平的批次，默认有效期 240 秒，可设置 30 至 900 秒。仓位对账使用的历史范围更大，看到差额不意味着下一轮一定下单。
-
-### 测试网与实盘
-
-1. 停止币安监控。在「运行配置 → 交易接入」选验证环境，填写该环境的 API Key 和 Secret，点 **保存并连接**。验证成功后程序会将凭证写入本机 `.env`。连接成功不会启动跟单。
-2. 在右侧选择与验证环境一致的执行模式，保存配置。模拟盘在本机撮合，测试网使用测试账户，**实盘会提交真实委托**。更换账户前先处理旧账户的未决委托和持仓。
-3. 开始监控，等待账户与带单员数据同步。核对管理额度、杠杆、每个品种和总敞口上限、止损线，再决定是否确认跟单。**管理额度填 0 表示按全部可用管理基准计算**，需要限额时应填写正数并核对确认页。
-4. 「停止监控」会一起停止币安本地跟单。**停止跟单不会自动撤单或平仓**，已发出的请求仍可能成交。「一键全平」也会处理只有手动仓的品种。同方向有跟单仓和手动仓时，只平已确认的托管份额。请在操作后核对剩余数量。
-
-### 升级前先检查币安旧仓
-
-新版在币安测试网和实盘通过账户成交明细核对托管量。例如两次查询都持有 0.05 张，但原仓已平、随后又手动买回 0.05 张，只要两笔成交完整返回，旧跟单任务就不能再平掉这笔新仓。
-
-**升级前请先核对旧仓和未结订单，并备份状态库。** 旧仓缺少入场单号、账户成交查询失败或数据不一致时，程序会暂停相关托管操作，可能包括紧急平仓。请直接到币安检查仓位和止损，连接恢复后可在「风控中心 → 重新核对成交」重试。原止损覆盖量超出已核实的托管量时，后台会尝试撤销该止损，余仓需要重新设置保护。详见[成交归属与恢复](docs/TERMINAL.md#成交归属与恢复)。
-
-### 币安交易所止损与平仓余量
-
-1. 先按[测试网验收教程](docs/TESTNET.md)检查连接。只读检查不会下单。交易所止损需要手动设置，本地模拟盘和 OKX 不使用此入口。
-2. 在「跟单盈亏 → 概览 → 当前持仓」选中一行，点 **交易所止损…**。多仓输入低于当前标记价的触发价，空仓输入高于标记价的触发价。核对方向和已成交的托管数量后确认。
-3. 在「未成交挂单 → 管理交易所止损」查询或撤销。**待核实期间不能假定已有保护**，请到交易所核对客户单号。已挂单的止损在程序退出后仍可能触发，市价成交可能有滑点或剩余量。
-4. 设置止损后，该品种暂停加仓。程序主动减仓前会先撤销止损。**减仓后或撤销成功但平仓失败时，需要为余仓重新设置止损。** 止损意外失效时，程序会持续提示，重启后仍暂停该合约加仓。可在「当前持仓」重新设置，或在「管理交易所止损」核实后明确解除限制。
-5. 在「风控中心 → 处理平仓余量…」核对剩余张数、选择补平或保留。已确认部分成交并撤销或过期的跟单全平和风控全平，满足条件时最多自动补平一次。回执不明时只查原单。若核对到仓位不足或持仓查询失败，余量转为人工处理。紧急风控可以接管已确认结束的普通减仓。详见[风控与故障处理](docs/TERMINAL.md#风控与故障处理)。
-
-## OKX
-
-![OKX 当前带单，使用离线示例数据](docs/okx-positions.png)
-
-### 浏览带单员
-
-1. 点左上角 **OKX** 或按 **Ctrl+8**。当前窗口直接切换，左侧有「当前带单」「历史平仓」「OKX 官方跟单」。
-2. 点 **获取榜单**，从下拉框选择带单员即可查询。也可以粘贴 OKX 带单主页链接或区分大小写的 16 位、18 位 `uniqueCode`，再点「查询仓位」。支持包含 `/copy-trading/account/` 或 `/copy-trading/lead-trader/` 的主页链接。
-3. 查看 30 天胜率、当前仓位和最近最多 100 条平仓记录。未公开字段显示为「—」。张数与币数单位不同，程序仅对有合约规格的标准 USDT 线性永续换算币数和名义金额。
-4. 点 **每 15 秒刷新** 开启定时查询。切回币安后刷新仍可继续。更改带单员、切到「OKX 官方跟单」或点「停止刷新」会关闭定时查询。
-
-### 核对和管理官方跟单
-
-1. 确认选中的是目标带单员，进入「OKX 官方跟单」。默认选择 OKX 模拟环境。填写对应环境的 Key、Secret 和 Passphrase，点 **核对跟单状态**。模拟环境不支持时会显示错误，程序不会自动改用实盘。
-2. 未跟单时，填写 USDT 永续合约，例如 `BTC-USDT-SWAP,ETH-USDT-SWAP`，多个合约用英文逗号分隔。填写每单金额、总额度和总止损，单位均为 USDT。程序按逐仓、固定金额提交，并检查平台返回的额度限制。
-3. 点击「检查并启动跟单」，复核环境、带单员代码和金额。只有输入完整代码确认后才会发送请求。核对有效期从点击「核对跟单状态」起算 60 秒，包含网络等待与二次查询。更换带单员、环境或凭证后需重新核对。**实盘使用真实资金，总额度不是最大亏损保证。**
-4. 若要停止，重新核对状态，点 **停止跟单并保留仓位** 并确认。已有仓位需要手动管理。超时或结果不明时，请先回 OKX 核实，再决定下一步。
-
-**关闭 CopyDesk、清空凭证、停止刷新或停止币安跟单，都不会终止已开启的 OKX 官方跟单。** 币安的本地风控和盈亏账本不覆盖 OKX。OKX 凭证仅保存在当前程序内，切换平台会保留，切换 OKX 环境、点「清空凭证」或退出程序会清空。
-
-本版本使用 OKX 全球站接口。地区、跟单名额、账户权限和模拟环境支持情况以平台返回为准。私有接口尚未使用真实账户完成端到端验证。参考 [OKX API v5 跟单文档](https://www.okx.com/docs-v5/en/#order-book-trading-copy-trading)。
-
-## 提示音和快捷键
-
-币安在 **操作播报** 页设置，OKX 在页面右上角设置。两边共用「声音提示」开关和音色，修改后自动保存。点击「试听」可预听经典双音、玻璃风铃、水滴、木琴、短脉冲、暮色。OKX 定时刷新以首次结果为基线，后续出现新的开仓或平仓记录才提醒。声音由程序本地生成。
-
-| 快捷键 | 操作 |
-| --- | --- |
-| Ctrl+1 至 Ctrl+7 | 切回币安并打开对应的左侧页面，Ctrl+2 打开操作播报，Ctrl+7 打开运行配置 |
-| Ctrl+8 | 切到 OKX，保留上次查看的页面 |
-| Ctrl+B | 在币安页面展开或收起参数栏 |
-| F5 | 刷新当前平台。币安跟单期间受同步限制 |
-
-## 常见问题
-
-- **榜单搜不到人**　检查是否为公开合约带单员。币安可用完整昵称搜索，或直接复制带单员主页链接。请勿粘贴个人账户 UID、短链接或其他平台的链接。
-- **查询超时或失败**　在币安「运行配置 → 网络代理」检查并保存网络设置。连接测试只覆盖部分公开地址，不能证明账户权限或 OKX 请求正常。请同时检查本机时钟、网络和服务可用性。
-- **委托待核实**　币安平仓请求没有收到确认时，先在「风控中心」复制客户订单号，到交易所核对成交量。程序会按原订单号查询。请保留状态库，避免重复手动下单。
-- **平仓待处理**　入场撤单或持仓未核实，程序会保留这笔减仓。恢复跟单前请核对品种、方向和比例。重新启用后，即使公开记录已经滚出窗口，也可能执行待处理的平仓。
-- **开机自启设置失败**　查看窗口底部和事件日志里的错误。保存失败会恢复原来的勾选状态，同名但属于其他安装目录的快捷方式会保留。
-- **按钮不可用**　币安请检查是否已应用带单员、同步成功且验证环境一致。OKX 请先核对跟单状态，修改凭证、环境或带单员后需重新核对。
-- **看不到左侧文字**　窄窗口会自动收起导航文字。悬停图标查看名称，或把窗口拉宽。
-- **没有声音**　先点「试听」，检查 Windows 音量混合器和输出设备。连续事件不会叠加播放。
-
-## 数据、测试和许可
-
-关闭程序后再备份 `.env`、`gui-config.json`、`state*.db*` 和需要保留的 `logs/`。这些文件包含个人配置、凭证或交易记录，请勿分享或提交到仓库。更新程序时保留原文件。示例截图使用离线数据。
-
-运行 `.\.venv\Scripts\python.exe -B offline_check.py` 可在临时目录检查引擎、账本、接口模拟和 Qt 界面。该检查隔离本机账户配置并禁用外部网络。`run_all.py` 包含联网及账户探测，不能作为离线检查的替代。
-
-要复查缺失流水和断线恢复，运行 `python -B offline_check.py --stress`。它会在基础自检之外，用临时模拟账户分别重放多头和空头记录，共 10,000 轮，包含 48 次状态恢复。
-
-更多细节见 [运行与维护说明](docs/TERMINAL.md)、[维护文档](MAINTENANCE.md) 和 [变更记录](CHANGELOG.md)。项目采用 [MIT 许可](LICENSE)，依赖与修改见 [第三方说明](THIRD-PARTY.md)。
+[Operations guide (中文)](docs/TERMINAL.md) · [Maintenance](MAINTENANCE.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY.md) · [MIT license](LICENSE)
