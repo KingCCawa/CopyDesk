@@ -3,8 +3,10 @@ from math import isfinite
 import uuid
 import time
 
+from core.ownership import Ownership
 
-class Protection:
+
+class Protection(Ownership):
     @property
     def protective_stops(self):
         return self.journal.stops
@@ -102,6 +104,8 @@ class Protection:
         acct = self._snapshot_qty(positions, symbol, side)
         if not acct:
             return None
+        if not self.verify_inventory(symbol, side, positions=positions):
+            return None
         target = min(acct, self.managed_book(symbol, side))
         if target <= 0:
             return None
@@ -171,6 +175,8 @@ class Protection:
         if (not isfinite(mark) or mark <= 0 or
                 (stop_price >= mark if side == "LONG" else stop_price <= mark)):
             return False, "触发价不在标记价的止损方向，未提交"
+        if not self.verify_inventory(symbol, side):
+            return False, "账户成交未核实，未提交止损，请检查风控中心"
         acct = self._position_qty(symbol, side)
         owned = self.managed_book(symbol, side)
         if not acct or abs(min(acct, owned) - quantity) > 1e-12:
@@ -269,6 +275,20 @@ class Protection:
         except Exception:
             result = None
         return self._apply_stop(symbol, row, result, cancelling=cancelling)
+
+    def audit_ownership(self, symbol, side, positions=None):
+        """Reconcile one leg. A stale stop must not cover a new personal position."""
+        if not self.verify_inventory(symbol, side, positions=positions):
+            return False, "账户成交未核清，请在风控中心查看原因，并到币安核实仓位与止损"
+        stop = self.protective_stops.get(symbol)
+        owned = self.managed_book(symbol, side)
+        if (stop and not stop.get("inactive") and stop["side"] == side
+                and owned + 1e-12 < stop["qty"]):
+            ok, msg = self.remove_stop(symbol, for_exit=True)
+            if not ok:
+                return False, msg
+            return False, f"{symbol} 托管量不足，已撤销原止损。请检查余仓并重新设置保护"
+        return True, f"{symbol} {side} 成交核对完成，当前托管 {owned:g} 张"
 
     def sync_stops(self):
         for symbol in list(self.protective_stops):

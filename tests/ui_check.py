@@ -217,6 +217,11 @@ def verify_ui(ui, app):
         ui.engine.journal.residuals.clear()
         ui.terminal.refresh(ui)
         assert ui.terminal.unconfirmed.isHidden() and ui.terminal.resolve.isHidden()
+        with patch.object(journal, "proof_errors", {"BTCUSDT|LONG": "成交历史缺少上次核对的记录"}):
+            ui.terminal.refresh(ui)
+            assert "托管成交待核实" in ui.terminal.values[1].text()
+            assert not ui.terminal.retry_proof.isHidden()
+            assert "BTCUSDT LONG" in ui.terminal.order_ids.text()
     ui.terminal.refresh(ui)
 
     # A pending change must stop before the real-account confirmation or worker.

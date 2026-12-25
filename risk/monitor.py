@@ -14,6 +14,7 @@ class Monitor:
         self.changed = threading.Event()
         self.stream = None
         self.last_check = 0
+        self._audit_times = {}
         self.status = "轮询待机"
         self.stream_status = "REST"
         self.worker = threading.Thread(target=self.run, daemon=True, name="risk-monitor")
@@ -61,6 +62,29 @@ class Monitor:
         app.events.put(("account_positions", session, rows, snapshot["unreal"],
                         capture_positions(app.engine, positions, app._sim_ticks)))
 
+    def audit_one(self, positions, notified):
+        """Bound background history reads. Every managed exit still does a fresh check."""
+        engine = self.owner.engine
+        if not hasattr(engine.executor.binance, "account_fills"):
+            return
+        legs = {leg for leg in engine.filled if leg[0] not in engine.pending
+                and leg[0] not in engine.journal.active and engine.managed_book(*leg) > 1e-12}
+        legs.update(tuple(key.split("|")) for key in engine.journal.proof_errors)
+        # A preflight can retire the last lot before the next background check.
+        # Its outstanding stop must still be reconciled, including after restart.
+        legs.update((symbol, stop["side"]) for symbol, stop in engine.protective_stops.items()
+                    if not stop.get("inactive"))
+        now = time.monotonic()
+        times = {leg: self._audit_times.get(leg, -float("inf")) for leg in legs}
+        self._audit_times = times
+        if not times:
+            return
+        leg = min(times, key=times.get)
+        if now - times[leg] < (2 if notified else 30):
+            return
+        times[leg] = now
+        engine.audit_ownership(*leg, positions=positions)
+
     def check(self, notified):
         app = self.owner
         engine = app.engine
@@ -74,13 +98,12 @@ class Monitor:
         self.update_stream(app.broker if listen else None)
         session = (app._broker_epoch, app._generation, app._cfg) if listen else None
         if not watch:
-            if active and engine.journal.residuals:
+            if active and (engine.journal.residuals or engine.protective_stops or
+                           engine.journal.proof_errors or (listen and notified)):
                 positions = engine.read_inventory()
+                self.audit_one(positions, notified)
                 if listen and notified:
                     self.publish_positions(positions, session)
-            elif listen and notified:
-                # Monitoring alone must not invoke order recovery, cancellations or guards.
-                self.publish_positions(engine.read_inventory(), session)
             self.status = "模拟盘" if not active else "未启用"
             return
         if engine.journal.active:
@@ -100,6 +123,8 @@ class Monitor:
             killed = engine.guard_liquidation(positions)
         else:
             killed = engine.guard_loss(positions)
+        if not killed:
+            self.audit_one(positions, notified)
         self.last_check = time.monotonic()
         self.status = "风控锁定" if engine.risk_locked else "已核查"
         if killed or (engine.risk_locked and app.following):

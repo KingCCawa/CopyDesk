@@ -100,6 +100,9 @@ class Terminal:
         self.order_ids.setWordWrap(True)
         self.order_ids.setTextInteractionFlags(Qt.TextSelectableByMouse)
         orders.addWidget(self.order_ids)
+        self.retry_proof = QPushButton("重新核对成交…")
+        self.retry_proof.clicked.connect(app._retry_proof)
+        orders.addWidget(self.retry_proof)
         self.resolve = QPushButton("处理平仓余量…")
         self.resolve.clicked.connect(app._manage_residual)
         orders.addWidget(self.resolve)
@@ -120,6 +123,7 @@ class Terminal:
         mode = (app._broker_sig or ("-",))[0]
         route = {"direct": "直连", "auto": "自动", "custom": "自定义代理", "system": "系统代理"}
         synced = app._account_matches()
+        errors = engine.journal.proof_errors.copy()
         residuals = engine.journal.residuals.copy()
         stops = engine.protective_stops.copy()
         uncertain = sum(row["status"] != "已挂单" for row in stops.values())
@@ -127,6 +131,8 @@ class Terminal:
             status = "风控锁定"
         elif any(row.get("inactive") for row in stops.values()):
             status = "止损失效 · 暂停加仓"
+        elif errors:
+            status = "托管成交待核实"
         elif engine.journal.active or uncertain:
             status = "委托待核实"
         elif engine.journal.deferred or residuals:
@@ -142,12 +148,15 @@ class Terminal:
         self.caps[2].setText(f"{engine.limits.leverage} ×" if engine.limits.leverage else "设置无效")
         pending_ids = engine.journal.active.copy()
         deferred = engine.journal.deferred.copy()
-        count = len(pending_ids) + len(deferred) + len(residuals) + uncertain
+        count = len(pending_ids) + len(deferred) + len(residuals) + uncertain + len(errors)
         values = ({"live": "实盘", "testnet": "测试网", "dry-run": "模拟盘"}.get(mode, "未连接"),
                   "●   " + status, str(len(engine.pending)), str(count),
                   route.get(app.cfg.get("route_mode"), "自动"))
         age = f" · {int(time.monotonic()-monitor.last_check)} 秒前" if monitor.last_check else ""
         lines = [f"{sym}   {row['cid']}" for sym, row in pending_ids.items()]
+        self.retry_proof.setVisible(bool(errors))
+        for key, reason in sorted(errors.items()):
+            lines.append(f"{key.replace('|', ' ')}   {reason}。托管减仓受限，请到币安核对持仓和止损。")
         for row in deferred.values():
             fill = row["fill"]
             lines.append(f"{fill['symbol']}   {fill['side']}   待平 {row['ratio']:.2%}   {fill['ts']}")
@@ -166,7 +175,7 @@ class Terminal:
             self.order_ids.setText(order_text)
             self.unconfirmed.setVisible(bool(order_text))
         details = ("禁止新增委托" if engine.risk_locked or engine.journal.active or not engine.orders_ready
-                   else "待平仓品种暂停入场" if deferred or residuals else
+                   else "成交待核实" if errors else "待平仓品种暂停入场" if deferred or residuals else
                    "止损品种暂停加仓" if stops else "无委托锁", monitor.status + age, monitor.stream_status,
                    f"{engine.margin_budget:,.2f} USDT" if engine.margin_budget else "按账户权益",
                    f"{engine.realized_loss:,.2f} USDT",

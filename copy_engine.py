@@ -687,6 +687,9 @@ class CopyEngine(OrderLifecycle):
             self.log.warning("%s 计算数量 <= 0，跳过", symbol)
             return False
 
+        if not self.verify_inventory(symbol, f.side, positions=positions):
+            self._unsee(f.key)
+            return False
         leverage = self.rule.leverage
         try:
             lev_ok = self.executor.binance.set_leverage(symbol, leverage)
@@ -1164,6 +1167,9 @@ class CopyEngine(OrderLifecycle):
              for p in positions if p["symbol"] == symbol), (0.0, ""))
         # 能平的上限 = min(账本, 账户同向持仓)。方向不符就不动手：
         # 账户是空头而账本记多头时平仓会变成反向开仓。
+        if not self.verify_inventory(symbol, f.side, positions=positions):
+            self.journal.defer(f, ratio)
+            return False
         managed = 0.0
         if not self.stop_outstanding(symbol):
             self.cap_managed(symbol, f.side, acct_qty if acct_side == f.side else 0.0)
@@ -1189,6 +1195,9 @@ class CopyEngine(OrderLifecycle):
             executed = self.submit_exit(symbol, f.side, target, "follow", f.key, ratio,
                                         account_qty=acct_qty)
             if not executed:
+                if (symbol not in self.journal.active and symbol not in self.journal.residuals
+                        and self.managed_book(symbol, f.side) > 0):
+                    self.journal.defer(f, ratio)
                 return False
             target = executed
         else:
@@ -1393,6 +1402,8 @@ class CopyEngine(OrderLifecycle):
         if fit <= 0:
 
             return False, f"{symbol} 逐仓预算不足，追单会超配，已取消"
+        if not self.verify_inventory(symbol, side):
+            return False, "账户成交未核实，已停止追单"
         options = {}
         if hasattr(base, "query_order"):
             cid = ORDER_TAG + "chase_" + uuid.uuid4().hex[:16]
@@ -1406,6 +1417,7 @@ class CopyEngine(OrderLifecycle):
         if not order or order.get("status") != "FILLED":
             return False, f"{symbol} 市价追单未确认"
         fit = float(order["quantity"])
+        self.remember_entry(symbol, side, order.get("order_id"), fit, self.managed_book(symbol, side))
         self._add_filled(symbol, side, fit)
         self.journal.finish(symbol)
         self._record({"type": "ENTRY_CHASE", "symbol": symbol, "side": side,

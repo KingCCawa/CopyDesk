@@ -34,6 +34,23 @@ class _CloseScope:
 
 
 class OperationsMixin(StopControls):
+    def _retry_proof(self):
+        epoch = self._shown_epoch
+        choices = sorted(self.engine.journal.proof_errors)
+        if not choices:
+            return
+        key, ok = QInputDialog.getItem(self, "重新核对成交", "选择合约与方向", choices, 0, False)
+        if not ok:
+            return
+        def check():
+            if key not in self.engine.journal.proof_errors:
+                return False, "状态已更新，请刷新"
+            symbol, side = key.split("|")
+            if not self.engine.verify_inventory(symbol, side):
+                return False, "尚未核实，详情见风控中心"
+            return True, f"{symbol} {side} 已核实，托管量 {self.engine.managed_book(symbol, side):g} 张"
+        self._manual_async(check, "重新核对成交", epoch=epoch, read_only=True)
+
     def _manage_residual(self):
         epoch = self._shown_epoch
         pending = {s: r for s, r in self.engine.journal.residuals.copy().items()

@@ -15,6 +15,8 @@ class EntryJournal:
         self.deferred = json.loads(store.get("deferred_closes_v1", "{}")) if store else {}
 
         self.residuals = json.loads(store.get("residuals_v1", "{}")) if store else {}
+        self.ownership = json.loads(store.get("ownership_v1", "{}")) if store else {}
+        self.proof_errors = json.loads(store.get("proof_errors_v1", "{}")) if store else {}
         self.stops = json.loads(store.get("stops_v1", "{}")) if store else {}
 
     def update(self, name, symbol, row):
@@ -73,8 +75,11 @@ class EntryJournal:
             self.store.set("manual_exits_v1", json.dumps(self.manual))
 
     def clear_manual(self):
+        if self.store:
+            self.store.set_many({"manual_exits_v1": "{}", "ownership_v1": "{}", "proof_errors_v1": "{}"})
         self.manual.clear()
-        self.save_manual()
+        self.ownership.clear()
+        self.proof_errors.clear()
 
     def set_manual(self, symbol, side, qty):
         key = f"{symbol}|{side}"
@@ -209,13 +214,22 @@ class OrderLifecycle(Protection):
             self.log.error("%s 平仓精度无法确认 %s", symbol, type(exc).__name__)
             return None
         owned = self.managed_book(symbol, side)
+        if owned > 0 and (not self.verify_inventory(symbol, side)
+                          or abs(owned - self.managed_book(symbol, side)) > 1e-12
+                          or quantity > owned + 1e-12):
+            if residual and residual["auto"]:
+                self.journal.update("residuals", symbol, dict(residual, auto=False))
+            self.log.warning("%s 账户成交或托管量变化，未平仓，请重新核实", symbol)
+            return None
         outside = max(0.0, account_qty - owned) if account_qty is not None and owned > 0 else 0.0
         if self.stop_outstanding(symbol):
             if side != self.protective_stops[symbol]["side"] or not self.remove_stop(symbol, for_exit=True)[0]:
                 self.log.error("%s 止损撤销未确认或已经触发，停止重复平仓", symbol)
                 return None
             acct = self._position_qty(symbol, side)
-            if not acct or acct - outside + 1e-12 < quantity:
+            if (not acct or acct - outside + 1e-12 < quantity or
+                    not self.verify_inventory(symbol, side) or
+                    abs(self.managed_book(symbol, side) - owned) > 1e-12 or owned + 1e-12 < quantity):
                 self.log.error("%s 止损撤销后数量变化，未继续平仓，请核对", symbol)
                 return None
         intent = self.journal.begin_exit(symbol, side, quantity,
@@ -258,6 +272,9 @@ class OrderLifecycle(Protection):
                         or (pending and str(result.get("orderId")) != str(pending.order_id))):
                     continue
                 qty = terminal_qty(result, intent["qty"])
+                if qty:
+                    prior = intent["book"] - self.journal.manual.get(f"{symbol}|{side}", 0.0)
+                    self.remember_entry(symbol, side, result.get("orderId"), qty, prior)
                 if qty is None:
                     if result.get("status") not in ("NEW", "PARTIALLY_FILLED"):
                         continue
@@ -307,6 +324,8 @@ class OrderLifecycle(Protection):
         except Exception as exc:
             self.log.warning("%s 成交量未确认 %s", symbol, type(exc).__name__)
             return None
+        if p.source_key and not p.source_key.endswith("rebuilt"):
+            self.remember_entry(symbol, side, p.order_id, executed, self.managed_book(symbol, side) - p.qty)
         remaining = max(0, p.qty - executed)
         value = max(0, self._filled_of(symbol, side) - remaining)
         if self.store:

@@ -276,6 +276,31 @@ class BinanceService:
             "available_balance": float(account.get("availableBalance", 0)),
         }
 
+    def account_fills(self, symbol, from_id=None):
+        """Read overlapping pages, never commit a cursor from a partial scan."""
+        collected = []
+        for _ in range(4):
+            params = {"symbol": symbol, "limit": 1000}
+            if from_id is not None:
+                params["fromId"] = from_id
+            page = self._request("GET", "/fapi/v1/userTrades", params, signed=True)
+            if not isinstance(page, list) or len(page) > 1000:
+                raise ConnectionError("账户成交明细不可用")
+            if from_id is not None and not any(r.get("id") == from_id for r in page):
+                raise ValueError("成交分页缺少衔接记录")
+            collected.extend(page)
+            if len(page) < 1000:
+                return collected
+            if from_id is None:
+                # The default query is the most recent page. Entry quantities
+                # must still match all of the registered order IDs on this page.
+                return collected
+            cursor = max(r["id"] for r in page)
+            if cursor <= from_id:
+                break
+            from_id = cursor
+        raise ValueError("成交分页未取完")
+
     def get_positions(self) -> List[Dict]:
         """Get all open positions."""
         data = self._request("GET", "/fapi/v2/positionRisk", signed=True)
@@ -293,6 +318,7 @@ class BinanceService:
                     "symbol": pos["symbol"],
                     "side": "LONG" if qty > 0 else "SHORT",
                     "quantity": abs(qty),
+                    "update_time": int(pos.get("updateTime") or 0),
                     "entry_price": float(pos.get("entryPrice", 0)),
                     "unrealized_pnl": float(pos.get("unRealizedProfit", 0)),
                     "leverage": int(pos.get("leverage", 1)),

@@ -76,6 +76,7 @@ def capture_positions(engine, positions, steps):
         unconfirmed=({(sym, intent["side"]) for sym, intent in engine.journal.active.items()}
                      | {(row["fill"]["symbol"], row["fill"]["side"])
                         for row in engine.journal.deferred.values()}
+                     | {tuple(key.split("|")) for key in engine.journal.proof_errors}
                      | {(sym, row["side"]) for sym, row in engine.journal.residuals.items()}
                      | {(sym, row["side"]) for sym, row in engine.protective_stops.items()
                         if row["status"] != "已挂单"}),

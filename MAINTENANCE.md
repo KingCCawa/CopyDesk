@@ -4,6 +4,14 @@
 
 离线回归请运行 `python -B offline_check.py`。启动与操作以 [使用教程](README.md) 和 [终端说明](docs/TERMINAL.md) 为准。下文保留旧版币安引擎的设计和历史测试记录。
 
+## 币安账户成交核对
+
+实现见 `core/ownership.py`。初次读取最近一页，要求全部登记的入场数量匹配。后续请求使用重叠的 `fromId`，核对上一笔成交内容，按成交编号升序重放。每页最多 1,000 笔，单次增量核对最多 4 页。发现缺页、冲突、持仓时间不一致或未核清的入场量时，保留原核对进度并显示错误。切换账户或带单员清理旧进度。核对会增加账户读取请求，尤其是提交减仓和撤销止损时。
+
+参考了 [Hummingbot 的成交去重](https://github.com/hummingbot/hummingbot/blob/master/hummingbot/core/data_type/in_flight_order.py) 和 [NautilusTrader 的恢复顺序](https://github.com/nautechsystems/nautilus_trader/blob/develop/docs/concepts/execution/reconciliation_startup.md)。接口见[币安 Account Trade List](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/trade)。上线前需在测试网核验成交与持仓时间字段、分页和条件单撤销行为。
+
+## 历史基线
+
 | 项 | 值 |
 |---|---|
 | 版本 | `v0.1.0` |
