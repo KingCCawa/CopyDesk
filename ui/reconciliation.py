@@ -1,5 +1,6 @@
 """Position comparison and local order history. All calculations use a frozen snapshot."""
 from math import isfinite
+import i18n
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLineEdit, QMessageBox,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
@@ -148,6 +149,7 @@ class ReconciliationMixin:
         self.statusBar().showMessage("已更新模拟本金，历史盈亏已保留。", 3500)
 
     def _refresh_sim(self, *_):
+        self._update_multiplier_hint()
         dry = self.mode_box.currentData() == "dry-run"
         if not dry:
             self._preview_equity = None
@@ -176,11 +178,11 @@ class ReconciliationMixin:
             try:
                 self._checks_rows = compare_positions(**data, equity=equity, rule=self.rule)
                 wallet = data["wallet"]
-                scale = f"{equity / wallet:.6f}" if wallet > 0 and equity > 0 else "—"
+                scale = f"{equity * self.rule.copy_multiplier / wallet:.6f}" if wallet > 0 and equity > 0 else "—"
                 count = sum(not r.aligned for r in self._checks_rows)
                 source = "本程序权益" if pinned else "试算金额" if preview is not None else "模拟权益"
                 self.sim_summary.setText(
-                    f"{source} {equity:,.2f} USDT    ·    缩放 {scale}    ·    "
+                    f"{source} {equity:,.2f} USDT    ·    {self.rule.copy_multiplier}×    ·    缩放 {scale}    ·    "
                     f"{len(self._checks_rows)} 个方向    ·    {count} 项需核对")
             except (TypeError, ValueError, KeyError, OverflowError):
                 self.sim_summary.setText("快照不完整，无法计算差异。请检查事件日志。")
@@ -199,7 +201,7 @@ class ReconciliationMixin:
             gap = "—" if row.gap is None else ("+" if row.gap > 0 else "") + _qty(row.gap)
             values = (row.symbol, "多" if row.side == "LONG" else "空",
                       "—" if row.target is None else _qty(row.target),
-                      _qty(row.booked), _qty(row.actual), gap, row.status)
+                      _qty(row.booked), _qty(row.actual), gap, i18n.translate(row.status))
             for col, value in enumerate(values):
                 color = None
                 if col == 6:

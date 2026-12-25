@@ -206,6 +206,7 @@ class Rule:
     # 每轮按账本对账补差：漏掉一条 OPEN 后仓位会永久偏小，靠它自愈。
     # 自检里默认关掉（场景要可复现），GUI 从配置读，默认开。
     rebalance: bool = True
+    copy_multiplier: int = 1            # Scale the equity-proportional target before rounding.
 
 
 def entry_intent(pos: Position, rule: Rule, now: datetime) -> dict:

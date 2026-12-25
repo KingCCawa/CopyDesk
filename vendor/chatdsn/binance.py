@@ -365,7 +365,8 @@ class BinanceService:
         """Set leverage for a symbol."""
         params = {"symbol": symbol, "leverage": leverage}
         result = self._request("POST", "/fapi/v1/leverage", params, signed=True)
-        return result is not None
+        return (isinstance(result, dict) and result.get("symbol") == symbol
+                and str(result.get("leverage")) == str(leverage))
 
     def set_margin_mode(self, symbol: str, margin_type: str) -> bool:
         """切换逐仓/全仓。**返回值可信**：切换失败时不能再假装成功。
@@ -403,6 +404,29 @@ class BinanceService:
                 return price_precision, qty_precision
 
         return 2, 3
+
+    def entry_filters(self, symbol, market=False):
+        """Use exchange steps, never infer lot sizes from display precision."""
+        if not self._exchange_info:
+            self.get_symbol_precision(symbol)
+        contract, = [row for row in (self._exchange_info or {}).get("symbols", [])
+                     if row.get("symbol") == symbol]
+        if contract.get("status") != "TRADING":
+            raise ValueError("合约不可交易")
+        filters = {r["filterType"]: r for r in contract["filters"]}
+        lot = filters["LOT_SIZE"]
+        step, minimum, maximum = [_decimal(lot[k]) for k in ("stepSize", "minQty", "maxQty")]
+        if market:
+            other = filters["MARKET_LOT_SIZE"]
+            extra = Decimal(str(other["stepSize"]))
+            if extra > 0:
+                if max(extra, step) % min(extra, step):
+                    raise ValueError("无法确认市价数量步进")
+                step = max(extra, step)
+            minimum = max(minimum, Decimal(str(other["minQty"])))
+            maximum = min(maximum, _decimal(other["maxQty"]))
+        notional = _decimal(filters["MIN_NOTIONAL"]["notional"])
+        return tuple(float(n) for n in (step, minimum, maximum, notional))
 
     def get_symbol_tick(self, symbol: str) -> float:
         """真实最小价格变动单位（PRICE_FILTER.tickSize）。

@@ -33,7 +33,7 @@ def smoke():
                     raise RuntimeError("exchange switch failed")
             form = ui.okx_page.form
             form.mode.setCurrentIndex(1)
-            if form.ratio.isHidden() or not form.fixed.isHidden() or ui.okx_page.start.isEnabled():
+            if form.presets.isHidden() or not form.fixed.isHidden() or ui.okx_page.start.isEnabled():
                 raise RuntimeError("OKX setup did not switch safely")
             ui.help_btn.click()
             app.processEvents()

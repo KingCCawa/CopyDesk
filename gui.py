@@ -137,9 +137,8 @@ DEFAULTS = {
     "mode": "dry-run",
     # 涨跌配色：binance = 涨绿跌红（币安习惯），cn = 涨红跌绿
     "color_scheme": "binance",
-    # 下单杠杆。只影响保证金占用，不参与份额计算 —— 杠杆高只是占的保证金少，
-    # 仓位大小永远由「他的数量 × 权益比」决定。有些品种最大杠杆只有 20x，
-    # 设得比它高会被交易所拒单（-4028），所以默认保守取 20。
+    # Copy size and order leverage are separate. Only copy size scales target quantities.
+    "copy_multiplier": 1,
     "leverage": "20",
     "theme": "dark",
     # 界面语言：zh=中文，en=English。设置页可切换，即时生效。
@@ -298,6 +297,7 @@ from ui.events import EventChannel
 from ui.window_frame import TerminalWindow
 from core.timing import next_poll_wait
 from core.entry_window import parse_age_limit
+from core.sizing import parse_multiplier
 from ui.widgets import (MONO_FAMILY, NUM_FONT, MODES, PCT_TEXT, MODE_TEXT, MODE_SHORT, as_bool, label, hline, card, scroll_host, repolish, ComboBox, WinButton, norm_capital, basis_of, _wall_of, EquityCurve, _price, _qty)
 from ui.portfolio import PortfolioMixin
 from ui.operations import OperationsMixin
@@ -510,6 +510,10 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                         cfg[k] = saved[k]
             except (json.JSONDecodeError, OSError):
                 pass
+        try:
+            cfg["copy_multiplier"] = parse_multiplier(cfg["copy_multiplier"])
+        except ValueError:
+            cfg["copy_multiplier"] = 1
         if cfg["mode"] not in MODES:
             cfg["mode"] = DEFAULTS["mode"]
         if cfg["theme"] not in THEMES:
@@ -585,6 +589,10 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                 data[k] = self.cfg.get(k, "")
             else:
                 data[k] = self.cfg.get(k, DEFAULTS.get(k, ""))
+        data["copy_multiplier"] = parse_multiplier(data["copy_multiplier"])
+        if self.following and data["copy_multiplier"] != self.rule.copy_multiplier:
+            self._explain("请先停止跟单再修改跟单倍数")
+            return
         if data.get("mode") not in MODES:
             data["mode"] = DEFAULTS["mode"]
         if data["mode"] != "dry-run" and not self._has_credentials():
@@ -656,6 +664,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         _wallet = float(getattr(self, "_wallet_equity", 0.0) or 0.0)
         if self.mode_box.currentData() != "dry-run" and _wallet > 0:
             self.rule.my_equity = basis_of(_wallet, _cap)
+        self.rule.copy_multiplier = data["copy_multiplier"]
         self.engine.limits = Limits.parse(data)
         self.engine.margin_budget = _cap if _cap > 0 else self.rule.my_equity
         self._refresh_sim()
@@ -1087,6 +1096,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.setWindowTitle("CopyDesk" if english else "CopyDesk（跟单台）")
         i18n.apply_widget(self)
         self.okx_page.localize()
+        self._update_multiplier_hint()
+        self._draw_checks()
         self.help_btn.setToolTip("Offline guide · F1" if english else "离线使用指南 · F1")
         self.help_btn.setAccessibleName(self.help_btn.toolTip())
         if self.guide is not None:
@@ -1358,6 +1369,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             improve_pct=float(self.cfg["improve_pct"]) / 100.0,
             slippage_tol_pct=float(self.cfg["slippage_tol_pct"]) / 100.0,
             better_price_enabled=self.cfg["better_price_enabled"],
+            copy_multiplier=self.cfg["copy_multiplier"],
             leverage=int(float(self.cfg.get("leverage") or 20)))
         # 超龄开仓信号不跟：避免拿几小时前的价格挂限价。
         self.rule.signal_max_age_s = parse_age_limit(self.cfg["signal_max_age_s"])
@@ -1449,7 +1461,11 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             tol = float(self.edit_slip.text().strip())
             if not (0 <= pct <= 20 and 0 <= tol <= 20):
                 raise ValueError("幅度需在 0 - 20 之间")
-            lev = int(float(self.edit_leverage.text().strip() or 20))
+            multiple = parse_multiplier(self.multiplier_box.currentData())
+            raw_leverage = self.edit_leverage.text().strip()
+            if not raw_leverage.isascii() or not raw_leverage.isdecimal():
+                raise ValueError("下单杠杆必须为 1 到 125 的整数")
+            lev = int(raw_leverage)
             if not (1 <= lev <= 125):
                 raise ValueError("杠杆需在 1 - 125 之间")
             g = float(self.edit_liq_guard.text().strip() or 0)
@@ -1494,6 +1510,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             "portfolio_id": self.cfg["portfolio_id"],
             "poll_interval_s": self.edit_poll.text().strip(),
             "log_max_rows": self.edit_rows.text().strip(),
+            "copy_multiplier": multiple,
             "leverage": self.edit_leverage.text().strip(),
             "managed_capital": self._current_capital(),
             # currentData 是内部值 binance/cn，currentText 是中文显示文本。
@@ -2422,7 +2439,7 @@ def format_action(a: dict) -> str:
         ratio = a.get("notional_ratio")
         if isinstance(ratio, (int, float)):
             bits.append(f"占带单员总仓位 {ratio * 100:.2f}%")
-        bits.append(f"{a.get('leverage')}x · {a.get('price_mode')}")
+        bits.append(f"跟单 {a.get('copy_multiplier', 1)}× · 杠杆 {a.get('leverage')}× · {a.get('price_mode')}")
         if a.get("historical"):
             bits.append("历史未平仓位")
         return "开仓跟随：" + " · ".join(bits)

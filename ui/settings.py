@@ -10,6 +10,8 @@ from PySide6.QtWidgets import QPushButton
 from PySide6.QtWidgets import QVBoxLayout
 from PySide6.QtWidgets import QWidget
 from feed import EXAMPLE_PORTFOLIO_ID
+import i18n
+from core.sizing import exposure_preview
 from ui.network_panel import NetworkPanel
 from ui.widgets import ComboBox
 from ui.widgets import MODES
@@ -17,7 +19,7 @@ from ui.widgets import MODE_SHORT
 from ui.widgets import MODE_TEXT
 from ui.widgets import NUM_FONT
 from ui.widgets import as_bool
-from ui.widgets import card, hline
+from ui.widgets import card, hline, repolish
 from ui.widgets import label
 from ui.widgets import scroll_host
 import os
@@ -94,10 +96,25 @@ class SettingsMixin:
         bl.addSpacing(7)
         bl.addWidget(self._pct_help)
         bl.addSpacing(18)
+        bl.addWidget(label("跟单倍数", "caption"))
+        bl.addSpacing(7)
+        self.multiplier_box = ComboBox()
+        for value in range(1, 11):
+            self.multiplier_box.addItem(f"{value}×", value)
+        self.multiplier_box.setCurrentIndex(self.cfg["copy_multiplier"] - 1)
+        self.multiplier_box.setAccessibleName("跟单倍数")
+        self._combos["copy_multiplier"] = self.multiplier_box
+        bl.addWidget(self.multiplier_box)
+        bl.addSpacing(12)
         bl.addWidget(label("下单杠杆", "caption"))
         bl.addSpacing(7)
         self.edit_leverage = numeric("leverage", "×")
-        self.edit_leverage.setToolTip("杠杆影响保证金占用，跟单数量按双方权益比例计算。")
+        self.multiplier_hint = label("", "help")
+        self.multiplier_hint.setWordWrap(True)
+        bl.addSpacing(7)
+        bl.addWidget(self.multiplier_hint)
+        self.multiplier_box.currentIndexChanged.connect(self._update_multiplier_hint)
+        self.edit_leverage.textChanged.connect(self._update_multiplier_hint)
         bl.addSpacing(18)
         bl.addWidget(label("止损线", "caption"))
         bl.addSpacing(7)
@@ -138,6 +155,33 @@ class SettingsMixin:
         self._set_follow(False, log=False)
         controls.addWidget(self.follow_btn)
         shell.addWidget(footer)
+
+    def _update_multiplier_hint(self, *_):
+        t = i18n.translate
+        self.multiplier_box.setAccessibleName(t("跟单倍数"))
+        hint = t("倍数放大等比目标仓位，不自动提高杠杆。")
+        preview = None
+        try:
+            lev = int(self.edit_leverage.text().strip())
+            if self._comparison and self._account_matches() and 1 <= lev <= 125:
+                preview = exposure_preview(self._comparison, self.rule.my_equity,
+                                           self.multiplier_box.currentData(), lev)
+        except (AttributeError, KeyError, TypeError, OverflowError, ValueError):
+            pass
+        warn = False
+        if preview:
+            gross, margin = preview
+            hint = f"{t('目标总敞口')} {gross:.2f}×\n{t('预计保证金')} {margin:,.2f} USDT"
+            warn = gross > lev
+            if warn:
+                capacity = self.multiplier_box.currentData() * lev / gross
+                hint += f"\n{t('按资金基数最多约')} {capacity:.2f}×"
+                hint += "\n" + t("保证金不足时缩量或跳过。")
+        if self.multiplier_box.currentData() > 1:
+            hint += "\n" + t("仓位放大，盈亏也会放大。")
+        self.multiplier_hint.setText(hint)
+        self.multiplier_hint.setProperty("state", "danger" if warn else "")
+        repolish(self.multiplier_hint)
 
     def _on_mode_change(self):
         has = self._has_credentials()

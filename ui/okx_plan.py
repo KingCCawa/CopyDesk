@@ -1,4 +1,5 @@
 """Exchange settings in display units. No credentials and no network requests."""
+from decimal import Decimal
 from PySide6.QtWidgets import QGridLayout, QLineEdit, QWidget
 from core.okx import Plan
 from ui.widgets import ComboBox, label
@@ -43,7 +44,15 @@ class CopyForm(QWidget):
 
         self.mode = choice("跟单方式", MODES)
         self.fixed, self.fixed_label = edit("每单金额", "USDT")
-        self.ratio, self.ratio_label = edit("每单倍数", "×")
+        self.presets = ComboBox()
+        self.presets.setEditable(True)
+        self.presets.setInsertPolicy(ComboBox.NoInsert)
+        self.presets.setCompleter(None)
+        self.presets.addItems([str(i) for i in range(1, 11)])
+        self.presets.setCurrentIndex(-1)
+        self.ratio = self.presets.lineEdit()
+        self.ratio.setPlaceholderText("×")
+        self.ratio_label = add("每单倍数", self.presets)
         self.margin = choice("保证金模式", MARGINS)
         self.scope = choice("合约范围", SCOPES)
         self.instruments = QLineEdit()
@@ -65,12 +74,12 @@ class CopyForm(QWidget):
         fixed = self.mode.currentData() == "fixed_amount"
         custom = self.scope.currentData() == "custom"
         for field, active in ((self.fixed, fixed), (self.fixed_label, fixed),
-                              (self.ratio, not fixed), (self.ratio_label, not fixed),
+                              (self.presets, not fixed), (self.ratio_label, not fixed),
                               (self.instruments, custom), (self.instruments_label, custom)):
             field.setVisible(active)
         hints = []
         if not fixed:
-            hints.append("倍数乘以带单员订单价值，0.5 表示一半。")
+            hints.append("按订单价值计算，0.5 表示一半。上限 10×，受 OKX 限制，杠杆由交易所管理。")
         if self.margin.currentData() != "isolated":
             hints.append("可能使用全仓保证金。")
         if not custom:
@@ -81,6 +90,7 @@ class CopyForm(QWidget):
         self.hint.setVisible(bool(hints))
 
     def clear(self):
+        self.presets.setCurrentIndex(-1)
         for field in (self.fixed, self.ratio, self.total, self.stop, self.instruments, self.take, self.loss):
             field.clear()
         for combo in (self.mode, self.margin, self.scope, self.on_stop):
@@ -131,6 +141,8 @@ def limit_summary(limits):
 
     def show(key, *, pct=False):
         value = number(limits.get(key))
+        if key == "maxCopyRatio" and value is not None:
+            value = min(value, Decimal("10"))
         return "—" if value is None else format((value * (100 if pct else 1)).normalize(), "f")
 
     t = i18n.translate

@@ -369,6 +369,11 @@ def verify_events(ui, app):
         render.assert_called_once()
         assert ui._snapshot_time == previous
     assert not ui._preflight_issue(ui._collect_config()), ui._preflight_issue(ui._collect_config())
+    assert ui.multiplier_box.count() == 10 and ui._cfg["copy_multiplier"] == 1
+    ui.multiplier_box.setCurrentIndex(9)
+    assert ui._collect_config()["copy_multiplier"] == 10
+    assert ui._preflight_issue(ui._collect_config())
+    ui.multiplier_box.setCurrentIndex(0)
     with patch.object(ui, "_confirm_start", return_value=False) as confirm:
         ui.toggle_follow()
         confirm.assert_called_once()
@@ -378,11 +383,13 @@ def verify_events(ui, app):
     with patch.object(ui, "_confirm_start", return_value=True):
         ui.toggle_follow()
         assert ui.following and not ui._inputs["signal_max_age_s"].isEnabled()
+        assert not ui.multiplier_box.isEnabled()
         with patch.object(ui, "run_once") as sync:
             ui.force_refresh()
             sync.assert_not_called()
     ui.stop_polling()
     assert not ui.following and not ui.running.is_set()
+    assert ui.multiplier_box.isEnabled()
 
 
 def verify_frame(ui, app):

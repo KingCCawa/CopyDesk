@@ -198,6 +198,8 @@ class Plan:
             raise ValueError(f"总额度须为 {low}–{maximum} USDT，总止损不能超过总额度")
         if self.mode == "ratio_copy":
             lower, upper = (positive(limits.get(k)) for k in ("minCopyRatio", "maxCopyRatio"))
+            if not existing:
+                upper = min(upper, Decimal("10"))
             if not lower <= size <= upper:
                 raise ValueError(f"跟单倍数须为 {lower}–{upper}×")
             payload["copyRatio"] = self.amount

@@ -59,7 +59,8 @@ class PendingOrder:
 from risk.limits import Limits
 from core.entry_window import eligible_lots, fresh
 from core.exit_basis import ExitBasis
-from core.sizing import target_position
+from core.sizing import target_position, entry_step
+from risk.capacity import fit_entry
 from core.orders import EntryJournal, OrderLifecycle
 from simulation.broker import MemoryBroker
 
@@ -649,8 +650,11 @@ class CopyEngine(OrderLifecycle):
         # 他的均价的幅度会全部变成数量偏差，界面上显示的应开数量就不是
         # 实盘真正会下的数量，等于让排查页骗人。
         base = self.lead_wallet if self.lead_wallet > 0 else self.rule.lead_balance
-        _, qty_precision = self.executor.binance.get_symbol_precision(symbol)
-        qty_step = 10.0 ** (-qty_precision) if qty_precision >= 0 else 1e-8
+        try:
+            qty_step = entry_step(self.executor.binance, symbol)
+        except Exception:
+            self.log.warning("%s 数量步进未核实，本笔不开", symbol)
+            return False
         lead_qty = (notional / signal) if signal > 0 else float(f.qty)
         live = float((getattr(self, "_live_marks", {}) or {}).get(symbol, 0.0) or 0.0)
         t = target_position(notional, lead_qty, f.side, base,
@@ -679,8 +683,11 @@ class CopyEngine(OrderLifecycle):
                                       max(0.0, target_qty - book), limit,
                                       positions)
         qty = self.executor.binance.format_quantity(symbol, gap_qty)
+        if qty > gap_qty or not isfinite(qty):
+            self.log.warning("%s 委托数量精度异常，本笔不开", symbol)
+            return False
         if qty <= 0:
-            if book > 0:
+            if book >= target_qty and book > 0:
                 self.log.info("%s 已按事件跟满 %.6f 张，不重复挂单",
                               symbol, book)
                 return True
@@ -713,6 +720,11 @@ class CopyEngine(OrderLifecycle):
                            msg)
             self.margin_blocked = msg
             return False
+        # Applying leverage/margin mode can change the collateral on an existing position.
+        if have and not isinstance(self.executor.binance, MemoryBroker):
+            qty = self._fit_to_budget(symbol, f.side, qty, limit)
+            if qty <= 0:
+                return False
         client_id = (ORDER_TAG + ("hist_" if historical else "")
                      + symbol.lower()[:8] + "_" + uuid.uuid4().hex[:10])
         if not self._may_enter():
@@ -759,6 +771,7 @@ class CopyEngine(OrderLifecycle):
         self._record({"type": "ENTRY", "symbol": symbol,
                              "side": f.side, "qty": qty, "limit": limit,
                              "signal": signal, "leverage": leverage,
+                             "copy_multiplier": self.rule.copy_multiplier, "target_qty": target_qty,
                              "price_mode": mode, "historical": historical,
                              "lead_notional": round(notional, 2),
                              "notional_ratio": round(ratio, 6)})
@@ -826,47 +839,17 @@ class CopyEngine(OrderLifecycle):
         return total
 
     def _fit_to_budget(self, symbol: str, side: str, qty: float,
-                       price: float, positions: list | None = None) -> float:
-        """Apply notional limits in both modes, then the isolated margin budget."""
+                       price: float, positions: list | None = None, *, market=False) -> float:
+        """Check new entries only. Never cap a risk-reducing exit."""
+        if qty <= 0:
+            return 0.0
         try:
-            qty = self.limits.fit(self, symbol, qty, price, positions)
+            if positions is None:
+                positions = self.executor.binance.get_positions()
+            return fit_entry(self, symbol, qty, price, positions, market=market)
         except Exception as exc:
-            self.log.error("无法核实敞口，拒绝新增委托 %s", type(exc).__name__)
-            return 0
-        if str(getattr(self.rule, "margin_type", "")).upper() == "CROSSED":
-            return qty
-        budget = float(getattr(self, "margin_budget", 0.0) or 0.0)
-        if budget <= 0 or qty <= 0 or price <= 0:
-            return qty
-        lev = max(1, int(self.rule.leverage or 1))
-        try:
-            used = self.margin_used(positions, strict=True)
-        except Exception as e:
-            self.log.error("%s 读不到持仓，无法确认逐仓预算，本笔不开：%s",
-                           symbol, e)
+            self.log.error("%s 无法核实保证金或交易规则，本笔不开 (%s)", symbol, type(exc).__name__)
             return 0.0
-        # 已实现亏损要从额度里扣：爆一次就把这一份亏掉了，
-        # 不扣的话「仓位消失 → 预算回满」，投 100 能连亏三次 300。
-        lost = max(0.0, float(getattr(self, "realized_loss", 0.0) or 0.0))
-        room = budget - used - lost
-        need = qty * price / lev
-        if need <= room + 1e-9:
-            return qty
-        if room <= 1e-9:
-            self.log.warning(
-                "%s 逐仓预算已用尽（预算 %.2f / 已占 %.2f / 已实现亏损 %.2f），"
-                "本笔不开", symbol, budget, used, lost)
-            return 0.0
-        try:
-            step = 10.0 ** (-self.executor.binance.get_symbol_precision(symbol)[1])
-        except Exception:
-            step = 1e-8
-        fit = floor(room * lev / price / step) * step
-        self.log.warning(
-            "%s 逐仓预算不足：本笔需 %.2f U、只剩 %.2f U，"
-            "数量 %.6f → %.6f（仓位按预算缩减，不是等比目标）",
-            symbol, need, room, qty, fit)
-        return fit
 
     def loss_used(self, positions: list | None = None) -> float:
         """本交易员累计亏损（已实现 + 浮动，只算托管份额）。
@@ -1299,10 +1282,9 @@ class CopyEngine(OrderLifecycle):
             avg = notional / qty
             try:
                 tick = self.executor.price_step_of(symbol)
-                _, qp = self.executor.binance.get_symbol_precision(symbol)
+                step = entry_step(self.executor.binance, symbol)
             except Exception:
                 continue
-            step = 10.0 ** (-qp)
             if tick <= 0 or step <= 0:
                 continue
             t = target_position(notional, qty, side, base,
@@ -1397,8 +1379,11 @@ class CopyEngine(OrderLifecycle):
         except Exception:
             return False, "无法确认杠杆"
         fit = self._fit_to_budget(symbol, side, remaining,
-                                  float(p.limit or 0) or 1.0)
-        fit = base.format_quantity(symbol, fit)
+                                  float(p.limit or 0), market=True)
+        formatted = base.format_quantity(symbol, fit)
+        if formatted > fit or not isfinite(formatted):
+            return False, "追单数量精度异常"
+        fit = formatted
         if fit <= 0:
 
             return False, f"{symbol} 逐仓预算不足，追单会超配，已取消"

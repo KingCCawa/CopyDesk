@@ -24,6 +24,9 @@ PAGES = (
     ("okx-settings",
      "核对状态后可载入现有设置。倍数 0.5 表示订单价值的一半，单笔止盈止损按百分数填写。总额度不保证最大亏损。",
      "Check status to load current settings. A multiplier of 0.5 means half the order value. Enter targets and stops as percentages. The budget does not cap losses."),
+    ("binance-multiplier",
+     "币安跟单倍数放大等比仓位。图中资金 100 USDT，5 倍跟单在 2 倍杠杆下预计需要 225 USDT。实际下单会缩量或跳过。",
+     "Binance scales the proportional target. Here, 5× copying at 2× leverage needs an estimated 225 USDT against 100 USDT of capital. Entries are reduced or skipped."),
 )
 
 
@@ -68,6 +71,7 @@ class Guide(QDialog):
         self.tabs.addTab("Binance")
         self.tabs.addTab("OKX")
         self.tabs.addTab("")
+        self.tabs.addTab("")
         self.tabs.setCurrentIndex(market)
         tools.addWidget(self.tabs)
         tools.addStretch()
@@ -109,6 +113,7 @@ class Guide(QDialog):
     def localize(self, language):
         self.english = language == "en"
         self.tabs.setTabText(2, self._text("OKX 跟单", "OKX settings"))
+        self.tabs.setTabText(3, self._text("币安倍数", "Binance sizing"))
         self.title.setText(self._text("离线使用指南", "Offline guide"))
         self.folder_btn.setText(self._text("打开数据目录", "Data folder"))
         self.copy.setText(self._text("复制版本信息", "Copy system info"))

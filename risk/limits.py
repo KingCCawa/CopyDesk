@@ -1,6 +1,6 @@
 """Pre-trade limits in quote currency. Zero disables an optional cap."""
 from dataclasses import dataclass
-from math import floor, isfinite
+from math import isfinite
 
 
 @dataclass(frozen=True)
@@ -40,5 +40,5 @@ class Limits:
         room = min(self.total - sum(used.values()) if self.total else float("inf"),
                    self.per_symbol - used.get(symbol, 0) if self.per_symbol else float("inf"))
         price = max(price, float(engine._live_marks.get(symbol, 0)))
-        step = 10 ** (-broker.get_symbol_precision(symbol)[1])
-        return min(quantity, max(0, floor(room / price / step) * step))
+        from core.sizing import entry_step, floor_step
+        return min(quantity, floor_step(max(0, room / price), entry_step(broker, symbol)))

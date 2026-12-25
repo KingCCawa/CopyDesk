@@ -6,7 +6,7 @@ from pnl_tracker import snapshot as pnl_snapshot
 from pnl_tracker import trades_from_actions
 from risk.limits import Limits
 from math import isfinite
-from core.sizing import basis_of
+from core.sizing import basis_of, entry_step, parse_multiplier
 from core.reconciliation import capture_positions
 import json
 import time
@@ -188,6 +188,7 @@ class ExecutionMixin:
         self.rule.slippage_tol_pct = cfg["slippage_tol_pct"]
         self.rule.better_price_enabled = cfg["better_price_enabled"]
         self.rule.rebalance = bool(cfg.get("rebalance", True))
+        self.rule.copy_multiplier = parse_multiplier(cfg.get("copy_multiplier", 1))
         try:
             self.rule.leverage = min(125, max(1, int(float(cfg.get("leverage") or 20))))
         except (TypeError, ValueError):
@@ -500,9 +501,9 @@ class ExecutionMixin:
         if symbol not in self._sim_ticks:
             try:
                 tick = self.executor.price_step_of(symbol)
-                _, decimals = self.broker.get_symbol_precision(symbol)
-                if tick > 0 and decimals >= 0:
-                    self._sim_ticks[symbol] = (tick, 10.0 ** (-decimals))
+                step = entry_step(self.broker, symbol)
+                if tick > 0 and step > 0:
+                    self._sim_ticks[symbol] = (tick, step)
             except Exception:
                 pass
         return self._sim_ticks.get(symbol, (0, 0))

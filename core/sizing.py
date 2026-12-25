@@ -1,5 +1,38 @@
-from math import floor
+from decimal import Decimal
+from math import isfinite
 from feed import Rule, entry_limit_price
+
+_MULTIPLIERS = tuple(str(i) for i in range(1, 11))
+
+
+def parse_multiplier(value):
+    if str(value) not in _MULTIPLIERS:
+        raise ValueError("跟单倍数必须为 1 到 10 的整数")
+    return int(value)
+
+
+def entry_step(broker, symbol):
+    if hasattr(broker, "entry_filters"):
+        return broker.entry_filters(symbol)[0]
+    return 10.0 ** (-broker.get_symbol_precision(symbol)[1])
+
+
+def floor_step(quantity, step):
+    q, s = Decimal(str(quantity)), Decimal(str(step))
+    return float((q // s) * s)
+
+
+def exposure_preview(snapshot, equity, multiplier, leverage):
+    """Estimate the entire reference portfolio at entry prices, independent of current fills."""
+    if not snapshot or not snapshot.get("totals"):
+        return None
+    wallet = float(snapshot["wallet"])
+    legs = [float(row["notional"]) for row in snapshot["totals"].values() if row.get("qty", 0) > 0]
+    if not legs or not all(isfinite(v) and v > 0 for v in (wallet, equity, leverage, *legs)):
+        return None
+    gross = sum(legs) / wallet * parse_multiplier(multiplier)
+    return gross, gross * equity / leverage
+
 
 def target_position(notional: float, qty: float, side: str, wallet: float,
                     equity: float, tick: float, step: float,
@@ -32,10 +65,13 @@ def target_position(notional: float, qty: float, side: str, wallet: float,
              if avg > 0 else 0.0)
     # 占比（带单员名义 ÷ 带单员钱包）只用于展示杠杆
     ratio = notional / wallet if wallet > 0 else 0.0
-    # 份额用「数量 × 资金缩放」，与限价无关
-    scale = equity / wallet if wallet > 0 else 0.0
-    target_qty = (floor(qty * scale / step) * step
-                  if qty > 0 and step > 0 else 0.0)
+    # Scale once, before flooring. Never multiply collateral, P&L or a closing ratio.
+    multiple = parse_multiplier(getattr(rule, "copy_multiplier", 1))
+    target_qty = 0.0
+    if all(isfinite(v) and v > 0 for v in (wallet, equity, qty, step)):
+        units = (Decimal(str(qty)) * Decimal(str(equity)) * multiple
+                 / Decimal(str(wallet)))
+        target_qty = floor_step(units, step)
     target_notional = target_qty * limit
     return {"avg": avg, "limit": limit, "ratio": ratio,
             "target_notional": target_notional, "target_qty": target_qty}

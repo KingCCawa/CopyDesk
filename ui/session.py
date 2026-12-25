@@ -3,6 +3,7 @@ import time
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QPushButton,
                                QVBoxLayout, QGridLayout)
+import i18n
 from ui.widgets import MODE_SHORT, card, label, repolish
 
 
@@ -11,13 +12,14 @@ class StartReview(QDialog):
     def __init__(self, app, cfg):
         super().__init__(app)
         mode = cfg["mode"]
-        self.setWindowTitle("启动前核对")
+        t = i18n.translate
+        self.setWindowTitle(t("启动前核对"))
         self.setMinimumWidth(460)
         self.setMaximumWidth(540)
         body = QVBoxLayout(self)
         body.setContentsMargins(24, 22, 24, 22)
         body.setSpacing(16)
-        title = label("确认启动" + MODE_SHORT[mode] + "跟单", "pageTitle")
+        title = label(t("确认启动" + MODE_SHORT[mode] + "跟单"), "pageTitle")
         if mode == "live":
             title.setProperty("state", "danger")
         body.addWidget(title)
@@ -37,6 +39,7 @@ class StartReview(QDialog):
             ("带单员 ID", cfg["portfolio_id"]),
             ("执行环境", MODE_SHORT[mode] + "  ·  " + mode),
             ("本轮资金基数", f"{app.rule.my_equity:,.2f} USDT"),
+            ("跟单倍数", f"{cfg['copy_multiplier']} ×"),
             ("下单杠杆", f"{cfg['leverage']} ×"),
             ("入场方式", f"{policy}  {offset:.2%}"),
             ("单品种名义上限", cap(limits.per_symbol)),
@@ -54,17 +57,24 @@ class StartReview(QDialog):
             grid.addWidget(val, row, 1)
         warning = {"live": "将使用真实资金下单。", "testnet": "将向测试网提交委托。",
                    "dry-run": "只在本机模拟撮合。"}[mode]
+        if cfg["copy_multiplier"] > 1:
+            alert = label(i18n.translate("倍数会放大开仓和补差目标，保证金不足时缩量或跳过。已有挂单不会自动调整。"), "help")
+            alert.setWordWrap(True)
+            alert.setProperty("state", "danger")
+            body.addWidget(alert)
+        warnings = [t(warning)]
         if app.engine.follow_history_positions:
-            warning += "首次同步可能跟随有效期内的未平仓位。"
+            warnings.append(t("首次同步可能跟随有效期内的未平仓位。"))
         if app.engine.risk_locked or app.engine._liq_blocked:
-            warning += "本次确认会解除已有风控锁。"
+            warnings.append(t("本次确认会解除已有风控锁。"))
         if app.engine.journal.deferred:
-            warning += f"有 {len(app.engine.journal.deferred)} 笔平仓待处理，恢复跟单后将重新核实并执行。"
+            warnings.append(f"{len(app.engine.journal.deferred)} " + t("笔平仓待处理，恢复跟单后将重新核实并执行。"))
         if app.engine.journal.residuals:
-            warning += "有未平余量。恢复跟单后，符合条件的全平余量会自动补平一次。"
+            warnings.append(t("有未平余量。恢复跟单后，符合条件的全平余量会自动补平一次。"))
         if app.engine.protective_stops:
-            warning += "止损品种暂停加仓。减仓前会撤销止损，剩余仓位需重新设置保护。"
-        note = QLabel(warning + "停止跟单后，已有仓位和挂单仍可能保留。")
+            warnings.append(t("止损品种暂停加仓。减仓前会撤销止损，剩余仓位需重新设置保护。"))
+        warnings.append(t("停止跟单后，已有仓位和挂单仍可能保留。"))
+        note = QLabel(" ".join(warnings))
         note.setWordWrap(True)
         body.addWidget(note)
         actions = QHBoxLayout()
@@ -80,6 +90,7 @@ class StartReview(QDialog):
         body.addLayout(actions)
         cancel.setDefault(True)
         cancel.setFocus()
+        i18n.apply_widget(self)
 
 
 class SessionMixin:
@@ -105,7 +116,7 @@ class SessionMixin:
         self._set_poll_button(self.running.is_set())
         for name in ("mode_box", "edit_key", "edit_secret", "edit_pid", "apply_lead_btn", "pick_lead_btn", "probe_env",
                      "connect_btn", "cb_better", "edit_improve", "edit_slip",
-                     "edit_leverage", "edit_liq_guard", "cb_rebalance"):
+                     "edit_leverage", "multiplier_box", "edit_liq_guard", "cb_rebalance"):
             control = getattr(self, name, None)
             if control is not None:
                 control.setEnabled(not on)
@@ -131,6 +142,8 @@ class SessionMixin:
             return "开仓信号有效期已变动，请先保存风控限制。"
         if not cfg or cfg != self._cfg:
             return "参数有变更，请先保存并等待下一轮同步。"
+        if cfg["copy_multiplier"] != self.rule.copy_multiplier:
+            return "跟单倍数有变更，请保存并重新同步。"
         if not self._account_matches():
             return "账户未同步，请确认执行环境。"
         if (self._snapshot_pid != cfg["portfolio_id"] or
@@ -207,6 +220,7 @@ class SessionMixin:
             elapsed = f"{age} 秒" if age < 60 else f"{age//60} 分钟"
             text = ("数据过期 · " if stale else "同步于 ") + elapsed + "前"
             state = "danger" if stale else "idle"
+        text = i18n.translate(text)
         if self.sync_age.text() != text:
             self.sync_age.setText(text)
         if self.sync_age.property("state") != state:
