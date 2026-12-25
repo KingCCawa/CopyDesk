@@ -912,6 +912,7 @@ class CopyEngine(OrderLifecycle):
             except Exception as e:
                 self.log.warning("亏损止损：读持仓失败，本轮跳过：%s", e)
                 return []
+        self.observe_inventory(positions)
         used = self.loss_used(positions)
         if used < budget * pct / 100.0:
             return []
@@ -924,12 +925,10 @@ class CopyEngine(OrderLifecycle):
                 continue
             acct = abs(float(p.get("quantity") or 0))
             book = self.managed_book(symbol, side)
-            if symbol in self.pending or symbol in self.journal.active or symbol in self.journal.residuals:
-                continue
             managed = min(acct, book)
             if managed <= 0:
                 continue
-            qty = self.submit_exit(symbol, side, managed, "guard")
+            qty = self.guard_exit(symbol, side, positions)
             if not qty:
                 continue
             self._record({"type": "LIQ_GUARD", "symbol": symbol, "side": side,
@@ -974,6 +973,7 @@ class CopyEngine(OrderLifecycle):
             except Exception as e:
                 self.log.warning("爆仓保护：读持仓失败，本轮跳过：%s", e)
                 return []
+        self.observe_inventory(positions)
         marks = marks or {}
         killed: list[str] = []
         for p in positions or []:
@@ -1007,10 +1007,8 @@ class CopyEngine(OrderLifecycle):
             # 只平托管的那一份，用户的仓位留着
             self.lock_risk()
             # lock_risk cancels entries. Re-read the settled book before sizing an exit.
-            if symbol in self.pending or symbol in self.journal.active or symbol in self.journal.residuals:
-                continue
             managed = min(acct, self.managed_book(symbol, side))
-            qty = self.submit_exit(symbol, side, managed, "guard")
+            qty = self.guard_exit(symbol, side, positions)
             if not qty:
                 continue
             self._record({"type": "LIQ_GUARD", "symbol": symbol, "side": side,
@@ -1167,6 +1165,8 @@ class CopyEngine(OrderLifecycle):
         # 能平的上限 = min(账本, 账户同向持仓)。方向不符就不动手：
         # 账户是空头而账本记多头时平仓会变成反向开仓。
         managed = 0.0
+        if not self.stop_outstanding(symbol):
+            self.cap_managed(symbol, f.side, acct_qty if acct_side == f.side else 0.0)
         if (book_before > 0 and acct_qty > 0
                 and (not acct_side or acct_side == f.side)):
             managed = min(self.managed_book(symbol, f.side), acct_qty)
@@ -1186,7 +1186,8 @@ class CopyEngine(OrderLifecycle):
                     "仅撤单；账本保持不变", symbol, ratio * 100, step)
         has_position = target > 0 and not skip_tiny
         if has_position:
-            executed = self.submit_exit(symbol, f.side, target, "follow", f.key, ratio)
+            executed = self.submit_exit(symbol, f.side, target, "follow", f.key, ratio,
+                                        account_qty=acct_qty)
             if not executed:
                 return False
             target = executed
@@ -1471,7 +1472,7 @@ class CopyEngine(OrderLifecycle):
             target = floor(have * max(0.0, ratio) / step) * step
         if target <= 0:
             return False, "平仓数量不足最小步进"
-        executed = self.submit_exit(symbol, side, target, "manual")
+        executed = self.submit_exit(symbol, side, target, "manual", account_qty=acct)
         if not executed:
             return False, f"{symbol} 平仓未确认成交，请核对订单状态"
         target = executed
@@ -1679,6 +1680,11 @@ class CopyEngine(OrderLifecycle):
         # rebuild_from_exchange 认回来，接着又被撤掉，pending 和交易所
         # 就会一直对不上（每轮认回一次、撤一次）。
         self._drain_cancel_retry()
+        if self.journal.active or self.journal.residuals:
+            try:
+                self.read_inventory()
+            except (ConnectionError, TimeoutError, ValueError):
+                self.log.warning("持仓未确认，旧余量已暂停自动补平")
         self.recover_entries()
         self.orders_ready = self.rebuild_from_exchange()
         if self.protective_stops:

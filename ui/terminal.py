@@ -125,6 +125,8 @@ class Terminal:
         uncertain = sum(row["status"] != "已挂单" for row in stops.values())
         if engine.risk_locked:
             status = "风控锁定"
+        elif any(row.get("inactive") for row in stops.values()):
+            status = "止损失效 · 暂停加仓"
         elif engine.journal.active or uncertain:
             status = "委托待核实"
         elif engine.journal.deferred or residuals:

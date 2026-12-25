@@ -218,6 +218,9 @@ class BinanceService:
                         "code": body.get("code"),
                         "msg": str(body.get("msg") or "")[:160],
                     }
+                    if (endpoint == _ALGO and method == "GET" and resp.status_code == 400
+                            and body.get("code") == -2013):
+                        return body
                     if (endpoint == _ALGO and method == "POST"
                             and resp.status_code in (400, 401, 403)
                             and body.get("code") in _STOP_REJECTIONS):
@@ -538,7 +541,11 @@ class BinanceService:
 
     def place_protective_stop(self, symbol: str, position_side: str, quantity: float,
                               stop_price: float, client_id: str) -> Optional[Dict]:
-        """Only raise ValueError before submission. An ambiguous write needs a lookup."""
+        submit = self.prepare_protective_stop(symbol, position_side, quantity, stop_price, client_id)
+        return submit()
+
+    def prepare_protective_stop(self, symbol, position_side, quantity, stop_price, client_id):
+        """Run read-only checks before recording any possibly transmitted intent."""
         _stop_ref(symbol, client_id)
         if position_side not in ("LONG", "SHORT"):
             raise ValueError("无法核实持仓方向")
@@ -562,19 +569,34 @@ class BinanceService:
             params["positionSide"] = position_side
         else:
             params["reduceOnly"] = "true"
-        try:
-            row = self._request("POST", _ALGO, params, signed=True)
-            if isinstance(row, dict) and row.get("code") in _STOP_REJECTIONS:
-                return row
-            order = _stop_receipt(row, symbol, client_id)
-            if (order and order["side"] == side
-                    and order["positionSide"] == (position_side if dual else "BOTH")
-                    and _decimal(order["quantity"]) == qty
-                    and _decimal(order["triggerPrice"]) == trigger):
-                return order
-        except Exception as exc:
-            logger.warning("止损回执未知 %s %s", symbol, type(exc).__name__)
-        return None
+        def submit():
+            try:
+                row = self._request("POST", _ALGO, params, signed=True)
+                if isinstance(row, dict) and row.get("code") in _STOP_REJECTIONS:
+                    return row
+                order = _stop_receipt(row, symbol, client_id)
+                if (order and order["side"] == side
+                        and order["positionSide"] == (position_side if dual else "BOTH")
+                        and _decimal(order["quantity"]) == qty
+                        and _decimal(order["triggerPrice"]) == trigger):
+                    return order
+            except Exception as exc:
+                logger.warning("止损回执未知 %s %s", symbol, type(exc).__name__)
+            return None
+
+        return submit
+
+    def confirm_stop_absent(self, symbol, client_id):
+        """For explicit recovery only. Never infer absence from a failed GET."""
+        _stop_ref(symbol, client_id)
+        def missing():
+            row = self._request("GET", _ALGO, {"clientAlgoId": client_id}, signed=True)
+            return isinstance(row, dict) and row.get("code") == -2013 and "algoId" not in row
+
+        if not missing():
+            return False
+        orders = self._request("GET", "/fapi/v1/openAlgoOrders", {"symbol": symbol}, signed=True)
+        return orders == [] and missing()
 
     def query_protective_stop(self, symbol: str, client_id: str) -> Optional[Dict]:
         _stop_ref(symbol, client_id)

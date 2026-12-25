@@ -377,7 +377,7 @@ class ExecutionMixin:
         # 持仓只读一次：引擎线程读，界面线程（仓位管理）直接用这份快照。
         # 界面线程里再调一次 get_positions() 就是一次签名 REST，会把界面卡住。
         try:
-            positions = self.broker.get_positions() or []
+            positions = self.engine.read_inventory()
         except Exception:
             return {"error": "无法确认当前持仓，显示数据可能已过期"}
         rows = self._fills_table_rows(fills, base, positions, marks=marks)

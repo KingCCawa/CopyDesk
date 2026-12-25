@@ -74,9 +74,13 @@ class Monitor:
         self.update_stream(app.broker if listen else None)
         session = (app._broker_epoch, app._generation, app._cfg) if listen else None
         if not watch:
-            if listen and notified:
+            if active and engine.journal.residuals:
+                positions = engine.read_inventory()
+                if listen and notified:
+                    self.publish_positions(positions, session)
+            elif listen and notified:
                 # Monitoring alone must not invoke order recovery, cancellations or guards.
-                self.publish_positions(app.broker.get_positions(), session)
+                self.publish_positions(engine.read_inventory(), session)
             self.status = "模拟盘" if not active else "未启用"
             return
         if engine.journal.active:
@@ -91,7 +95,7 @@ class Monitor:
             engine.cancel_risk_orders()
             if engine.journal.residuals and engine.orders_ready:
                 engine.repair_exits(follow=False)
-        positions = app.broker.get_positions()
+        positions = engine.read_inventory()
         if engine.rule.margin_type.upper() == "ISOLATED":
             killed = engine.guard_liquidation(positions)
         else:

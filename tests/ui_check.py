@@ -197,6 +197,22 @@ def verify_ui(ui, app):
         ui.terminal.refresh(ui)
         assert ui.terminal.values[3].text() == "2" and not ui.terminal.resolve.isHidden()
         assert "风控余量 0.1" in ui.terminal.order_ids.text()
+        ui.engine.journal.stops["BTCUSDT"].update(status="保护失效（EXPIRED）", inactive=True)
+        ui.terminal.refresh(ui)
+        assert "止损失效" in ui.terminal.values[1].text()
+        assert "EXPIRED" in ui.terminal.order_ids.text()
+        from ui.protective_stop import choose_stop
+        from PySide6.QtWidgets import QDialog, QPushButton
+
+        def review_dialog(dialog):
+            buttons = {b.text(): b for b in dialog.findChildren(QPushButton)}
+            assert not buttons["撤销止损…"].isEnabled()
+            assert not buttons["确认解除限制…"].isHidden()
+            buttons["确认解除限制…"].click()
+            return dialog.result()
+
+        with patch.object(QDialog, "exec", review_dialog):
+            assert choose_stop(ui, "测试网", journal.stops, "BTCUSDT") == ("BTCUSDT", "review")
         ui.engine.journal.stops.clear()
         ui.engine.journal.residuals.clear()
         ui.terminal.refresh(ui)

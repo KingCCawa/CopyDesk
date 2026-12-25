@@ -141,3 +141,14 @@ class ProtectiveTransportTests(TestCase):
             self.assertEqual(args, ("POST", DEMO + ALGO))
             self.assertFalse(kwargs["allow_redirects"])
             self.assertEqual(kwargs["attempts"], 1)
+
+    def test_orphan_needs_two_explicit_misses_and_empty_open_orders(self):
+        missing = dict(code=-2013)
+        for results in ([None], [dict(code=-2015)], [missing, None], [missing, [receipt()]],
+                        [missing, [], receipt()], [missing, [], None]):
+            self.request.side_effect = results
+            self.assertFalse(self.api.confirm_stop_absent(SYMBOL, CID))
+        self.request.side_effect = [missing, [], missing]
+        self.assertTrue(self.api.confirm_stop_absent(SYMBOL, CID))
+        self.request.assert_any_call("GET", "/fapi/v1/openAlgoOrders", {"symbol": SYMBOL}, signed=True)
+        self.assertTrue(all(c.args[0] == "GET" for c in self.request.call_args_list))

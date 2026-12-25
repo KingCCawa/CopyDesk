@@ -28,8 +28,15 @@ def choose_stop(parent, mode, records, selected):
     details.setTextInteractionFlags(Qt.TextSelectableByMouse)
     layout.addWidget(details)
 
+    review = QPushButton()
+    remove = QPushButton("撤销止损…")
+
     def update(symbol):
         order = records[symbol]
+        inactive = order.get("inactive", False)
+        review.setVisible(inactive or (order["status"] == "待核实" and not order.get("observed")))
+        review.setText("确认解除限制…" if inactive else "核实未提交…")
+        remove.setEnabled(not inactive)
         direction = {"LONG": "多仓", "SHORT": "空仓"}.get(order["side"], "方向待核实")
         details.setText(f"{direction}   ·   {order['qty']} 张   ·   触发价 {order['price']}\n"
                         f"本地状态   {order['status']}\n客户单号   {order['cid']}")
@@ -42,7 +49,8 @@ def choose_stop(parent, mode, records, selected):
     actions = QHBoxLayout()
     query = QPushButton("查询状态")
     query.setDefault(True)
-    remove = QPushButton("撤销止损…")
+    review.setAutoDefault(False)
+    review.clicked.connect(lambda: dialog.done(3))
     remove.setAutoDefault(False)
     close = QPushButton("关闭")
     query.clicked.connect(dialog.accept)
@@ -50,11 +58,12 @@ def choose_stop(parent, mode, records, selected):
     close.clicked.connect(dialog.reject)
     actions.addWidget(query)
     actions.addWidget(remove)
+    actions.addWidget(review)
     actions.addStretch()
     actions.addWidget(close)
     layout.addLayout(actions)
     result = dialog.exec()
-    return (picker.currentText(), result == 2) if result else None
+    return (picker.currentText(), "review" if result == 3 else result == 2) if result else None
 
 
 class StopControls:
@@ -76,7 +85,7 @@ class StopControls:
         if not symbol:
             self.statusBar().showMessage("请先选中要保护的持仓", 5000)
             return
-        if symbol in self.engine.protective_stops:
+        if self.engine.stop_outstanding(symbol):
             self._manage_stops(selected=symbol)
             return
         scope = self._close_scope(symbol)
@@ -106,7 +115,7 @@ class StopControls:
             return
 
         def send():
-            if self._close_scope(symbol) != scope or symbol in self.engine.protective_stops:
+            if self._close_scope(symbol) != scope or self.engine.stop_outstanding(symbol):
                 return False, f"{symbol} 持仓或委托已变化，请重新核对"
             return self.engine.arm_stop(symbol, scope.side, qty, price)
 
@@ -127,6 +136,20 @@ class StopControls:
             return
         symbol, remove = choice
         record = records[symbol]
+        if remove == "review":
+            acknowledge = bool(record.get("inactive"))
+            warning = ("确认解除加仓限制后，若跟单仍在运行，后续可能在没有止损的情况下加仓。"
+                       if acknowledge else
+                       "请先在币安核对条件单、历史成交和持仓。仅在确认这笔止损从未提交时继续。"
+                       "程序将再次查询，不会发单。核实后仍暂停加仓。")
+            if QMessageBox.question(
+                    self, "核对止损记录", f"币安{mode} · {symbol} · {record['cid']}\n{warning}",
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                return
+            self._manual_async(
+                lambda: self.engine.review_stop(symbol, record["cid"], acknowledge=acknowledge),
+                f"核对 {symbol} 止损限制", epoch=epoch, read_only=True)
+            return
         if remove and QMessageBox.question(
                 self, "确认撤销止损",
                 f"币安{mode} · {symbol} {record['side']} · {record['qty']} 张\n"

@@ -83,7 +83,7 @@ class OperationsMixin(StopControls):
             managed -= pending.qty
         return _CloseScope(symbol, side, quantity, max(0.0, round(managed, 12)),
                            str(pending.order_id) if pending else "",
-                           self.engine.protective_stops.get(symbol, {}).get("cid", ""))
+                           self.engine.protective_stops[symbol]["cid"] if self.engine.stop_outstanding(symbol) else "")
 
     def _execute_close(self, scope, quantity, *, allow_unmanaged):
         # Recheck under the worker's monitor lock. A managed-only click must
