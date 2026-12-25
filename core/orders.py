@@ -1,6 +1,7 @@
 """Write-ahead intents for entries and exits, including recovery by client order ID."""
 from dataclasses import asdict
 import uuid
+from core.protection import Protection
 import json
 import time
 from math import floor, isfinite
@@ -12,6 +13,26 @@ class EntryJournal:
         self.active = json.loads(store.get("entry_intents_v1", "{}")) if store else {}
         self.manual = json.loads(store.get("manual_exits_v1", "{}")) if store else {}
         self.deferred = json.loads(store.get("deferred_closes_v1", "{}")) if store else {}
+
+        self.residuals = json.loads(store.get("residuals_v1", "{}")) if store else {}
+        self.stops = json.loads(store.get("stops_v1", "{}")) if store else {}
+
+    def update(self, name, symbol, row):
+        records = getattr(self, name)
+        if records.get(symbol) == row:
+            return
+        revised = records.copy()
+        if row is None:
+            revised.pop(symbol, None)
+        else:
+            revised[symbol] = row
+        if self.store:
+            self.store.set(name + "_v1", json.dumps(revised, ensure_ascii=False))
+        setattr(self, name, revised)
+
+    @property
+    def protected(self):
+        return bool(self.stops or self.residuals)
 
     def defer(self, fill, ratio):
         # The public history may have rolled past this event when the entry settles.
@@ -29,7 +50,7 @@ class EntryJournal:
             self.store.set("deferred_closes_v1", json.dumps(self.deferred))
 
     def awaiting_close(self, symbol):
-        return any(row["fill"]["symbol"] == symbol for row in self.deferred.values())
+        return symbol in self.residuals or any(row["fill"]["symbol"] == symbol for row in self.deferred.values())
 
     def save_manual(self):
         if self.store:
@@ -47,9 +68,9 @@ class EntryJournal:
             self.manual.pop(key, None)
         self.save_manual()
 
-    def begin_exit(self, symbol, side, qty, book, kind, source, ratio):
+    def begin_exit(self, symbol, side, qty, book, kind, source, ratio, retry=None):
         intent = dict(kind=kind, side=side, cid="exit_" + uuid.uuid4().hex[:24],
-                      qty=qty, book=book, source=source, wall=time.time(),
+                      qty=qty, book=book, source=source, wall=time.time(), retry=retry,
                       manual=self.manual.get(f"{symbol}|{side}", 0.0), ratio=ratio)
         self.active[symbol] = intent
         self.save()
@@ -89,7 +110,7 @@ def terminal_qty(order, requested):
     return qty
 
 
-class OrderLifecycle:
+class OrderLifecycle(Protection):
     def managed_book(self, symbol, side):
         # A user reduction stays in the logical entry target to prevent buyback.
         # It no longer belongs to the software for the purpose of future exits.
@@ -121,14 +142,27 @@ class OrderLifecycle:
             self._liq_blocked.add((symbol, side))
             self._save_liq_blocked()
         if qty < intent["qty"] - 1e-10:
+            # Only an initially confirmed partial full exit may get one automatic
+            # correction. A new client ID is persisted before the correction.
+            auto = (not intent.get("retry") and qty > 0 and intent["kind"] in ("guard", "follow")
+                    and intent["ratio"] >= 1 and order["status"] in ("CANCELED", "EXPIRED", "EXPIRED_IN_MATCH"))
+            self.journal.update("residuals", symbol, dict(
+                cid=intent["cid"], side=side, kind=intent["kind"], auto=auto,
+                qty=round(intent["qty"] - qty, 12),
+                managed=intent["book"] > intent["manual"] + 1e-12))
             self.log.error("%s 平仓终态 %s，实际成交 %g / %g，请核对剩余仓位",
                            symbol, order["status"], qty, intent["qty"])
+        elif intent.get("retry"):
+            self.journal.update("residuals", symbol, None)
         self.journal.finish(symbol)
         return qty
 
-    def submit_exit(self, symbol, side, quantity, kind, source="", ratio=1.0):
+    def submit_exit(self, symbol, side, quantity, kind, source="", ratio=1.0, *, retry=None):
         """After submission, an absent receipt is never permission to submit again."""
         if symbol in self.journal.active or quantity <= 0 or not isfinite(quantity):
+            return None
+        residual = self.journal.residuals.get(symbol)
+        if residual and residual["cid"] != retry:
             return None
         broker = self.executor.binance
         # Precision rounding must never increase the exit beyond the owned lot.
@@ -137,15 +171,24 @@ class OrderLifecycle:
             scale = 10 ** precision
             bounded = floor(quantity * scale + 1e-10) / scale
             formatted = broker.format_quantity(symbol, bounded)
-            if not isfinite(formatted) or formatted <= 0 or formatted > quantity + 1e-12:
+            if (not isfinite(formatted) or formatted <= 0 or formatted > quantity + 1e-12
+                    or (retry and formatted < quantity - 1e-12)):
                 self.log.error("%s 平仓数量不符合交易步进，未发送委托", symbol)
                 return None
             quantity = formatted
         except Exception as exc:
             self.log.error("%s 平仓精度无法确认 %s", symbol, type(exc).__name__)
             return None
+        if symbol in self.protective_stops:
+            if side != self.protective_stops[symbol]["side"] or not self.remove_stop(symbol)[0]:
+                self.log.error("%s 止损撤销未确认或已经触发，停止重复平仓", symbol)
+                return None
+            acct = self._position_qty(symbol, side)
+            if not acct or acct + 1e-12 < quantity:
+                self.log.error("%s 止损撤销后数量变化，未继续平仓，请核对", symbol)
+                return None
         intent = self.journal.begin_exit(symbol, side, quantity,
-                                         self._filled_of(symbol, side), kind, source, ratio)
+                                         self._filled_of(symbol, side), kind, source, ratio, retry)
         try:
             if hasattr(broker, "place_reduction"):
                 receipt = broker.place_reduction(symbol, side, quantity, intent["cid"])

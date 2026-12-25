@@ -106,3 +106,47 @@ class ManualScopeTests(TestCase):
         self.assertNotIn("已全平", message)
         self.assertAlmostEqual(self.broker.positions[self.symbol], .025)
         self.assertEqual(sum(c[0] == "CLOSE" for c in self.broker.calls), 1)
+
+    def test_stop_confirmation_rechecks_managed_quantity(self):
+        self.enter()
+        self.ui._broker_sig = ("testnet",)
+        self.ui._account_matches = lambda: True
+        self.confirm.return_value = self.dialog.Yes
+        with patch("ui.protective_stop.QInputDialog.getText", return_value=("64000", True)):
+            self.ui._arm_selected_stop()
+        self.assertIn("最多 0.05 张", self.confirm.call_args.args[2])
+        self.engine._set_filled(self.symbol, "LONG", .03)
+        with patch.object(self.engine, "arm_stop") as submit:
+            self.assertFalse(self.execute()[0])
+            submit.assert_not_called()
+
+    def test_stop_management_cannot_cancel_a_replacement(self):
+        self.ui._broker_sig = ("live",)
+        self.ui._account_matches = lambda: True
+        self.confirm.return_value = self.dialog.Yes
+        self.engine.journal.stops[self.symbol] = dict(side="LONG", price=64000, qty=.05, cid="a")
+        with patch("ui.protective_stop.choose_stop", return_value=(self.symbol, True)):
+            self.ui._manage_stops()
+        self.engine.journal.stops[self.symbol]["cid"] = "b"
+        with patch.object(self.engine, "remove_stop") as remove:
+            self.assertFalse(self.execute()[0])
+            remove.assert_not_called()
+
+    def test_stop_must_be_acknowledged_before_reduction(self):
+        self.enter()
+        self.engine.journal.stops[self.symbol] = dict(cid="stop_test")
+        self.ui._close_selected()
+        self.assertIn("撤销止损", self.confirm.call_args.args[1])
+        self.ui._manual_async.assert_not_called()
+
+    def test_residual_review_cannot_act_on_new_order(self):
+        self.enter()
+        row = dict(cid="first", side="LONG", qty=.01, managed=True, auto=False, kind="follow")
+        self.engine.journal.residuals[self.symbol] = row
+        self.confirm.return_value = self.dialog.Yes
+        with patch("ui.operations.QInputDialog.getItem", side_effect=[
+                (self.symbol, True), ("补平余量", True)]):
+            self.ui._manage_residual()
+        self.engine.journal.residuals[self.symbol] = dict(row, cid="second")
+        self.assertFalse(self.execute()[0])
+        self.assertAlmostEqual(self.broker.positions[self.symbol], .075)

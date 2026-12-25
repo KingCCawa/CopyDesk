@@ -178,7 +178,7 @@ class CopyEngine(OrderLifecycle):
         uninitialized = (not saved_pid or saved_pid == EXAMPLE_PORTFOLIO_ID)
         changed = (bool(self.portfolio_id) and not uninitialized
                    and saved_pid != self.portfolio_id)
-        if changed and (self.journal.active or self.journal.deferred):
+        if changed and (self.journal.active or self.journal.deferred or self.journal.protected):
             raise RuntimeError(f"原带单员 {saved_pid} 仍有待核实委托或平仓，请先恢复原配置")
         if changed:
             # 换人 / 首次跟这个人：他账上原有的仓位不是我们的开仓信号。
@@ -362,7 +362,8 @@ class CopyEngine(OrderLifecycle):
 
     def begin_following(self, portfolio_id: str) -> None:
         """运行中换带单员：重置起点、清账本与水位，首轮重新建立基线。"""
-        if self.journal.active or self.journal.deferred or self._cancel_retry or self.risk_locked:
+        if (self.journal.active or self.journal.deferred or self.journal.protected
+                or self._cancel_retry or self.risk_locked):
             raise RuntimeError("风控锁定或仍有未核实订单")
         for symbol in list(self.pending):
             ok, msg = self.cancel_entry(symbol)
@@ -602,7 +603,7 @@ class CopyEngine(OrderLifecycle):
                 lead_avg_price = lead_notional / group["qty"]
         if (not self._may_enter() or self.risk_locked or not self.orders_ready
                 or self.journal.active or symbol in self._cancel_retry
-                or self.journal.awaiting_close(symbol)):
+                or symbol in self.protective_stops or self.journal.awaiting_close(symbol)):
             self._unsee(f.key)
             return False
         # 无论旧挂单还在不在，都要读实际持仓再补差额：旧单可能已全部成交
@@ -923,23 +924,23 @@ class CopyEngine(OrderLifecycle):
                 continue
             acct = abs(float(p.get("quantity") or 0))
             book = self.managed_book(symbol, side)
-            if symbol in self.pending or symbol in self.journal.active:
+            if symbol in self.pending or symbol in self.journal.active or symbol in self.journal.residuals:
                 continue
-            qty = min(acct, book)
-            if qty <= 0:
+            managed = min(acct, book)
+            if managed <= 0:
                 continue
-            qty = self.submit_exit(symbol, side, qty, "guard")
+            qty = self.submit_exit(symbol, side, managed, "guard")
             if not qty:
                 continue
             self._record({"type": "LIQ_GUARD", "symbol": symbol, "side": side,
-                          "qty": qty, "close_ratio": 1.0,
-                          "unmanaged_qty": max(0.0, acct - qty),
+                          "qty": qty, "close_ratio": qty / managed,
+                          "unmanaged_qty": max(0.0, acct - managed),
                           "our_position": True})
             killed.append(symbol)
         if killed:
             self.log.warning(
                 "亏损止损：本交易员累计亏损 %.2f U，已达份额 %.2f U 的 %.0f%%，"
-                "全部退出 %s；该方向在带单员归零前不再开",
+                "已执行减仓 %s，请核对余仓。该方向在带单员归零前不再开",
                 used, budget, pct, ",".join(killed))
         return killed
 
@@ -1006,15 +1007,15 @@ class CopyEngine(OrderLifecycle):
             # 只平托管的那一份，用户的仓位留着
             self.lock_risk()
             # lock_risk cancels entries. Re-read the settled book before sizing an exit.
-            if symbol in self.pending or symbol in self.journal.active:
+            if symbol in self.pending or symbol in self.journal.active or symbol in self.journal.residuals:
                 continue
             managed = min(acct, self.managed_book(symbol, side))
             qty = self.submit_exit(symbol, side, managed, "guard")
             if not qty:
                 continue
             self._record({"type": "LIQ_GUARD", "symbol": symbol, "side": side,
-                          "qty": qty, "close_ratio": 1.0,
-                          "unmanaged_qty": max(0.0, acct - qty),
+                          "qty": qty, "close_ratio": qty / managed,
+                          "unmanaged_qty": max(0.0, acct - managed),
                           "our_position": True})
             self.log.warning(
                 "%s %s 距爆仓只剩 %.2f%%（爆仓价 %.8g / 标记价 %.8g），"
@@ -1068,7 +1069,8 @@ class CopyEngine(OrderLifecycle):
 
         用户主动承担风险重新跟，不再等带单员归零自动解锁。
         """
-        if self.journal.active or self._cancel_retry or (self.risk_locked and self.pending):
+        if (self.journal.active or self._cancel_retry or (self.risk_locked and self.pending)
+                or any(row["kind"] == "guard" for row in self.journal.residuals.values())):
             raise RuntimeError("仍有待核实的订单，暂时不能恢复")
         self.risk_locked = False
         if self.store:
@@ -1130,7 +1132,7 @@ class CopyEngine(OrderLifecycle):
             if self.store:
                 self.store.set("cancel_retry_v1", json.dumps(sorted(self._cancel_retry)))
         had_pending = symbol in self.pending
-        if (symbol in self.journal.active or (had_pending and
+        if (symbol in self.journal.active or symbol in self.journal.residuals or (had_pending and
                 (not cancelled or self.settle_entry(self.pending[symbol]) is None))):
             # A reserved entry quantity is not proof of a filled position. Wait for
             # the exchange, even when there is an unrelated manual holding.
@@ -1205,7 +1207,7 @@ class CopyEngine(OrderLifecycle):
                              "close_qty": (target if has_position else 0.0),
                              # 账户里还有多少不属于本程序管理的仓位：
                              # 用户自己开的同品种仓位，我们不动它。
-                             "unmanaged_qty": max(0.0, acct_qty - target)})
+                             "unmanaged_qty": max(0.0, acct_qty - managed)})
         if has_position:
             self.log.debug("平仓跟随 %s：比例=%.2f%%，平仓量=%s，"
                            "未成交入场单=%s",
@@ -1215,7 +1217,7 @@ class CopyEngine(OrderLifecycle):
         else:
             self.log.debug("仅撤单 %s：本程序无仓位，带单员平仓未产生平仓动作"
                            "（已撤挂单=%s）", symbol, "是" if had_pending else "否")
-        return has_position
+        return has_position and symbol not in self.journal.residuals
 
     def _lots_after_start(self, symbol: str, side: str) -> bool:
         """该品种是否有「跟单起点之后」开的存活批次。"""
@@ -1356,7 +1358,8 @@ class CopyEngine(OrderLifecycle):
         if self.rule.leverage > self.limits.leverage:
             return False, "超过杠杆上限"
         if (self.risk_locked or self.journal.active or not self.orders_ready
-                or self.journal.awaiting_close(symbol) or symbol in self._cancel_retry):
+                or self.journal.awaiting_close(symbol) or symbol in self.protective_stops
+                or symbol in self._cancel_retry):
             return False, "风控锁定或委托未核实"
         p = self.pending.get(symbol)
         if p is None:
@@ -1476,13 +1479,15 @@ class CopyEngine(OrderLifecycle):
         self._record({"type": "MANUAL_CLOSE", "symbol": symbol, "side": side,
                       "qty": target,
                       "close_ratio": (1.0 if whole else round(target / have, 6)),
-                      "unmanaged_qty": max(0.0, acct - target),
+                      "unmanaged_qty": max(0.0, acct - (have if managed else target)),
                       "our_position": managed})
         self.log.info("%s 手动平仓 %s 张（占持仓 %.1f%%）",
                       symbol, "全部" if whole else f"{target:g}",
                       100.0 if whole else target / have * 100.0)
-        extra = f"（账户另留 {acct - target:g} 张非本程序仓位）" \
-            if acct - target > 1e-9 else ""
+        if symbol in self.journal.residuals:
+            return False, f"{symbol} 仅成交 {target:g} 张，请到风控中心处理余量"
+        extra = f"（账户另留 {acct - have:g} 张非本程序仓位）" \
+            if managed and acct - have > 1e-9 else ""
         who = "本程序" if managed else "手动仓"
         return True, (f"{symbol} 已平掉{who}全部 {target:g} 张{extra}" if whole
                       else f"{symbol} 已平掉{who} {target:g}/{have:g} 张{extra}")
@@ -1676,6 +1681,10 @@ class CopyEngine(OrderLifecycle):
         self._drain_cancel_retry()
         self.recover_entries()
         self.orders_ready = self.rebuild_from_exchange()
+        if self.protective_stops:
+            self.sync_stops()
+        if self.journal.residuals and self.orders_ready:
+            self.repair_exits(follow)
         if follow and self.rule.margin_type.upper() == "CROSSED" and self.margin_budget > 0:
             self.guard_loss()
         if self.risk_locked:
@@ -1785,7 +1794,8 @@ class CopyEngine(OrderLifecycle):
                              else self._exit_ratio(f, rep))
                     if self._close(f, ratio=ratio):
                         closed += 1
-                    elif f.key in self.journal.deferred or f.symbol in self.journal.active:
+                    elif (f.key in self.journal.deferred or f.symbol in self.journal.active
+                          or f.symbol in self.journal.residuals):
                         skipped += 1
                     else:
                         cancel_only += 1
@@ -1811,6 +1821,7 @@ class CopyEngine(OrderLifecycle):
                     "realized_pnl": f.realized_pnl}
                    for f in events]
         return {"events": len(events), "opened": opened, "closed": closed,
+                "remaining_exits": len(self.journal.residuals),
                 "cancel_only": cancel_only, "skipped": skipped,
                 "pending": len(self.pending),
                 "actions": self._actions_since(start_no),

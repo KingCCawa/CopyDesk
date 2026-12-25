@@ -67,6 +67,8 @@ class Monitor:
         active = (app._broker_sig and app._broker_sig[0] in ("live", "testnet")
                   and app.executor.binance is app.broker)
         live = active and app._broker_sig[0] == "live"
+        if active and engine.protective_stops:
+            engine.sync_stops()
         watch = active and (app.following or engine.risk_locked or engine.journal.active or engine._cancel_retry)
         listen = live and app.cfg.get("user_stream") is True and (watch or app.running.is_set())
         self.update_stream(app.broker if listen else None)
@@ -87,6 +89,8 @@ class Monitor:
             engine.reconcile()
         if engine.risk_locked:
             engine.cancel_risk_orders()
+            if engine.journal.residuals and engine.orders_ready:
+                engine.repair_exits(follow=False)
         positions = app.broker.get_positions()
         if engine.rule.margin_type.upper() == "ISOLATED":
             killed = engine.guard_liquidation(positions)

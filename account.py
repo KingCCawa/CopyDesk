@@ -55,7 +55,7 @@ class AccountProbe:
         self.secret = secret or os.getenv("BINANCE_API_SECRET", "")
         self.testnet = testnet
         self.timeout = timeout
-        self.fapi = ("https://testnet.binancefuture.com" if testnet
+        self.fapi = ("https://demo-fapi.binance.com" if testnet
                      else "https://fapi.binance.com")
         self.sapi = ("https://testnet.binance.vision" if testnet
                      else "https://api.binance.com")

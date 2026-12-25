@@ -60,6 +60,10 @@ class StartReview(QDialog):
             warning += "本次确认会解除已有风控锁。"
         if app.engine.journal.deferred:
             warning += f"有 {len(app.engine.journal.deferred)} 笔平仓待处理，恢复跟单后将重新核实并执行。"
+        if app.engine.journal.residuals:
+            warning += "有未平余量。恢复跟单后，符合条件的全平余量会自动补平一次。"
+        if app.engine.protective_stops:
+            warning += "止损品种暂停加仓。减仓前会撤销止损，剩余仓位需重新设置保护。"
         note = QLabel(warning + "停止跟单后，已有仓位和挂单仍可能保留。")
         note.setWordWrap(True)
         body.addWidget(note)
@@ -163,7 +167,9 @@ class SessionMixin:
         def reviewed():
             return (self._broker_epoch, self._generation, engine.risk_locked,
                     frozenset(engine._liq_blocked), tuple(engine.pending), engine.limits,
-                    engine.follow_history_positions, tuple(engine.journal.deferred))
+                    engine.follow_history_positions, tuple(engine.journal.deferred),
+                    tuple((s, r["cid"], r["status"]) for s, r in engine.protective_stops.items()),
+                    tuple((s, r["cid"]) for s, r in engine.journal.residuals.items()))
         key = reviewed()
         if not self._confirm_start(cfg):
             return
@@ -176,7 +182,7 @@ class SessionMixin:
                 self._explain(issue or "交易条件有变化，请重新核对。")
                 return
             engine.resume_follow()
-            if not engine.pending and not engine.filled:
+            if not (engine.pending or engine.filled or engine.journal.protected or engine.journal.deferred):
                 engine.begin_following(str(cfg["portfolio_id"]))
             # Invalidate monitor-only fetches that began before the user consented.
             self._cfg = cfg

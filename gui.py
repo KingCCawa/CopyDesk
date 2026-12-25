@@ -1513,10 +1513,9 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         else:
             msg = result.get("error") or "账户查询失败"
             if "-2015" in msg or "Invalid API-key" in msg:
-                if "testnet" in str(result.get("fapi_host", "")):
-                    msg = ("测试网拒绝了这把 Key（-2015）。它是在币安主站创建的，"
-                           "测试网要单独建 Key；或把执行模式切回 dry-run / live。"
-                           "网络是通的，开 TUN 不影响这个结果。")
+                if result.get("testnet") or "demo-fapi" in str(result.get("fapi_host", "")):
+                    msg = ("测试网拒绝了这把 Key（-2015）。请核对测试网专用 Key、"
+                           "账户权限和 IP 白名单。")
                 else:
                     msg = ("交易所拒绝了这把 Key（-2015）。检查是否已启用合约权限、"
                            "IP 白名单是否包含当前出口 IP。")

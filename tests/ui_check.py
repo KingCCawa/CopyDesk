@@ -188,6 +188,19 @@ def verify_ui(ui, app):
         journal.discard_deferred(event.key)
         ui.terminal.refresh(ui)
         assert ui.terminal.unconfirmed.isHidden()
+        ui.engine.journal.stops = {"BTCUSDT": dict(side="LONG", price=65000, qty=.04,
+                                                   status="已挂单", cid="stop_test")}
+        ui.terminal.refresh(ui)
+        assert "已挂单" in ui.terminal.order_ids.text() and ui.terminal.values[3].text() == "0"
+        ui.engine.journal.stops["BTCUSDT"]["status"] = "待核实"
+        ui.engine.journal.residuals = {"ETHUSDT": dict(side="SHORT", qty=.1, auto=False, kind="guard")}
+        ui.terminal.refresh(ui)
+        assert ui.terminal.values[3].text() == "2" and not ui.terminal.resolve.isHidden()
+        assert "风控余量 0.1" in ui.terminal.order_ids.text()
+        ui.engine.journal.stops.clear()
+        ui.engine.journal.residuals.clear()
+        ui.terminal.refresh(ui)
+        assert ui.terminal.unconfirmed.isHidden() and ui.terminal.resolve.isHidden()
     ui.terminal.refresh(ui)
 
     # A pending change must stop before the real-account confirmation or worker.

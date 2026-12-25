@@ -107,12 +107,13 @@ class ExecutionMixin:
                          and not getattr(self, "_scope_loaded", False))
         saved_scope = self.store.get("broker_scope", "") if self.store else ""
         if (not getattr(self, "_scope_loaded", False) and saved_scope and saved_scope != scope
-                and (self.engine.journal.active or self.engine.journal.deferred
+                and (self.engine.journal.active or self.engine.journal.deferred or self.engine.journal.protected
                      or self.engine.pending or self.engine._cancel_retry)):
             self.events.put(("error", "旧账户仍有在途订单，请切回原账户进行核对"))
             return False
         if not same_sim and not restoring:
-            if self.engine.journal.active or self.engine.journal.deferred or self.engine._cancel_retry:
+            if (self.engine.journal.active or self.engine.journal.deferred
+                    or self.engine.journal.protected or self.engine._cancel_retry):
                 self.events.put(("error", "委托待确认，暂时不能切换账户"))
                 return False
             for p in list(self.engine.pending.values()):
