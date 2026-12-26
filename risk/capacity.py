@@ -49,10 +49,36 @@ def _committed(engine, positions, leverage, symbol, reference):
     return used
 
 
-def fit_entry(engine, symbol, qty, price, positions, *, market=False):
+def entry_leverage(engine, symbol, side, qty, price, requested):
+    """Return the effective rate and whether a new setting is needed. Never regear a holding."""
+    broker = engine.executor.binance
+    if isinstance(broker, MemoryBroker) and not hasattr(broker, "leverage_cap"):
+        return requested, True
+    mark = _positive(broker.get_mark_price(symbol))
+    orders = broker.get_open_orders(symbol, strict=True)
+    if not isinstance(orders, list) or orders:
+        raise ValueError("同品种挂单未清")
+    held = [p for p in broker.get_positions() if p["symbol"] == symbol and float(p["quantity"])]
+    total = _positive(qty) + sum(_positive(abs(float(p["quantity"]))) for p in held)
+    cap = broker.leverage_cap(symbol, total * max(mark, _positive(price)))
+    if type(cap) is not int or cap <= 0:
+        raise ValueError("无法确认杠杆")
+    effective = min(requested, cap)
+    if held:
+        current = held[0]["leverage"]
+        if (len(held) != 1 or held[0]["side"] != side or type(current) is not int
+                or not 1 <= current <= effective):
+            raise ValueError("现有持仓杠杆不兼容")
+        effective = current
+    if effective < requested:
+        engine.log.warning("%s 下单杠杆 %d× → %d×，按实际杠杆复核保证金", symbol, requested, effective)
+    return effective, not held
+
+
+def fit_entry(engine, symbol, qty, price, positions, *, market=False, leverage=None):
     """Limit each new order to remaining margin, account availability and venue filters."""
     broker = engine.executor.binance
-    leverage = _positive(engine.rule.leverage)
+    leverage = _positive(engine.rule.leverage if leverage is None else leverage)
     multiple = parse_multiplier(engine.rule.copy_multiplier)
     simulated = isinstance(broker, MemoryBroker)
     price = _positive(price)
@@ -70,7 +96,7 @@ def fit_entry(engine, symbol, qty, price, positions, *, market=False):
     budget = _positive(engine.rule.my_equity)
     if engine.margin_budget:
         budget = min(budget, _positive(engine.margin_budget))
-    used = _committed(engine, positions, leverage, symbol, cost_price)
+    used = _committed(engine, positions, _positive(engine.rule.leverage), symbol, cost_price)
     if engine.rule.margin_type.upper() != "CROSSED" and engine.margin_budget:
         # Apply existing isolated collateral and realized-loss constraints BEFORE
         # the final lot and minimum-notional checks, including on market chases.

@@ -194,8 +194,8 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         periods = QVBoxLayout()
         periods.setSpacing(3)
         self.pnl_span = Segments([("7天", 7), ("30天", 30), ("90天", 90),
-                                  ("1年", 365), ("全部", 0)], selected=4, compact=True, name="净值区间")
-        self.pnl_span.currentIndexChanged.connect(lambda *_: self._render_pnl(self._last_pnl))
+                                  ("1年", 365), ("全部", 0)], selected=1, compact=True, name="净值区间")
+        self.pnl_span.currentIndexChanged.connect(self._sync_pnl_period)
         periods.addWidget(self.pnl_span)
         self.pnl_mode = label("", "help")
         self.pnl_mode.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -234,6 +234,7 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         self.lead_period.setCurrentIndex(1)
         self.lead_period.setFixedWidth(116)
         self.lead_period.currentIndexChanged.connect(self._on_lead_period)
+        self.lead_period.activated.connect(self._align_trader_period)
         lead_row.addWidget(self.lead_period)
         lead_content.addLayout(lead_row)
         lay.addWidget(lead_box)
@@ -273,6 +274,9 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         self.tree_pnl_pos.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
         self.tree_pnl_pos.setMinimumHeight(120)
         self.tree_pnl_pos.setObjectName("embedded")
+        self.tree_pnl_pos.setToolTip("双击持仓查看行情与信号")
+        self.tree_pnl_pos.cellDoubleClicked.connect(
+            lambda r, c: self._view_symbol(self.tree_pnl_pos.item(r, 0).text()))
         self.tree_pnl_pos.setEmptyHint("暂无持仓")
         pos.addWidget(self.tree_pnl_pos, 1)
         act = QHBoxLayout()
@@ -315,6 +319,15 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         self.nb.addTab(outer, "跟单盈亏")
 
     # ---------- 手动干预 ----------
+
+    def _align_trader_period(self, index):
+        if self.pnl_span.currentIndex() != index:
+            self.pnl_span.setCurrentIndex(index)
+
+    def _sync_pnl_period(self, index):
+        if index < self.lead_period.count():
+            self.lead_period.setCurrentIndex(index)
+        self._render_pnl(self._last_pnl)
 
     def _render_pnl(self, pnl: dict | None):
         pnl = pnl or {}
@@ -415,7 +428,11 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         self.pnl_metrics["net"].setToolTip(self.pnl_note.text())
         self.pnl_curve.setAccessibleDescription(self.pnl_note.text())
         self.pnl_mode.setToolTip(self.pnl_note.text())
-        self.pnl_mode.setText(f"{st['n']} 个快照" if st["n"] else "暂无快照")
+        coverage = ""
+        if len(curve) >= 2 and curve[-1].get("ts") and curve[0].get("ts"):
+            span = max(0, curve[-1]["ts"] - curve[0]["ts"]) / 86400
+            coverage = f" · {span:.1f} d"
+        self.pnl_mode.setText(f"{st['n']} 个快照{coverage}" if st["n"] else "暂无快照")
         if not st["n"] and not pnl.get("pos_rows"):
             for key in ("unreal", "realized"):
                 if not pnl.get(key):

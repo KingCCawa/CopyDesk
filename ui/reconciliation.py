@@ -72,8 +72,9 @@ class ReconciliationMixin:
         layout.addLayout(bar)
         left, center, right = Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignRight
         self.tree_checks = self._table(
-            ("品种", "方向", "目标数量", "已跟账本", "实际持仓", "目标差额", "状态"),
-            (104, 50, 92, 92, 92, 90, 106), (left, center, right, right, right, right, center))
+            ("品种", "方向", "目标数量", "已跟账本", "实际持仓", "目标差额", "状态", "候选补差量", "补差说明"),
+            (110, 65, 88, 88, 90, 90, 130, 102, 170),
+            (left, center, right, right, right, right, center, right, left), stretch_last=False)
         self.tree_checks.setAccessibleName("按品种和方向对账")
         self.tree_sim = self._table(
             ("时间", "动作", "品种", "方向", "数量", "价格", "盈亏"),
@@ -99,8 +100,8 @@ class ReconciliationMixin:
         comparing = self.recon_tabs.currentIndex() == 0
         self.only_drift.setVisible(comparing)
         self.apply_principal_btn.setVisible(comparing and self._preview_equity is not None)
-        self.sim_help.setText(
-            "目标含全部可见仓位，账本含挂单预留。过期批次不补差，试算不下单。"
+        i18n.set_text(self.sim_help,
+            "目标含全部可见仓位。候选补差量按同步时有效批次估算，未扣除保证金与风控限额。试算不下单。"
             if comparing else "本机记录按执行环境区分。请以交易所的最终成交记录为准。")
 
     def _recalc_sim(self, *_):
@@ -109,7 +110,7 @@ class ReconciliationMixin:
             if not isfinite(value) or not 0 < value <= 1e9:
                 raise ValueError
         except ValueError:
-            self.sim_summary.setText("请输入大于 0 且不超过 10 亿的试算本金。")
+            i18n.set_text(self.sim_summary, "请输入大于 0 且不超过 10 亿的试算本金。")
             self.edit_sim_equity.setFocus()
             return
         if self.mode_box.currentData() != "dry-run":
@@ -129,10 +130,10 @@ class ReconciliationMixin:
         if not value or self.mode_box.currentData() != "dry-run" or not self._account_matches():
             return
         if self.following or self.running.is_set() or self._engine_busy:
-            self.statusBar().showMessage("请先停止监控和跟单，再更改模拟本金。", 5000)
+            self.statusBar().showMessage(i18n.translate("请先停止监控和跟单，再更改模拟本金。"), 5000)
             return
         if QMessageBox.question(
-                self, "应用模拟本金", f"将模拟本金改为 {value:,.2f} USDT？历史盈亏会保留。",
+                self, i18n.translate("应用模拟本金"), i18n.translate(f"将模拟本金改为 {value:,.2f} USDT？历史盈亏会保留。"),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
         if not self.monitor.lock.acquire(blocking=False):
@@ -146,7 +147,7 @@ class ReconciliationMixin:
             self._set_sim_principal(value)
         finally:
             self.monitor.lock.release()
-        self.statusBar().showMessage("已更新模拟本金，历史盈亏已保留。", 3500)
+        self.statusBar().showMessage(i18n.translate("已更新模拟本金，历史盈亏已保留。"), 3500)
 
     def _refresh_sim(self, *_):
         self._update_multiplier_hint()
@@ -157,9 +158,9 @@ class ReconciliationMixin:
         preview = self._preview_equity
         state = self.sim_state() if dry and not pinned else None
         equity = float(self.rule.my_equity or 0) if pinned else preview or state["equity"]
-        self.sim_title.setText("账户权益对账" if pinned else
+        i18n.set_text(self.sim_title, "账户权益对账" if pinned else
                                "模拟资金试算" if preview is not None else "模拟资金对账")
-        self.sim_eq_cap.setText("账户权益" if not dry else "试算本金")
+        i18n.set_text(self.sim_eq_cap, "账户权益" if not dry else "试算本金")
         self.edit_sim_equity.setReadOnly(not dry)
         self.recalc_btn.setVisible(dry)
         self.use_equity_btn.setVisible(dry)
@@ -171,9 +172,9 @@ class ReconciliationMixin:
         data = self._comparison
         self._checks_rows = []
         if not self._account_matches():
-            self.sim_summary.setText("执行账户未同步，请先核对账户并刷新。")
+            i18n.set_text(self.sim_summary, "执行账户未同步，请先核对账户并刷新。")
         elif not data:
-            self.sim_summary.setText("等待首次同步。获取带单员流水和账户持仓后可逐项核对。")
+            i18n.set_text(self.sim_summary, "等待首次同步。获取带单员流水和账户持仓后可逐项核对。")
         else:
             try:
                 self._checks_rows = compare_positions(**data, equity=equity, rule=self.rule)
@@ -181,14 +182,14 @@ class ReconciliationMixin:
                 scale = f"{equity * self.rule.copy_multiplier / wallet:.6f}" if wallet > 0 and equity > 0 else "—"
                 count = sum(not r.aligned for r in self._checks_rows)
                 source = "本程序权益" if pinned else "试算金额" if preview is not None else "模拟权益"
-                self.sim_summary.setText(
+                i18n.set_text(self.sim_summary,
                     f"{source} {equity:,.2f} USDT    ·    {self.rule.copy_multiplier}×    ·    缩放 {scale}    ·    "
                     f"{len(self._checks_rows)} 个方向    ·    {count} 项需核对")
             except (TypeError, ValueError, KeyError, OverflowError):
-                self.sim_summary.setText("快照不完整，无法计算差异。请检查事件日志。")
+                i18n.set_text(self.sim_summary, "快照不完整，无法计算差异。请检查事件日志。")
         count = sum(not row.aligned for row in self._checks_rows)
         if hasattr(self, "audit_btn"):
-            self.audit_btn.setText(f"{count} 项待核对  ›" if count else "查看对账  ›")
+            i18n.set_text(self.audit_btn, f"{count} 项待核对  ›" if count else "查看对账  ›")
         self._draw_checks()
 
     def _draw_checks(self, *_):
@@ -201,7 +202,8 @@ class ReconciliationMixin:
             gap = "—" if row.gap is None else ("+" if row.gap > 0 else "") + _qty(row.gap)
             values = (row.symbol, "多" if row.side == "LONG" else "空",
                       "—" if row.target is None else _qty(row.target),
-                      _qty(row.booked), _qty(row.actual), gap, i18n.translate(row.status))
+                      _qty(row.booked), _qty(row.actual), gap, row.status,
+                      "—" if row.top_up is None else _qty(row.top_up), row.reason)
             for col, value in enumerate(values):
                 color = None
                 if col == 6:
@@ -210,3 +212,5 @@ class ReconciliationMixin:
                     color = tokens["POS" if row.side == "LONG" else "NEG"]
                 table.setItem(i, col, self._mk_item(value, table._aligns[col],
                                                    mono=2 <= col <= 5, color=color))
+        if i18n.get_language() == "en":
+            i18n.apply_widget(table)

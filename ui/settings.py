@@ -11,9 +11,10 @@ from PySide6.QtWidgets import QVBoxLayout
 from PySide6.QtWidgets import QWidget
 from feed import EXAMPLE_PORTFOLIO_ID
 import i18n
-from core.sizing import COPY_MULTIPLIERS, exposure_preview
+from core.sizing import exposure_preview
 from ui.network_panel import NetworkPanel
-from ui.widgets import ComboBox, MultiplierBox
+from ui.widgets import ComboBox
+from ui.adjust import MultiplierButton, SizeButton
 from ui.widgets import MODES
 from ui.widgets import MODE_SHORT
 from ui.widgets import MODE_TEXT
@@ -96,25 +97,32 @@ class SettingsMixin:
         bl.addSpacing(7)
         bl.addWidget(self._pct_help)
         bl.addSpacing(18)
-        bl.addWidget(label("跟单倍数", "caption"))
-        bl.addSpacing(7)
-        self.multiplier_box = MultiplierBox()
-        for value in COPY_MULTIPLIERS:
-            self.multiplier_box.addItem(f"{value}×", value)
-        self.multiplier_box.setCurrentIndex(COPY_MULTIPLIERS.index(self.cfg["copy_multiplier"]))
-        self.multiplier_box.setAccessibleName("跟单倍数")
+        sizes = QHBoxLayout()
+        sizes.setSpacing(10)
+        self.multiplier_box = MultiplierButton(self.cfg["copy_multiplier"])
+        self.edit_leverage = SizeButton(self.cfg["leverage"], "leverage")
         self._combos["copy_multiplier"] = self.multiplier_box
-        bl.addWidget(self.multiplier_box)
-        bl.addSpacing(12)
-        bl.addWidget(label("下单杠杆", "caption"))
+        self._inputs["leverage"] = self.edit_leverage
+        for title, control in (("跟单倍数", self.multiplier_box), ("下单杠杆", self.edit_leverage)):
+            column = QVBoxLayout()
+            column.setSpacing(7)
+            caption = label(title, "caption")
+            caption.setBuddy(control)
+            column.addWidget(caption)
+            column.addWidget(control)
+            sizes.addLayout(column, 1)
+            control.clicked.connect(lambda _, c=control: c.edit(
+                self.multiplier_box.currentData(), int(self.edit_leverage.text())))
+            control.textChanged.connect(self._update_multiplier_hint)
+        bl.addLayout(sizes)
         bl.addSpacing(7)
-        self.edit_leverage = numeric("leverage", "×")
+        explanation = label("1× 按双方资金比例跟单。\n跟单倍数调仓位，下单杠杆调保证金。", "help")
+        explanation.setWordWrap(True)
+        bl.addWidget(explanation)
         self.multiplier_hint = label("", "help")
         self.multiplier_hint.setWordWrap(True)
         bl.addSpacing(7)
         bl.addWidget(self.multiplier_hint)
-        self.multiplier_box.currentIndexChanged.connect(self._update_multiplier_hint)
-        self.edit_leverage.textChanged.connect(self._update_multiplier_hint)
         bl.addSpacing(18)
         bl.addWidget(label("止损线", "caption"))
         bl.addSpacing(7)
@@ -159,7 +167,8 @@ class SettingsMixin:
     def _update_multiplier_hint(self, *_):
         t = i18n.translate
         self.multiplier_box.setAccessibleName(t("跟单倍数"))
-        hint = t("倍数放大等比目标仓位，不自动提高杠杆。")
+        self.edit_leverage.setAccessibleName(t("下单杠杆"))
+        hint = t("实际仓位受保证金和交易对限额约束。")
         preview = None
         lev = 0
         try:
@@ -207,13 +216,13 @@ class SettingsMixin:
         tip = MODE_TEXT.get(mode, "")
         if not has:
             tip = "仅本地撮合，绑定 API 后可切换环境。"
-        self._mode_help.setText(tip)
+        i18n.set_text(self._mode_help, tip)
         if hasattr(self, "terminal") and hasattr(self, "engine"):
             self.terminal.refresh(self)
         # 状态栏原本硬编码「未运行 · dry-run 本地模拟」，只有跑过一轮才会被
         # 覆盖。切到 live 但还没运行时这里会一直显示 dry-run，看着像没生效。
         if hasattr(self, "status") and not self.running.is_set():
-            self.status.setText(
+            i18n.set_text(self.status,
                 f"未运行 · {mode} {MODE_SHORT.get(mode, '')}".strip())
         # 口径要跟着模式立刻变：切到 live 还显示「模拟资金 1000」正是
         # 之前那个老毛病。切换当下就重算一次，不等下一轮快照。
@@ -222,7 +231,7 @@ class SettingsMixin:
         # 手动操作按钮在 dry-run 下作用于模拟撮合，必须说清楚，
         # 否则点「一键全平」会以为真平了交易所的仓。
         if hasattr(self, "_manual_hint"):
-            self._manual_hint.setText("全平操作包括表内手动仓位。")
+            i18n.set_text(self._manual_hint, "全平操作包括表内手动仓位。")
 
     def _build_account_into(self, lay):
         """账户状态 + API 凭证。并进「运行配置」页，不再单独占一个 tab ——
@@ -296,7 +305,7 @@ class SettingsMixin:
         picker = LeadPicker(self)
         if picker.exec() == LeadPicker.Accepted:
             self.edit_pid.setText(picker.selected_id)
-            self._lead_label.setText("已填入候选 ID，点击「应用带单员」后才会切换。")
+            i18n.set_text(self._lead_label, "已填入候选 ID，点击「应用带单员」后才会切换。")
         picker.deleteLater()
 
     def _probe_changed(self, *_):

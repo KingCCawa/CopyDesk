@@ -125,7 +125,8 @@ def main():
             "--specpath", WORK, "--workpath", WORK / "pyi", "--distpath", DIST,
             "--collect-submodules", "chatdsn", "--collect-submodules", "python_socks.sync",
             "--hidden-import", "socks", "--exclude-module", "tests", "--exclude-module", "numpy",
-            "--exclude-module", "PIL", "--icon", icon(), "--add-data", f"{WORK / 'icon.png'}:."]
+            "--exclude-module", "PIL", "--icon", icon(), "--add-data", f"{WORK / 'icon.png'}:.",
+            "--add-data", f"{ROOT / 'desktop/icon-light.svg'}:."]
     for name in IMAGES:
         image = ROOT / "docs" / name
         args.extend(["--add-data", f"{image}:docs"])

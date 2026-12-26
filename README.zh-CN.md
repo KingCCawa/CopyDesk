@@ -1,7 +1,12 @@
 <p align="center"><a href="README.md">English</a>　/　<strong>简体中文</strong></p>
 
 <p align="center">
-  <a href="desktop/icon.svg"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/desktop/icon.svg" width="88" height="88" alt="CopyDesk"></a>
+  <a href="desktop/icon.svg">
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="desktop/icon-light.svg">
+      <img src="desktop/icon.svg" width="88" height="88" alt="CopyDesk">
+    </picture>
+  </a>
 </p>
 
 <h1 align="center">CopyDesk</h1>
@@ -13,14 +18,15 @@
 <p align="center">
   <a href="#install"><strong>下载安装 v0.5.4</strong></a>　·
   <a href="#start">首次使用</a>　·
+  <a href="#sizing">跟单倍数与杠杆</a>　·
   <a href="#okx-gallery">OKX 界面</a>　·
   <a href="#dev">开发与测试</a>　·
   <a href="https://github.com/KingCCawa/CopyDesk/issues">反馈问题</a>
 </p>
 
 <p align="center">
-  <a href="docs/copydesk.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/copydesk.png" width="100%" alt="CopyDesk · 模拟账户净值与持仓"></a>
-  <br><sub>币安模拟盘 · 示例数据　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Screenshots.zip">下载全部截图</a></sub>
+  <a href="docs/copydesk.png"><img src="docs/copydesk.png" width="100%" alt="CopyDesk · 模拟账户净值与持仓"></a>
+  <br><sub>当前源码 · 币安模拟盘示例　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Screenshots.zip">下载 v0.5.4 截图包</a></sub>
 </p>
 
 查看带单员开平仓、核对自己的成交和仓位。无需密钥就能试用币安模拟盘、浏览 OKX 公开带单。按 **F1** 可离线查看对应的操作示例。
@@ -31,6 +37,8 @@
 <a name="install"></a>
 
 ## 安装与启动
+
+本页截图来自当前源码。要使用新的[跟单倍数与杠杆调节面板](#sizing)，请按[源码运行步骤](#dev)启动。下方链接提供 v0.5.4 安装包，界面可能有所不同。
 
 从 [GitHub Release](https://github.com/KingCCawa/CopyDesk/releases/tag/v0.5.4) 下载对应平台的安装包。已包含 Python 和 Qt，安装后直接打开 CopyDesk，**无需运行批处理文件**。
 
@@ -66,7 +74,9 @@
 
 ## 第一次使用
 
-点击标题栏右侧的 **EN / 中文** 即时切换软件语言，也可以按 **Ctrl+7** 进入 **偏好设置 → 界面语言**。切换后自动记住选择。部分日志和交易所返回的消息仍保留原文。
+点击标题栏右侧的 **EN / ZH** 即时切换软件语言，也可以按 **Ctrl+7** 进入 **偏好设置 → 界面语言**。切换后自动记住选择。部分日志和交易所返回的消息仍保留原文。
+
+点标题栏的太阳或月亮图标切换[浅色主题](docs/adjust-light.png)和[深色主题](docs/binance-setup.png)。左上角的 Logo 会随主题切换，浅色主题使用[白底双色图标](desktop/icon-light.svg)。
 
 无需 API Key 就能试用两条路径。币安选择 **模拟盘**，OKX 选择 **获取榜单**。点左上角的平台名称即可切换，黄色按钮标出当前平台。截图使用离线示例数据。
 
@@ -79,27 +89,66 @@
 3. 核对数字 ID 后点 **应用带单员**。填入候选值和保存其他设置都不会切换带单员。更换已使用的带单员前请先核实挂单、仓位和账本，切换时程序会尝试撤销入场挂单并重建跟单记录。
 4. 右侧「执行模式」选 **模拟盘**，点 **开始监控**。等首次同步成功，在「跟单盈亏 → 仓位对账」查看目标、账本、实际和差额。只监控时不会启动自动跟单。
 5. 需要调整模拟本金时，先在「仓位对账」试算。试算不会改写历史，停止监控后才能点「应用模拟本金」。重新开始监控并等数据同步。
-6. 在「运行配置 → 风控限制」核对限额，然后点 **检查并跟单**。确认窗口显示模拟盘、正确的带单员和金额后再点「确认启动」。在「操作播报」「成交事件」「未成交挂单」和「事件日志」查看结果。
+6. 在右侧核对[跟单倍数和下单杠杆](#sizing)，再到「运行配置 → 风控限制」检查限额。保存变更，待同步后点 **检查并跟单**。确认窗口显示模拟盘、正确的带单员和金额后再点「确认启动」。在「操作播报」「成交事件」「未成交挂单」和「事件日志」查看结果。
 
 公开流水可能延迟或缺失。启动监控时会建立历史基线。自动开仓只考虑有效期内仍未平的批次，默认有效期 240 秒，可设置 30 至 900 秒。仓位对账使用的历史范围更大，看到差额不意味着下一轮一定下单。
 
 | [币安 · 交易接入](docs/binance-setup.png) | [币安 · 倍数跟单](docs/binance-multiplier.png) |
 | :---: | :---: |
-| <a href="docs/binance-setup.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/binance-setup.png" width="100%" alt="币安 · 交易接入"></a> | <a href="docs/binance-multiplier.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/binance-multiplier.png" width="100%" alt="币安 · 倍数跟单"></a> |
+| <a href="docs/binance-setup.png"><img src="docs/binance-setup.png" width="100%" alt="币安 · 交易接入"></a> | <a href="docs/binance-multiplier.png"><img src="docs/binance-multiplier.png" width="100%" alt="币安 · 倍数跟单"></a> |
 
-### 币安倍数跟单
+<a name="币安倍数跟单"></a>
+<a name="sizing"></a>
 
-按 **Ctrl+B** 展开右侧「币安跟单参数」，分别设置 **跟单倍数（0.1–10×，每档 0.1×，默认 1×）** 和 **下单杠杆**。保存配置，等待同步完成，再点「检查并跟单」。跟单期间倍数锁定，需要先停止跟单才能修改。修改不会直接撤单或调整旧仓，调高倍数后恢复跟单可能触发补差。
+### 跟单倍数和下单杠杆怎么选
 
-例如，带单员用 1,000 USDT 本金持有 10,000 USDT 仓位，你的管理资金是 100 USDT。同价时，0.1× 对应 100 USDT，0.5× 对应 500 USDT，1× 对应 1,000 USDT。把下单杠杆设为 100× 不会再次放大目标。调低倍数不会自动撤销挂单或缩减已有仓位。
+**想跟带单员保持相同的仓位比例，跟单倍数就用默认的 1×。** 下单杠杆影响预计初始保证金，不参与目标数量的计算。
 
-目标数量 = 带单员有效仓位数量 × 我方资金基数 ÷ 带单员钱包余额 × 跟单倍数。最后按合约步进向下取整。预览按可见仓位的开仓价值估算，可能包含已经超过跟单有效期的仓位。
+| 跟单倍数 · 0.1–10×，每档 0.1× | 下单杠杆 · 1–125×，仅限整数 |
+| :---: | :---: |
+| [![浅色主题下将跟单倍数调到 2×，目标仓位为 2,000 USDT](docs/adjust-copy.png)](docs/adjust-copy.png) | [![深色主题下将下单杠杆调到 20×，1× 跟单的目标仓位为 1,000 USDT](docs/adjust-leverage.png)](docs/adjust-leverage.png) |
 
-[查看 100 USDT 示例](docs/binance-multiplier.png) · 带单员名义仓位为钱包的 90%，选 5× 跟单后目标是 450 USDT。若下单杠杆为 2×，预计需要 225 USDT 保证金。资金基数为 100 USDT 时，理论上最多约能跟到 2.22×。实际还会受已有持仓、挂单、交易所限额、手续费和行情影响。
+1. 按 **Ctrl+B** 展开右侧「币安跟单参数」。跟单期间两个数值都会锁定，需先停止跟单。
+2. 点要改的数值，在滑杆上方输入，或拖动滑杆、点常用值、用 **− / +** 微调。按 **Enter** 应用，按 **Esc** 放弃本次修改。
+3. 点 **保存配置**，等待同步，再点 **检查并跟单**。保存参数不会自动撤单或调整已有仓位。调高倍数后恢复跟单，可能触发补差。
 
-保证金不足时，程序保持设定的杠杆，按可用额度缩量。低于交易所最低要求时跳过，可在事件日志查看原因。减仓按带单员的平仓比例处理，倍数只参与计算开仓和补差目标。**仓位放大会放大亏损。**
+#### 看懂弹窗里的 1,000 USDT
 
-**100× 杠杆会改变盈亏吗？** 同样持有 1,000 USDT 的线性合约，反向波动 1% 的毛亏损约为 10 USDT。20× 初始保证金约 50 USDT，100× 约 10 USDT。逐仓可能在跌满或涨满 1% 前就触发强平，全仓还要看账户抵押品和其他仓位。提高杠杆也可能使原先受保证金限制的实际仓位增大。预览按各仓分别反向波动 1% 估算限额生效前的损失，未计手续费和资金费，不能用于推算强平价。程序从 50× 起提示高杠杆风险，实际可用杠杆以账户、合约和风控上限为准。
+弹窗用固定示例演示两个参数的区别。假设带单员钱包有 1,000 USDT，持仓名义价值为 10,000 USDT，你的资金基数是 100 USDT。同价时，你按资金比例跟随的目标仓位就是 1,000 USDT。
+
+| 跟单倍数 | 下单杠杆 | 目标名义仓位 | 预计初始保证金 |
+| ---: | ---: | ---: | ---: |
+| 1× | 20× | 1,000 USDT | 50 USDT |
+| 1× | 100× | 1,000 USDT | 10 USDT |
+| 2× | 20× | 2,000 USDT | 100 USDT |
+
+实际按数量计算，**目标数量 = 带单员可跟数量 ×（我的资金基数 ÷ 带单员钱包余额）× 跟单倍数**，最后按合约步进向下取整。减仓跟随带单员的平仓比例。相同数量下，调高杠杆会减少初始保证金，逐仓缓冲也会变小。放大仓位会同时放大盈亏。
+
+[查看同步后的资金试算](docs/binance-multiplier.png) · 右栏用可见持仓估算总敞口，可能包含已过跟单有效期的仓位。图中资金基数为 100 USDT，5× 跟单的目标为 450 USDT，2× 杠杆预计需要 225 USDT，已超出预算。各仓反向波动 1% 的估亏未计手续费与资金费，不能用于推算强平价。
+
+#### 交易对不支持设定的杠杆时
+
+**模拟盘**使用设定值做本地试算。**测试网和实盘**会按账户、交易对和预计持仓名义价值查询杠杆档位。自己在「风控限制」里设置的杠杆上限仍然有效，超过上限会阻止启动跟单。
+
+| 情况 | CopyDesk 的处理 |
+| --- | --- |
+| 空仓，设置 100×，该档最高 20× | 仅该交易对按 20× 重新核算保证金，其他交易对仍按各自档位处理。 |
+| 已有同向仓位 | 沿用符合要求的当前杠杆。杠杆不兼容、仍有同品种挂单、无法核实档位或设置结果时，跳过本次入场。 |
+| 保证金不足 | 按可用额度缩量。低于最小数量或最小名义金额时跳过。市价追单也不会超过原单杠杆。 |
+
+到 **成交事件 → 跟单质量** 双击直接开仓记录，查看已提交委托的「实际下单杠杆」。降档、缩量或跳过的原因可在 **事件日志** 核对。
+
+<a name="源码版新增的复盘功能"></a>
+
+### 复盘跟单结果
+
+[英文跟单质量页（模拟示例）](docs/copy-quality-en.png) · [行情窗口（公开行情示例）](docs/market-chart-en.png)
+
+- 在 **成交事件 → 跟单质量** 按合约筛选，双击记录查看处理原因、委托和可核实的本笔成交。当前持仓含手动仓，不能用来判断某笔委托是否成交。仅在内存保留当前账户和带单员最近 500 条直接开仓判断，重启后清空。历史仓和补差单单独处理。
+- **影子对比** 在有效期结束后计入有标记价样本的新信号。四档数字表示标记价触及各改善幅度的次数。采样可能错过盘中触价，不能据此认定成交或推算收益。
+- 双击当前持仓，或在成交事件里点 **行情与信号**，可查看币安公开 K 线与带单员的开平仓信号。通过 **刷新行情** 更新 K 线。点 **查看成交事件** 可按合约筛选。
+- 概览默认显示近 30 天。选择固定区间会联动带单员周期。快照数量旁显示本机实际覆盖天数。选择「全部」时带单员仍使用上次选择的固定周期。
+- 在 **仓位对账** 或启动确认框中查看候选补差量。它按同步时有效批次、账本和已有委托等信息计算，实际执行仍须经过资金、精度和风控检查。
 
 ### 测试网与实盘
 
@@ -112,15 +161,15 @@
 
 新版在币安测试网和实盘通过账户成交明细核对托管量。例如两次查询都持有 0.05 张，但原仓已平、随后又手动买回 0.05 张，只要两笔成交完整返回，旧跟单任务就不能再平掉这笔新仓。
 
-**升级前请先核对旧仓和未结订单，并备份状态库。** 旧仓缺少入场单号、账户成交查询失败或数据不一致时，程序会暂停相关托管操作，可能包括紧急平仓。请直接到币安检查仓位和止损，连接恢复后可在「风控中心 → 重新核对成交」重试。原止损覆盖量超出已核实的托管量时，后台会尝试撤销该止损，余仓需要重新设置保护。详见[成交归属与恢复](https://github.com/KingCCawa/CopyDesk/blob/v0.5.4/docs/TERMINAL.md#成交归属与恢复)。
+**升级前请先核对旧仓和未结订单，并备份状态库。** 旧仓缺少入场单号、账户成交查询失败或数据不一致时，程序会暂停相关托管操作，可能包括紧急平仓。请直接到币安检查仓位和止损，连接恢复后可在「风控中心 → 重新核对成交」重试。原止损覆盖量超出已核实的托管量时，后台会尝试撤销该止损，余仓需要重新设置保护。详见[成交归属与恢复](docs/TERMINAL.md#成交归属与恢复)。
 
 ### 币安交易所止损与平仓余量
 
-1. 先按[测试网验收教程](https://github.com/KingCCawa/CopyDesk/blob/v0.5.4/docs/TESTNET.md)检查连接。只读检查不会下单。交易所止损需要手动设置，本地模拟盘和 OKX 不使用此入口。
+1. 先按[测试网验收教程](docs/TESTNET.md)检查连接。只读检查不会下单。交易所止损需要手动设置，本地模拟盘和 OKX 不使用此入口。
 2. 在「跟单盈亏 → 概览 → 当前持仓」选中一行，点 **交易所止损…**。多仓输入低于当前标记价的触发价，空仓输入高于标记价的触发价。核对方向和已成交的托管数量后确认。
 3. 在「未成交挂单 → 管理交易所止损」查询或撤销。**待核实期间不能假定已有保护**，请到交易所核对客户单号。已挂单的止损在程序退出后仍可能触发，市价成交可能有滑点或剩余量。
 4. 设置止损后，该品种暂停加仓。程序主动减仓前会先撤销止损。**减仓后或撤销成功但平仓失败时，需要为余仓重新设置止损。** 止损意外失效时，程序会持续提示，重启后仍暂停该合约加仓。可在「当前持仓」重新设置，或在「管理交易所止损」核实后明确解除限制。
-5. 在「风控中心 → 处理平仓余量…」核对剩余张数、选择补平或保留。已确认部分成交并撤销或过期的跟单全平和风控全平，满足条件时最多自动补平一次。回执不明时只查原单。若核对到仓位不足或持仓查询失败，余量转为人工处理。紧急风控可以接管已确认结束的普通减仓。详见[风控与故障处理](https://github.com/KingCCawa/CopyDesk/blob/v0.5.4/docs/TERMINAL.md#风控与故障处理)。
+5. 在「风控中心 → 处理平仓余量…」核对剩余张数、选择补平或保留。已确认部分成交并撤销或过期的跟单全平和风控全平，满足条件时最多自动补平一次。回执不明时只查原单。若核对到仓位不足或持仓查询失败，余量转为人工处理。紧急风控可以接管已确认结束的普通减仓。详见[风控与故障处理](docs/TERMINAL.md#风控与故障处理)。
 
 ## OKX
 
@@ -139,15 +188,15 @@
 
 | [当前带单](docs/okx-positions.png) | [历史平仓](docs/okx-history.png) |
 | :---: | :---: |
-| [![当前带单](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-positions.png)](docs/okx-positions.png) | [![历史平仓](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-history.png)](docs/okx-history.png) |
+| [![当前带单](docs/okx-positions.png)](docs/okx-positions.png) | [![历史平仓](docs/okx-history.png)](docs/okx-history.png) |
 
 | [操作播报](docs/okx-activity.png) | [账户成交](docs/okx-fills.png) |
 | :---: | :---: |
-| [![操作播报](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-activity.png)](docs/okx-activity.png) | [![账户成交](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-fills.png)](docs/okx-fills.png) |
+| [![操作播报](docs/okx-activity.png)](docs/okx-activity.png) | [![账户成交](docs/okx-fills.png)](docs/okx-fills.png) |
 
 | [跟单盈亏](docs/okx-pnl.png) | [官方跟单设置](docs/okx-settings.png) |
 | :---: | :---: |
-| [![跟单盈亏](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-pnl.png)](docs/okx-pnl.png) | [![官方跟单设置](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-settings.png)](docs/okx-settings.png) |
+| [![跟单盈亏](docs/okx-pnl.png)](docs/okx-pnl.png) | [![官方跟单设置](docs/okx-settings.png)](docs/okx-settings.png) |
 
 ### 看带单员操作和自己的盈亏
 
@@ -170,7 +219,7 @@
 
 | 选项 | 填写方法 |
 | --- | --- |
-| 跟单方式 | 固定金额按 USDT 填写。倍数预设 0.1–10×，每档 0.1×，也可手填小数，`0.5` 表示带单员订单价值的一半。提交的倍数须同时符合 0.1–10× 和 OKX 允许的范围。杠杆和成交由 OKX 管理。 |
+| 跟单方式 | 固定金额按 USDT 填写。选择「按倍数跟单」后，点倍数框右侧箭头打开滑杆（0.1–10×，每档 0.1×），也可手填小数。`0.5` 表示带单员订单价值的一半。提交的倍数须同时符合 0.1–10× 和 OKX 允许的范围。杠杆和成交由 OKX 管理。 |
 | 保证金模式 | 默认逐仓。也可选择全仓或跟随带单员，后两种可能使用全仓保证金。 |
 | 合约范围 | 自选 USDT 永续时用英文逗号分隔，例如 `BTC-USDT-SWAP,ETH-USDT-SWAP`。选择同步时，合约随带单员增减，手填列表不再生效。 |
 | 总额度与总止损 | CopyDesk 要求两项均填写正数，单位为 USDT。**实盘使用真实资金，总额度不保证最大亏损。** |
@@ -190,6 +239,7 @@
 | Ctrl+1 至 Ctrl+7 | 切回币安并打开对应的左侧页面，Ctrl+2 打开操作播报，Ctrl+7 打开运行配置 |
 | Ctrl+8 | 切到 OKX，保留上次查看的页面 |
 | Ctrl+B | 在币安页面展开或收起参数栏 |
+| Enter / Esc | 在倍数或杠杆弹窗中应用 / 取消本次调整。应用后仍需保存配置 |
 | F1 | 打开离线指南，查看版本、打开数据目录或访问最新发布页。复制版本信息只包含程序版本、系统、处理器架构、Qt 版本和安装类型 |
 | F5 | 刷新当前平台。币安跟单期间受同步限制 |
 
@@ -216,7 +266,7 @@ python -B offline_check.py
 python gui.py
 ```
 
-要自己制作安装包，请使用[v0.5.4源码](https://github.com/KingCCawa/CopyDesk/tree/v0.5.4)。在目标系统安装 `desktop/requirements.txt` 后执行 `python desktop/build.py`。Windows 需要 Inno Setup 6，macOS 需要系统签名和磁盘映像工具，Linux 需要 dpkg。产物和 SHA-256 校验表位于 `dist/installers/`。
+要打包本文所示的界面，请使用当前源码。复现 v0.5.4 安装包时使用 [v0.5.4 源码](https://github.com/KingCCawa/CopyDesk/tree/v0.5.4)。在目标系统安装 `desktop/requirements.txt` 后执行 `python desktop/build.py`。Windows 需要 Inno Setup 6，macOS 需要系统签名和磁盘映像工具，Linux 需要 dpkg。产物和 SHA-256 校验表位于 `dist/installers/`。
 
 ### 数据、测试和许可
 

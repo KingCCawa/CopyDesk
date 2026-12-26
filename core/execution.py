@@ -285,6 +285,7 @@ class ExecutionMixin:
             self._broker_epoch = getattr(self, "_broker_epoch", 0) + 1
             self.executor.binance = self.broker
             self._sim_ticks.clear()
+            self.engine.review.rows.clear()
             self.monitor.changed.set()
         if sig != getattr(self, "_saved_sig", None):
             import hashlib
@@ -394,6 +395,7 @@ class ExecutionMixin:
                              f"{type(e).__name__}: {e}"))
         comparison = capture_positions(self.engine, positions, self._sim_ticks)
         return {"broker_epoch": getattr(self, "_broker_epoch", 0),
+                "reviews": dict(self.engine.review.rows), "marks": dict(marks or {}),
                 "comparison": comparison, "captured": timing.get("received", time.monotonic()),
                 "baseline": result.get("baseline", False),
                 "baseline_count": result.get("baseline_count", 0),

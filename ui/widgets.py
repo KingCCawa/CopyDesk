@@ -145,13 +145,17 @@ class MultiplierBox(ComboBox):
     def __init__(self):
         super().__init__()
         self.setProperty("keepNativeLanguage", True)
-        self.setMaxVisibleItems(12)
+
+    def showPopup(self):
+        from ui.adjust import Adjustment
+        dialog = Adjustment(self.window(), "okx", self.currentText().strip() or "1", None)
+        if dialog.exec() and self.isEnabled():
+            self.setEditText(dialog.value())
+        dialog.deleteLater()
+        self.hidePopup()
 
     def wheelEvent(self, event):
-        if self.view().isVisible():
-            super().wheelEvent(event)
-        else:
-            event.ignore()
+        event.ignore()
 
 
 class WinButton(QPushButton):

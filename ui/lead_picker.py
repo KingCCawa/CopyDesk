@@ -103,7 +103,10 @@ class LeadPicker(QDialog):
         self.grid.setRowCount(len(rows))
         for i, row in enumerate(rows):
             for j, value in enumerate(row):
-                self.grid.setItem(i, j, QTableWidgetItem(value))
+                item = QTableWidgetItem(value)
+                if j == 0:
+                    item.setData(Qt.UserRole + 102, True)
+                self.grid.setItem(i, j, item)
         self.count.setText(f"Page {self.page} · {count} traders" if i18n.get_language() == "en"
                            else f"第 {self.page} 页 · 共 {count} 个项目")
         self.prev.setEnabled(self.page > 1)

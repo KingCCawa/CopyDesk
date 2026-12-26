@@ -283,7 +283,9 @@ def set_keep_awake(on: bool) -> str:
     return "on" if on else "off"
 
 
-def app_icon():
+def app_icon(light=False):
+    if light:
+        return QIcon(str(ROOT / ("icon-light.svg" if desktop.FROZEN else "desktop/icon-light.svg")))
     # desktop/build.py renders the packaged icon from this same SVG.
     return QIcon(str(ROOT / ("icon.png" if desktop.FROZEN else "desktop/icon.svg")))
 
@@ -442,16 +444,9 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                                   if not self.engine.needs_baseline
                                   else "，首轮建立基线，仅监控"))
         self._log("INFO", f"跟单目标 portfolioId={self.cfg['portfolio_id']}")
-        # 开机自启：配置说「开」就保证快捷方式在。正常情况只是读几个文件，
-        # 只有缺失 / 指错 / 有历史残留时才起 PowerShell 重建。
-        # 离屏实例（自检、截图）不碰启动文件夹。
-        if enable_store and self.cfg.get("autostart"):
-            state = ensure_autostart()
-            if state:
-                self._log("WARN" if state.startswith("fail") else "INFO",
-                          f"开机自启：{state}")
-                if state.startswith("fail"):
-                    self.statusBar().showMessage(f"开机自启未生效 · {state[5:]}", 10000)
+        # 启动目录可能拒绝写入。仅在用户切换开机自启时修改快捷方式。
+        if enable_store and self.cfg.get("autostart") and not STARTUP_LNK.exists():
+            self.statusBar().showMessage(i18n.translate("开机自启快捷方式缺失，请在设置中重新开启"), 10000)
         self._refresh_lead_name()
         self._apply_language(i18n.get_language())
 
@@ -495,7 +490,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         """配置未就绪：切到「运行配置」页，状态栏和日志都给出指引。"""
         self._log("WARN", f"未开始监控：{reason}")
         if hasattr(self, "status"):
-            self.status.setText(f"未就绪 · {reason}")
+            i18n.set_text(self.status, f"未就绪 · {reason}")
         if hasattr(self, "nb"):
             self.nb.setCurrentWidget(self.settings_pages)
             self.settings_pages.setCurrentIndex(0)
@@ -504,7 +499,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         """配置刚变就绪时提示一次，告诉用户现在可以点「开始监控」。"""
         ready, _ = self._setup_ready()
         if ready and not self.running.is_set() and hasattr(self, "status"):
-            self.status.setText("配置就绪 · 点「开始监控」获取数据")
+            i18n.set_text(self.status, "配置就绪 · 点「开始监控」获取数据")
 
     def _load_config(self) -> dict:
         cfg = dict(DEFAULTS)
@@ -574,7 +569,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         except (ValueError, OverflowError) as exc:
             self.nb.setCurrentWidget(self.settings_pages)
             self.settings_pages.setCurrentIndex(2)
-            self.statusBar().showMessage(f"限制设置无效 · {exc}", 5000)
+            self.statusBar().showMessage(i18n.translate(f"限制设置无效 · {exc}"), 5000)
             self._log("ERROR", str(exc))
             return
         data = {}
@@ -626,7 +621,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         # An unrelated save must never adopt a half-edited portfolio ID.
         if lead_id is not None and lead_id != self.cfg["portfolio_id"]:
             if not self._switch_lead(lead_id, self.cfg["portfolio_id"]):
-                self.statusBar().showMessage("带单员切换失败，请查看事件日志", 5000)
+                self.statusBar().showMessage(i18n.translate("带单员切换失败，请查看事件日志"), 5000)
                 return
         for key in ("portfolio_id", "lead_nickname", "lead_nickname_pid"):
             data[key] = self.cfg.get(key, "")
@@ -684,7 +679,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             draft = self.edit_pid.text().strip()
             message = ("设置已保存，带单员 ID 需单独应用"
                        if draft and draft != self.cfg["portfolio_id"] else "设置已保存")
-            self.statusBar().showMessage(startup_warning or i18n.translate(message), 10000 if startup_warning else 3500)
+            self.statusBar().showMessage(i18n.translate(startup_warning or i18n.translate(message)), 10000 if startup_warning else 3500)
             return True
 
     def _save_autostart(self, data):
@@ -725,6 +720,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         pid = str(self.cfg.get("portfolio_id") or "")
         # 先记「本次会话已确认」，标题才有东西可显示
         self._lead_verified = (pid, nick)
+        self.lead_title.setProperty("keepNativeLanguage", True)
         self.lead_title.setText(self._lead_display())
         if (str(self.cfg.get("lead_nickname") or "") == nick
                 and str(self.cfg.get("lead_nickname_pid") or "") == pid):
@@ -799,11 +795,9 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         head = QHBoxLayout(self.titlebar)
         head.setContentsMargins(18, 0, 10, 0)
         head.setSpacing(6)
-        self.setWindowIcon(app_icon())
         mark = self.brand_mark = QLabel()
         mark.setFixedSize(32, 32)
         mark.setToolTip(f"CopyDesk v{VERSION}\n{ROOT}")
-        mark.setPixmap(self.windowIcon().pixmap(mark.size(), self.devicePixelRatioF()))
         head.addWidget(mark)
         head.addSpacing(2)
         head.addWidget(label("CopyDesk", "h1"))
@@ -1109,7 +1103,10 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         i18n.set_language(language)
         english = i18n.get_language() == "en"
         self.lang_box.setCurrentIndex(self.lang_box.findData(i18n.get_language()))
-        self.language_btn.setText("中文" if english else "EN")
+        self.language_btn.setText("ZH" if english else "EN")
+        self.theme_btn.setToolTip("深色模式" if self.theme.current == "light" else "浅色模式")
+        self.theme_btn.setAccessibleName(self.theme_btn.toolTip())
+        self.lang_box.setItemText(self.lang_box.findData("zh"), "Chinese" if english else "中文")
         self.language_btn.setToolTip("Switch to Chinese" if english else "切换到英文 · English")
         self.language_btn.setAccessibleName(self.language_btn.toolTip())
         self.setWindowTitle("CopyDesk" if english else "CopyDesk（跟单台）")
@@ -1121,13 +1118,19 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.help_btn.setAccessibleName(self.help_btn.toolTip())
         if self.guide is not None:
             self.guide.localize(i18n.get_language())
+        if getattr(self, "_chart_dialog", None) is not None:
+            self._chart_dialog.localize()
         self._market_header()
         self.terminal.bar.layout().activate()
         self.pnl_curve.update()
         for button in self.navigation.items + self.okx_page.navigation.items:
             button.setAccessibleName(button.text())
             button.setToolTip(button.text())
+        self._announce_render()
         self._redraw_log()
+        self._sync_age()
+        self._filter_events()
+        i18n.apply_widget(self)
 
     def _switch_language(self, language):
         """Apply a preference without committing edits in other settings."""
@@ -1144,15 +1147,19 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                 tmp.replace(CONFIG_FILE)
             except (OSError, ValueError):
                 self.lang_box.setCurrentIndex(self.lang_box.findData(i18n.get_language()))
-                QMessageBox.warning(self, "CopyDesk", i18n.translate("无法保存语言设置，请检查配置文件。"))
+                QMessageBox.warning(self, i18n.translate("CopyDesk"), i18n.translate("无法保存语言设置，请检查配置文件。"))
                 return
         self.cfg["language"] = language
         self._apply_language(language)
 
     def _sync_theme_button(self):
         light = self.theme.current == "light"
+        logo = app_icon(light)
+        self.setWindowIcon(logo)
+        QApplication.setWindowIcon(logo)
+        self.brand_mark.setPixmap(logo.pixmap(self.brand_mark.size(), self.devicePixelRatioF()))
         self.theme_btn.setIcon(icon("moon" if light else "sun", CURRENT["MUTED"]))
-        self.theme_btn.setToolTip("深色模式" if light else "浅色模式")
+        self.theme_btn.setToolTip(i18n.translate("深色模式" if light else "浅色模式"))
         self.theme_btn.setAccessibleName(self.theme_btn.toolTip())
         self.terminal.toggle.setIcon(icon("panel", CURRENT["MUTED"]))
         self.navigation.update()
@@ -1455,8 +1462,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
     def _on_price_mode_change(self, *_):
         on = bool(self.cb_better.isChecked())
         cap, help_text = PCT_TEXT[on]
-        self._pct_cap.setText(cap)
-        self._pct_help.setText(help_text)
+        i18n.set_text(self._pct_cap, cap)
+        i18n.set_text(self._pct_help, help_text)
         self.edit_improve.setVisible(on)
         self.edit_slip.setVisible(not on)
         if hasattr(self, "rule"):
@@ -1554,7 +1561,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         role = {"idle": "", "loading": "caption", "ok": "accent",
                 "error": "warn"}[kind]
         self.account_label.setProperty("role", role)
-        self.account_label.setText(text)
+        i18n.set_text(self.account_label, text)
         repolish(self.account_label)
 
     def _connect_account(self):
@@ -1654,6 +1661,10 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
     def _on_lead_period(self, *_):
         """切换带单员表现周期（7D/30D/90D/365D）：后台取数，不卡界面。"""
         rng = str(self.lead_period.currentData() or "30D")
+        if self._lead_perf_range != rng:
+            self._lead_perf = {}
+            self.pnl_span.setCurrentIndex(self.lead_period.currentIndex())
+            self._render_pnl(self._last_pnl)
         self._lead_perf_range = rng
         self._last_perf_fetch = time.monotonic()
         if not self._net_allowed or self._offline or self.api is None:
@@ -1693,6 +1704,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             self._on_lead_period()
         previous = self._timing_rows
         self._render_latency(snap)
+        self._update_reviews(snap)
         rows = [(row[:9], row[9]) for row in snap["rows"]]
         if previous != self._timing_rows or rows != self._fills_rows:
             self._fills_rows = rows
@@ -1719,7 +1731,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         # 展示的是「钱包余额」（已剔除未实现盈亏），敞口比例用的也是它；
         # marginBalance 只在拿不到标记价时兜底，两者相等时说明他空仓。
         wallet = m.get("wallet") or 0.0
-        self._metric("balance", 
+        self._metric("balance",
             f"{wallet:.2f}" if wallet > 0 else f"{m['balance']:.2f}")
         self._metric("unreal", f"{(m.get('unrealized') or 0.0):+.2f}")
         # 我方权益每轮由 _apply_runtime() 从交易所重读（钱包总额，不含浮亏），
@@ -1746,7 +1758,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         if snap["baseline"]:
             self._log("INFO", f"已建立基线：{snap['baseline_count']} 条历史事件，"
                               f"仅有效期内的未平批次可用于开仓")
-            self.status.setText(f"基线已建立 · 目标 {nick} · {bal_txt} · "
+            i18n.set_text(self.status, f"基线已建立 · 目标 {nick} · {bal_txt} · "
                                 f"{m['mode']}{age_txt}")
             self._announce(snap.get("signals", []), meta, snap["actions"])
             return
@@ -1758,7 +1770,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                           f"跳过={r['skipped']} · 目标 {nick} · {m['mode']}")
         for action in snap["actions"]:
             self._log("ACTION", format_action(action))
-        self.status.setText(
+        i18n.set_text(self.status,
             f"上次运行 {datetime.now():%H:%M:%S} · 新事件 {r['events']} · "
             f"开 {r['opened']} · 平 {r['closed']} · 仅撤单 {cancel_only} · "
             f"挂单 {r['pending']} · {m['mode']}{age_txt}")
@@ -1793,12 +1805,12 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         if self._pending_rows:
             timeout = int(getattr(self.rule, "entry_timeout_s", 0))
             rule_txt = (f"{timeout} 秒自动撤单 · " if timeout > 0 else "不自动撤单 · ")
-            self.pending_summary.setText(
+            i18n.set_text(self.pending_summary,
                 f"挂单 {len(self._pending_rows)} 笔 · {rule_txt}"
                 "带单员平仓即撤单")
             self.pending_summary.setProperty("role", "caption")
         else:
-            self.pending_summary.setText("当前无未成交挂单")
+            i18n.set_text(self.pending_summary, "当前无未成交挂单")
             self.pending_summary.setProperty("role", "")
         repolish(self.pending_summary)
 
@@ -1924,11 +1936,11 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
     # ---------- 事件泵（只做 UI 更新，绝不在这里发网络请求） ----------
     def _set_loading(self, on: bool):
         if on:
-            self.load_label.setText("取数 / 执行中")
+            i18n.set_text(self.load_label, "取数 / 执行中")
             self.progress.show()
         else:
             self.progress.hide()
-            self.load_label.setText("")
+            i18n.set_text(self.load_label, "")
 
     def _refresh_clock(self):
         self._market_header()
@@ -1978,7 +1990,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                     if item[1:3] == (self._generation, id(self._cfg)):
                         self._sync_failed = True
                         self._log("ERROR", item[3])
-                        self.status.setText("同步失败，请查看事件日志。当前显示上次成功的数据。")
+                        i18n.set_text(self.status, "同步失败，请查看事件日志。当前显示上次成功的数据。")
                         self._sync_age()
                 elif kind == "fetch_done":
                     self._fetch_busy = False
@@ -2054,7 +2066,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                 fmt.setForeground(QColor(colors.get(kind, t["TEXT"])))
                 if kind == "title":
                     fmt.setFontWeight(QFont.Bold)
-                cursor.insertText(text, fmt)
+                cursor.insertText(i18n.translate(text), fmt)
         view = self.announce_text.textCursor()
         view.movePosition(QTextCursor.Start)
         self.announce_text.setTextCursor(view)
@@ -2104,7 +2116,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             if self.okx_button.isChecked():
                 self.okx_page.status.setText(message)
             else:
-                self.statusBar().showMessage(message, 3500)
+                self.statusBar().showMessage(i18n.translate(message), 3500)
 
     def _load_announced(self) -> None:
         raw = self.store.get("announce_keys", "") if self.store else ""
@@ -2202,7 +2214,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             want = "ENTRY" if s["action"] == "OPEN" else "CLOSE_FOLLOW"
             a = next((x for x in acts
                       if x.get("type") == want
-                      and x.get("symbol") == s["symbol"]), None)
+                      and x.get("symbol") == s["symbol"]
+                      and (not s.get("key") or x.get("source_key") == s["key"])), None)
             if a and a.get("cancel_only"):
                 note = "本程序动作：仅撤单（无仓位可平）"
             elif a and a.get("type") == "ENTRY":
@@ -2212,7 +2225,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             elif a and a.get("type") == "CLOSE_FOLLOW":
                 note = f"本程序动作：按 {a['close_ratio'] * 100:.1f}% 比例平仓"
             else:
-                note = "本程序动作：按操作处理"
+                note = "本程序动作：未关联直接委托"
             blocks.append(("note", note + ("（模拟）\n" if simulated else "\n")))
             blocks.append(("", f"时间：{s['ts']}\n"))
 
@@ -2285,6 +2298,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self._lead_perf = {}
         self._last_perf_fetch = None
         self._render_latency({})
+        self._update_reviews({})
         self._fills_rows = []
         self.engine._replay = None
         self._render_fills()
@@ -2296,10 +2310,11 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         # 换人即作废：标题必须先回到「未连接」，等新带单员的接口返回再显示，
         # 否则旧名字会顶着新 portfolioId 显示一段时间。
         self._lead_verified = ("", "")
+        self.lead_title.setProperty("keepNativeLanguage", False)
         self.lead_title.setText(self._lead_display())
         # 引擎负责清 seen / 账本、重置跟单起点、下轮重建基线。
         self._refresh_lead_name()
-        self._lead_label.setText(f"当前：{new_id}")
+        i18n.set_text(self._lead_label, f"当前：{new_id}")
         self._log("INFO", f"跟单目标已切换 {old_id} -> {new_id}，"
                           "起点已重置，带单员原有仓位不跟随，下轮建立基线")
 
@@ -2310,7 +2325,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                 raise ValueError("请使用实际带单员，示例 ID 无法使用")
         except ValueError as exc:
             reason = str(exc)
-            self.statusBar().showMessage(reason, 5000)
+            self.statusBar().showMessage(i18n.translate(reason), 5000)
             self._log("ERROR", reason)
             self.edit_pid.setFocus()
             return
@@ -2329,7 +2344,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
     def _update_log_status(self, shown: int | None = None):
         if shown is None:
             shown = self.tree_log.rowCount()
-        self.log_status.setText(
+        i18n.set_text(self.log_status,
             f"共 {len(self.log_records)} 条 · 当前显示 {shown} 条 · "
             f"上限 {self.log_records.maxlen}")
 
@@ -2342,7 +2357,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         for rec in self.log_records:
             if level != "ALL" and rec[1] != level:
                 continue
-            if kw and kw not in rec[2].lower():
+            if kw and kw not in rec[2].lower() and kw not in i18n.translate(rec[2]).lower():
                 continue
             rows.append(rec)
         aligns = self.tree_log._aligns
@@ -2373,14 +2388,14 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         level_filter = self.log_level.currentText()
         kw = self.log_search.text().strip().lower()
         if (level_filter == "ALL" or level_filter == level) and (
-                not kw or kw in text.lower()):
+                not kw or kw in text.lower() or kw in shown_rec[2].lower()):
             t = self.theme.tokens()
             role = self._log_role(level)
             color = t.get(role) if role else None
             aligns = self.tree_log._aligns
             r = self.tree_log.rowCount()
             self.tree_log.insertRow(r)
-            for c, v in enumerate(rec):
+            for c, v in enumerate(shown_rec):
                 self.tree_log.setItem(r, c, self._mk_item(v, aligns[c],
                                                           mono=c == 0,
                                                           color=color,
@@ -2472,11 +2487,14 @@ def format_action(a: dict) -> str:
         pct_txt = f"{pct * 100:.2f}%" if isinstance(pct, (int, float)) else "?"
         return (f"平仓跟随 {sym}：按 {pct_txt} 平 {a.get('close_qty')} 张"
                 f"（撤挂单={'是' if a.get('cancelled_pending') else '否'}）")
+    if kind in ("ENTRY_SETTLED", "ENTRY_TIMEOUT") and "executed" in a:
+        result = "超时撤单" if kind == "ENTRY_TIMEOUT" else "挂单结算"
+        return f"{sym} {result} · 已成交 {a['executed']:.10g} · 撤销量 {a['remaining']:.10g}"
     if kind == "ENTRY_SETTLED":
         return (f"挂单结果 {sym}：" +
                 ("已成交" if a.get("filled") else "未成交（已撤单）"))
     if kind == "ENTRY_TIMEOUT":
-        return f"入场挂单 {sym} 超时撤单 —— 这一单算漏了"
+        return f"{sym} 超时撤单"
     if kind == "RECONCILE_ADOPT":
         syms = a.get("symbols") or []
         return f"挂单对账：接管 {len(syms)} 笔本程序遗留挂单（{', '.join(syms)}）"
@@ -2671,8 +2689,8 @@ def _selftest_body(app: QApplication) -> dict:
     # 走到了控件上。不联网，也不写库。
     ui._render_pnl({
         "mode": "live",
-        "curve": [{"ts": 1.0, "equity": 100.0, "unreal": 0.0},
-                  {"ts": 2.0, "equity": 100.0, "unreal": 5.0}],
+        "curve": [{"ts": time.time()-1, "equity": 100.0, "unreal": 0.0},
+                  {"ts": time.time(), "equity": 100.0, "unreal": 5.0}],
         "pos_rows": [{"symbol": "BTCUSDT", "side": "LONG", "qty": 0.01,
                       "entry": 68000.0, "mark": 68500.0, "unreal": 5.0,
                       "notional": 685.0}],
@@ -3108,7 +3126,11 @@ def sync_autostart(enabled: bool) -> str:
         STARTUP_LNK.parent.mkdir(parents=True, exist_ok=True)
         if STARTUP_LNK.exists() and not _is_our_link(STARTUP_LNK):
             return "fail 同名快捷方式不属于当前项目，已保留原文件"
-        with tempfile.TemporaryDirectory(dir=STARTUP_LNK.parent) as folder:
+        # Windows 下 tempfile 在权限不足时可能持续重试。只尝试一次。
+        from uuid import uuid4
+        folder = STARTUP_LNK.parent / ("CopyDesk-" + uuid4().hex)
+        folder.mkdir(mode=0o700)
+        try:
             link = Path(folder) / STARTUP_LNK.name
             env = {key: value for key, value in os.environ.items()
                    if not key.upper().startswith(("BINANCE_", "OKX_"))}
@@ -3124,6 +3146,9 @@ def sync_autostart(enabled: bool) -> str:
             if not _lnk_mentions(link, str(script)):
                 return "fail 保存后未找到正确的启动脚本路径"
             link.replace(STARTUP_LNK)
+        finally:
+            link.unlink(missing_ok=True)
+            folder.rmdir()
         return "已开启"
     except subprocess.TimeoutExpired:
         return "fail 创建快捷方式超时"
@@ -3228,6 +3253,7 @@ def ensure_local_files() -> None:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--no-auto-poll", action="store_true", help="本次仅打开窗口，不自动开始监控")
     ap.add_argument("--offscreen", action="store_true",
                     help="无窗口运行（自检默认开启）")
     ap.add_argument("--autostart", action="store_true",
@@ -3317,8 +3343,8 @@ def main():
             "交易员仓位子页缺失或没画出重放出来的仓位"
         assert lp["first"][0] == "BTCUSDT" and lp["first"][1] == "多", \
             "交易员仓位表没正确显示品种/方向"
-        assert pn["span_count"] == 5 and pn["span_default"] == 0, \
-            "盈亏页缺少时间周期选择（7/30/90/365/全部），或默认不是「全部」"
+        assert pn["span_count"] == 5 and pn["span_default"] == 30, \
+            "盈亏页缺少时间周期选择（7/30/90/365/全部），或默认不是「30天」"
         assert pn["net"] == "105.00", "净值必须等于余额 + 浮动盈亏"
         # 净值（钱包 + 浮盈）已经含了已实现，累计盈亏就是区间净值变化，
         # 不能再叠加 realized（那会双算）。这里 100 → 105 应为 +5.00。
@@ -3364,7 +3390,7 @@ def main():
         assert dr["draggable"], "成交表的列宽拖不动（被设成了 Stretch）"
         ft = out["fills_table"]
         assert ft["cols"] == 10, "成交事件表应有 10 列"
-        assert ft["heads"][7:] == ["应开 USDT", "实开 USDT", "首见延迟"],             "成交事件表列名不对"
+        assert ft["heads"][7:] == ["累计目标 U", "当前持仓 U", "首见延迟"],             "成交事件表列名不对"
         assert ft["first_open"] and ft["first_open"][7] not in ("", "—"),             "开仓行没算出「应开」数量"
         tb = out["titlebar"]
         assert tb["frameless"], "窗口应为无边框 + 自绘标题栏"
@@ -3432,11 +3458,11 @@ def main():
         desktop.DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
         lock = acquire_single_instance()
     except OSError as exc:
-        QMessageBox.critical(None, "CopyDesk", str(exc))
+        QMessageBox.critical(None, i18n.translate("CopyDesk"), i18n.translate(str(exc)))
         raise SystemExit(5)
     if lock is None:
         if not _focus_existing_window():
-            QMessageBox.warning(None, "CopyDesk", f"请检查是否已启动，或数据目录是否可写。\n{desktop.DATA}")
+            QMessageBox.warning(None, i18n.translate("CopyDesk"), i18n.translate(f"请检查是否已启动，或数据目录是否可写。\n{desktop.DATA}"))
         print("已有一个实例在运行（gui.lock 被占用），已切到已有窗口。"
               "两个实例会各自下一遍单，仓位会翻倍。")
         raise SystemExit(4)
@@ -3453,7 +3479,7 @@ def main():
     if not ready:
         ui._prompt_setup(reason)
         ui._log("INFO", "币安支持榜单、昵称搜索、链接和 ID。公开查询无需 API Key。")
-    elif args.autostart or as_bool(ui.cfg.get("auto_poll"), True):
+    elif not args.no_auto_poll and (args.autostart or as_bool(ui.cfg.get("auto_poll"), True)):
         # 开机那一刻网络和本地代理可能还没起来，_refresh_cfg() 会失败并
         # 直接返回，不重试就整夜不跟单。所以这里退避重试，最多 20 次。
         tries = {"n": 0}

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
 
+import i18n
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from ui.widgets import CheckBox
@@ -39,7 +40,7 @@ class OperationsMixin(StopControls):
         choices = sorted(self.engine.journal.proof_errors)
         if not choices:
             return
-        key, ok = QInputDialog.getItem(self, "重新核对成交", "选择合约与方向", choices, 0, False)
+        key, ok = QInputDialog.getItem(self, i18n.translate("重新核对成交"), i18n.translate("选择合约与方向"), choices, 0, False)
         if not ok:
             return
         def check():
@@ -57,20 +58,20 @@ class OperationsMixin(StopControls):
                    if s not in self.engine.journal.active}
         if not pending:
             return
-        symbol, ok = QInputDialog.getItem(self, "处理平仓余量", "选择合约", sorted(pending), 0, False)
+        symbol, ok = QInputDialog.getItem(self, i18n.translate("处理平仓余量"), i18n.translate("选择合约"), sorted(pending), 0, False)
         if not ok:
             return
         row = pending[symbol]
         scope = "托管仓位" if row["managed"] else "个人手动仓位"
         detail = f"{symbol} {row['side']} · {scope} · 剩余 {row['qty']:g} 张"
-        choices = ["补平余量", "结束本次处理，保留仓位"]
-        choice, ok = QInputDialog.getItem(self, "选择操作", detail, choices, 0, False)
+        choices = [i18n.translate("补平余量"), i18n.translate("结束本次处理，保留仓位")]
+        choice, ok = QInputDialog.getItem(self, i18n.translate("选择操作"), i18n.translate(detail), choices, 0, False)
         if not ok:
             return
         keep = choice == choices[1]
         warning = ("本次不发单。后续信号和风控仍可能减仓，已有风险锁会保留。" if keep else
                    "按市价减仓，实际成交价和数量可能不同。")
-        if QMessageBox.question(self, "确认处理平仓余量", f"{detail}\n{warning}\n确认{choice}吗？",
+        if QMessageBox.question(self, i18n.translate("确认处理平仓余量"), i18n.translate(f"{detail}\n{warning}\n确认{choice}吗？"),
                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
         self._manual_async(lambda: self.engine.resolve_residual(symbol, row["cid"], keep=keep),
@@ -115,8 +116,8 @@ class OperationsMixin(StopControls):
         if (self._broker_sig or ("",))[0] != "live":
             return True
         return QMessageBox.question(
-            self, "确认实盘操作",
-            f"即将在实盘账户{what}。\n操作会更改真实交易委托，确定吗？",
+            self, i18n.translate("确认实盘操作"),
+            i18n.translate(f"即将在实盘账户{what}。\n操作会更改真实交易委托，确定吗？"),
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No) == QMessageBox.Yes
 
@@ -124,7 +125,7 @@ class OperationsMixin(StopControls):
         """网络请求放后台线程；完成后主动刷新一次界面，不等下一轮轮询。"""
         broker = self.executor.binance
         if (epoch is not None and epoch != self._shown_epoch) or not self._account_matches():
-            self.statusBar().showMessage("执行账户尚未同步，请先核对账户并刷新", 5000)
+            self.statusBar().showMessage(i18n.translate("执行账户尚未同步，请先核对账户并刷新"), 5000)
             return
         if not read_only and not self._confirm_live(what):
             return
@@ -178,20 +179,20 @@ class OperationsMixin(StopControls):
         quantity = limit * ratio
         if custom:
             quantity, ok = QInputDialog.getDouble(
-                self, "平仓数量", f"{symbol} {direction}共 {scope.quantity:g} 张，本次最多平 {limit:g} 张",
+                self, i18n.translate("平仓数量"), i18n.translate(f"{symbol} {direction}共 {scope.quantity:g} 张，本次最多平 {limit:g} 张"),
                 limit / 2.0, 0.0, limit, 6)
             if not ok or quantity <= 0:
                 return
         if scope.stop_id and QMessageBox.question(
-                self, "确认减仓并撤销止损", f"{symbol} {direction}。{REDUCTION_NOTE}继续吗？",
+                self, i18n.translate("确认减仓并撤销止损"), i18n.translate(f"{symbol} {direction}。{REDUCTION_NOTE}继续吗？"),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
         allow_unmanaged = False
         if not scope.managed:
             allow_unmanaged = QMessageBox.question(
-                self, "确认平掉手动仓",
-                f"{symbol} {direction}共 {scope.quantity:g} 张，尚无已确认的托管份额。\n"
-                f"是否允许平掉你的手动仓，最多 {quantity:g} 张？其他品种不受影响。",
+                self, i18n.translate("确认平掉手动仓"),
+                i18n.translate(f"{symbol} {direction}共 {scope.quantity:g} 张，尚无已确认的托管份额。\n"
+                f"是否允许平掉你的手动仓，最多 {quantity:g} 张？其他品种不受影响。"),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
             if not allow_unmanaged:
                 return
@@ -211,12 +212,12 @@ class OperationsMixin(StopControls):
             return
         scopes = {sym: self._close_scope(sym) for sym in symbols}
         if QMessageBox.question(
-                self, "确认批量平仓",
-                f"将处理概览里的 {len(symbols)} 个品种，最多平掉表内数量。\n"
+                self, i18n.translate("确认批量平仓"),
+                i18n.translate(f"将处理概览里的 {len(symbols)} 个品种，最多平掉表内数量。\n"
                 "同向混仓只平托管份额。仅有手动仓时也会平仓。"
                 "方向不明或持仓已变化的品种会跳过。"
-                + (REDUCTION_NOTE if any(scope and scope.stop_id for scope in scopes.values()) else "")
-                + "确定吗？",
+                + ("\n" + REDUCTION_NOTE if any(scope and scope.stop_id for scope in scopes.values()) else "")
+                + "\n确定吗？"),
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No) != QMessageBox.Yes:
             return

@@ -10,11 +10,13 @@
 from __future__ import annotations
 
 import time
+import re
+from ui.english import LABELS, TEMPLATES
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox, QLabel, QLineEdit, QCheckBox, QPushButton, QTabWidget,
-    QTableWidget, QWidget,
+    QTableWidget, QTextEdit, QWidget,
 )
 
 # 当前语言：zh / en
@@ -789,6 +791,7 @@ EXTRA_WORDS: dict[str, str] = {
     "警告": "warn", "错误": "error", "信息": "info", "提示": "hint",
 }
 
+TEXT.update(LABELS)
 _SAFE_SINGLE = {"秒", "张", "笔", "次", "条"}  # 不会组成其它词的量词单字
 WORDS: list[tuple[str, str]] = sorted(
     [(k, v) for k, v in {**EXTRA_WORDS, **TEXT}.items()
@@ -867,7 +870,68 @@ def _word_regex():
     return _WORD_RE
 
 
+_HAN = re.compile("[一-龥]")
+_LOOKUP = dict(WORDS)
+# Require a distinctive literal before attempting a full message match.
+# Adjacent fields are kept separate at the call site.
+_PATTERNS = []
+for _source, _target in TEMPLATES.items():
+    _parts = _source.strip().split("#")
+    _anchor = max(_parts, key=len)
+    _PATTERNS.append((_anchor, _parts, _target.strip().split("#")))
+_PATTERNS.sort(key=lambda entry: -len(entry[0]))
+
+
+def _fields(text, parts):
+    """Match ordered delimiters without backtracking on long diagnostic messages."""
+    if not text.startswith(parts[0]) or not text.endswith(parts[-1]):
+        return None
+    start, end = len(parts[0]), len(text) - len(parts[-1])
+    values = []
+    for token in parts[1:-1]:
+        pos = text.find(token, start, end)
+        if pos < 0:
+            return None
+        values.append(text[start:pos])
+        start = pos + len(token)
+    if start > end:
+        return None
+    return values + [text[start:end]]
+
+
 def translate(text: str) -> str:
+    if _lang != "en" or not text or not _HAN.search(text):
+        return text
+    return _english(text)
+
+
+def _english(text, depth=0):
+    if depth > 6 or not _HAN.search(text):
+        return text
+    if text in TEXT:
+        return TEXT[text]
+    stripped = text.strip()
+    if stripped and stripped != text:
+        return text.replace(stripped, _english(stripped, depth + 1), 1)
+    if text.startswith("●   "):
+        return "●   " + _english(text[4:], depth + 1)
+    if text.startswith("带单员："):
+        return "Trader: " + ("Unverified" if text[4:] == "未确认" else text[4:])
+    if text.endswith("（模拟）"):
+        return _english(text[:-4], depth + 1) + " (simulation)"
+    if len(text) < 1800:
+        for anchor, tokens, parts in _PATTERNS:
+            if anchor in text and (values := _fields(text, tokens)):
+                return parts[0] + "".join(_english(v, depth + 1) + tail
+                                          for v, tail in zip(values, parts[1:]))
+    for sep in ("\n", " ｜ ", "  ·  ", " · ", "。"):
+        if sep in text.strip(sep):
+            return (". " if sep == "。" else sep).join(
+                _english(part, depth + 1) for part in text.split(sep))
+    return _phrases(text)
+
+
+def _phrases(text):
     """把中文文本译为英文；非中文或已英文则原样返回。"""
     if _lang != "en" or not text:
         return text
@@ -886,7 +950,7 @@ def translate(text: str) -> str:
     if any("\u4e00" <= c <= "\u9fff" for c in out):
         rx = _word_regex()
         if rx is not None:
-            lookup = dict(WORDS)
+            lookup = _LOOKUP
             cand = rx.sub(lambda m: lookup.get(m.group(0), m.group(0)), out)
             if not any("\u4e00" <= c <= "\u9fff" for c in cand):
                 out = cand
@@ -907,7 +971,10 @@ def _restore_or_translate(widget, key: str, getter, setter) -> None:
     # Keep Qt.UserRole available for the table's business data.
     item = hasattr(widget, "data") and hasattr(widget, "setData")
     current = getter()
-    cache = widget.data(Qt.UserRole + 101) if item else widget.property(_SRC + "_" + key)
+    role = Qt.UserRole + (101 if key == "text" else 103)
+    cache = widget.data(role) if item else widget.property(_SRC + "_" + key)
+    if not cache and (not current or not _HAN.search(current)):
+        return
     if isinstance(cache, list) and len(cache) == 2 and cache[1] == current:
         src = cache[0]
     else:
@@ -919,9 +986,19 @@ def _restore_or_translate(widget, key: str, getter, setter) -> None:
         setter(shown)
     if cache != [src, shown]:
         if item:
-            widget.setData(Qt.UserRole + 101, [src, shown])
+            widget.setData(role, [src, shown])
         else:
             widget.setProperty(_SRC + "_" + key, [src, shown])
+
+
+def set_text(widget, source):
+    """Render a dynamic caption immediately and retain its source for switching back."""
+    shown = translate(source)
+    if isinstance(widget, QPushButton) and shown != source:
+        shown = shown.replace("&", "&&")
+    widget.setProperty(_SRC + "_text", [source, shown])
+    if widget.text() != shown:
+        widget.setText(shown)
 
 
 def apply_widget(root: QWidget) -> None:
@@ -931,6 +1008,12 @@ def apply_widget(root: QWidget) -> None:
     for w in [root] + list(root.findChildren(QWidget)):
         if w.property("keepNativeLanguage"):
             continue
+        for key, getter, setter in (
+                ("hint", w.toolTip, w.setToolTip),
+                ("name", w.accessibleName, w.setAccessibleName),
+                ("description", w.accessibleDescription, w.setAccessibleDescription)):
+            if getter() or w.property(_SRC + "_" + key):
+                _restore_or_translate(w, key, getter, setter)
         if isinstance(w, QTabWidget):
             for i in range(w.count()):
                 src = w.property(_SRC + "_tab")
@@ -945,7 +1028,11 @@ def apply_widget(root: QWidget) -> None:
                 src = [w.itemText(i) for i in range(w.count())]
                 w.setProperty(_SRC + "_items", src)
             for i in range(min(len(src), w.count())):
-                w.setItemText(i, translate(src[i]) if _lang == "en" else src[i])
+                if w.property("nativeItems") and i:
+                    continue
+                value = translate(src[i])
+                if w.itemText(i) != value:
+                    w.setItemText(i, value)
         if isinstance(w, QTableWidget):
             if w.property(_SRC + "_lang") != _lang:
                 w.setProperty(_SRC + "_lang", _lang)
@@ -953,6 +1040,7 @@ def apply_widget(root: QWidget) -> None:
             for c in range(w.columnCount()):
                 item = w.horizontalHeaderItem(c)
                 if item is not None:
+                    _restore_or_translate(item, "hint", item.toolTip, item.setToolTip)
                     _restore_or_translate(
                         item, "text", lambda it=item: it.text(),
                         lambda v, it=item: it.setText(v))
@@ -960,6 +1048,8 @@ def apply_widget(root: QWidget) -> None:
                 for c in range(w.columnCount()):
                     item = w.item(r, c)
                     if item is not None and not item.data(Qt.UserRole + 102):
+                        if item.toolTip():
+                            _restore_or_translate(item, "hint", item.toolTip, item.setToolTip)
                         _restore_or_translate(
                             item, "text", lambda it=item: it.text(),
                             lambda v, it=item: it.setText(v))
@@ -969,7 +1059,7 @@ def apply_widget(root: QWidget) -> None:
         elif isinstance(w, (QPushButton, QCheckBox)):
             _restore_or_translate(
                 w, "text", w.text, w.setText)
-        elif isinstance(w, QLineEdit):
+        elif isinstance(w, (QLineEdit, QTextEdit)):
             _restore_or_translate(
                 w, "placeholder", w.placeholderText, w.setPlaceholderText)
         # QTextEdit（播报/日志）是富文本，逐条重画由业务层负责，这里跳过以免

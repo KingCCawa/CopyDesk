@@ -321,7 +321,7 @@ class BinanceService:
                     "update_time": int(pos.get("updateTime") or 0),
                     "entry_price": float(pos.get("entryPrice", 0)),
                     "unrealized_pnl": float(pos.get("unRealizedProfit", 0)),
-                    "leverage": int(pos.get("leverage", 1)),
+                    "leverage": int(pos.get("leverage") or 0),
                     # 逐仓相关：爆仓价直接用交易所给的，比本地公式准
                     "mark_price": float(pos.get("markPrice", 0) or 0),
                     "liq_price": float(pos.get("liquidationPrice", 0) or 0),
@@ -360,6 +360,29 @@ class BinanceService:
             "stop_price": float(order.get("stopPrice", 0)),
             "client_order_id": order.get("clientOrderId", ""),
         } for order in data]
+
+    def leverage_cap(self, symbol: str, notional: float) -> int:
+        """Use signed, account-specific USD-M brackets. Boundaries use the next tier."""
+        data = self._request("GET", "/fapi/v1/leverageBracket", {"symbol": symbol}, signed=True)
+        if isinstance(data, list) and len(data) == 1:
+            data = data[0]
+        if (not isinstance(data, dict) or data.get("symbol") != symbol
+                or not isinstance(data.get("brackets"), list)
+                or not math.isfinite(notional) or notional <= 0):
+            raise ValueError("无法确认杠杆")
+        previous, ceiling, result = 0, math.inf, None
+        for tier in data["brackets"]:
+            floor, cap = float(tier["notionalFloor"]), float(tier["notionalCap"])
+            limit = tier["initialLeverage"]
+            if (not math.isfinite(cap) or floor != previous or cap <= floor
+                    or type(limit) is not int or not 1 <= limit <= ceiling):
+                raise ValueError("无法确认杠杆")
+            if floor <= notional < cap:
+                result = limit
+            previous, ceiling = cap, limit
+        if result is None:
+            raise ValueError("无法确认杠杆")
+        return result
 
     def set_leverage(self, symbol: str, leverage: int) -> bool:
         """Set leverage for a symbol."""

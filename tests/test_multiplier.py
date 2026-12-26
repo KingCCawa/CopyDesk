@@ -144,6 +144,74 @@ class MultiplierTests(TestCase):
         self.assertEqual(fit(100), 0)
         broker.set_leverage.assert_not_called()
 
+    def test_account_brackets_and_invalid_data(self):
+        service = object.__new__(BinanceService)
+        one = dict(notionalFloor=0, notionalCap=1000, initialLeverage=100)
+        two = dict(notionalFloor=1000, notionalCap=5000, initialLeverage=20)
+        row = dict(symbol="BTCUSDT", brackets=[one, two])
+        service._request = Mock(return_value=row)
+        self.assertEqual(service.leverage_cap("BTCUSDT", 999), 100)
+        service._request.assert_called_once_with("GET", "/fapi/v1/leverageBracket",
+                                                 {"symbol": "BTCUSDT"}, signed=True)
+        service._request.return_value = [row]
+        self.assertEqual(service.leverage_cap("BTCUSDT", 1000), 20)
+        with self.assertRaises(ValueError):
+            service.leverage_cap("BTCUSDT", 5000)
+        for bad in (None, [row, row], {}, dict(row, symbol="ETHUSDT"),
+                    dict(row, brackets=[one, dict(two, notionalFloor=999)]),
+                    dict(row, brackets=[one, dict(two, initialLeverage=1.1)])):
+            service._request.return_value = bad
+            with self.assertRaises(ValueError):
+                service.leverage_cap("BTCUSDT", 1100)
+
+    def test_tier_adjustment_preserves_target_and_rechecks_margin(self):
+        fill = _fill("OPEN", "2026-12-01 12:00:00")
+        for cap, size in ((125, .5), (20, .5), (1, .147)):
+            engine, broker = _make(True)
+            engine.rule.leverage = 100
+            engine.rule.copy_multiplier = 10
+            broker.get_mark_price = Mock(return_value=68000)
+            broker.leverage_cap = Mock(return_value=cap)
+            engine.process([fill], marks={"BTCUSDT": 68000})
+            order = engine.pending[fill.symbol]
+            self.assertEqual(order.qty, size)
+            self.assertEqual(engine.rule.leverage, 100)
+            self.assertEqual(engine.actions[-1]["target_qty"], .5)
+            self.assertEqual(order.leverage, min(100, cap))
+            self.assertEqual(engine.review.rows[fill.key].leverage, order.leverage)
+            broker.leverage_cap.return_value = 125
+            self.assertTrue(engine.chase_entry(fill.symbol)[0])
+            self.assertEqual(engine.actions[-1]["leverage"], order.leverage)
+            self.assertEqual(broker.positions[fill.symbol], size)
+
+    def test_recovered_order_keeps_effective_leverage(self):
+        engine, broker = _make(True)
+        engine.rule.leverage = 100
+        engine.journal.begin("BTCUSDT", "LONG", "tx1", .05, 0, 68000, False, leverage=10)
+        broker.query_order = Mock(return_value=dict(clientOrderId="tx1", orderId=55, status="NEW"))
+        engine.recover_entries()
+        self.assertEqual(engine.pending["BTCUSDT"].leverage, 10)
+        self.assertFalse(engine.journal.active)
+
+    def test_unverified_or_conflicting_leverage_does_not_submit(self):
+        fill = _fill("OPEN", "2026-12-01 12:00:00")
+        for case in ("unknown", "position", "order", "rejected"):
+            engine, broker = _make(True)
+            engine.rule.leverage = 100
+            broker.get_mark_price = Mock(return_value=68000)
+            broker.leverage_cap = Mock(return_value=None if case == "unknown" else 10)
+            broker.set_leverage = Mock(return_value=False)
+            if case == "position":
+                broker.positions[fill.symbol] = .001
+            elif case == "order":
+                broker.open_orders.append(dict(symbol=fill.symbol, order_id=125))
+            engine.process([fill], marks={"BTCUSDT": 68000})
+            self.assertFalse(engine.pending)
+            if case == "rejected":
+                broker.set_leverage.assert_called_once_with(fill.symbol, 10)
+            else:
+                broker.set_leverage.assert_not_called()
+
     def test_real_lot_size_and_leverage_receipt(self):
         service = object.__new__(BinanceService)
         service._exchange_info = {"symbols": [dict(symbol="TEST", status="TRADING",

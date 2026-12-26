@@ -99,7 +99,12 @@ def verify_language(ui, app):
             app.processEvents()
             assert ui.okx_button.isChecked() and ui.lang_box.currentData() == "en"
             assert ui.okx_page.heading.text() == "Open Positions"
-            assert ui.language_btn.text() == "中文" and ui.navigation.items[6].text() == "Settings"
+            assert ui.lang_box.itemText(0) == "Chinese"
+            assert ui.announce_text.placeholderText().startswith("Start monitoring")
+            assert ui.tree_fills.horizontalHeaderItem(8).text() == "Held now U"
+            assert ui.tree_fills.horizontalHeaderItem(8).toolTip().startswith("Current position")
+            assert ui.tree_quality.horizontalHeaderItem(5).text() == "Filled qty"
+            assert ui.language_btn.text() == "ZH" and ui.navigation.items[6].text() == "Settings"
             assert json.loads(path.read_text()) == dict(before, language="en")
             assert ui.edit_pid.text() == "2222222222222222"
             assert ui._load_config()["language"] == "en"
@@ -110,6 +115,8 @@ def verify_language(ui, app):
             ui.lang_box.setCurrentIndex(ui.lang_box.findData("zh"))
             ui.lang_box.activated.emit(ui.lang_box.currentIndex())
             app.processEvents()
+            assert ui.tree_fills.horizontalHeaderItem(8).text() == "当前持仓 U"
+            assert ui.announce_text.placeholderText().startswith("开始监控")
             assert ui.language_btn.text() == "EN" and ui.navigation.items[6].text() == "运行配置"
             assert json.loads(path.read_text()) == before
             assert mode == (ui.mode_box.currentData(), ui.okx_page.mode.currentData())
@@ -339,6 +346,54 @@ def verify_ui(ui, app):
     verify_events(ui, app)
 
 
+def verify_adjustments(ui, app):
+    from PySide6.QtCore import Qt, QPoint, QTimer
+    from PySide6.QtTest import QTest
+    from ui.adjust import Adjustment
+
+    initial = ui.edit_leverage.text()
+    dlg = Adjustment(ui, "leverage", 1, 20)
+    dlg.show()
+    app.processEvents()
+    target = dlg.values[0].text()
+    dlg.field.setText("100")
+    assert dlg.slider.value() == 100 and dlg.values[1].text() == "10.00 USDT"
+    assert dlg.values[0].text() == target == "1,000.00 USDT"
+    for bad in ("", "0", "1.5", "126", "-1", "nan"):
+        dlg.field.setText(bad)
+        assert not dlg.confirm.isEnabled()
+        QTest.keyClick(dlg.field, Qt.Key_Return)
+        assert dlg.isVisible()
+    dlg.presets[20].click()
+    dlg.minus.click()
+    assert dlg.value() == "19"
+    QTest.mouseClick(dlg.slider, Qt.LeftButton, pos=QPoint(dlg.slider.width()-2, 12))
+    assert dlg.value() == "125" and not dlg.plus.isEnabled()
+    QTest.keyClick(dlg, Qt.Key_Escape)
+    assert not dlg.isVisible() and not dlg.result()
+    dlg.deleteLater()
+
+    def enter(value, cancel=False):
+        modal = app.activeModalWidget()
+        if isinstance(modal, Adjustment):
+            modal.field.setText(value)
+            QTest.keyClick(modal.field, Qt.Key_Escape if cancel else Qt.Key_Return)
+            if modal.isVisible():
+                modal.reject()
+
+    QTimer.singleShot(0, lambda: enter("7.8"))
+    ui.multiplier_box.click()
+    assert ui.multiplier_box.currentData() == 7.8 and ui.edit_leverage.text() == initial
+    QTimer.singleShot(0, lambda: enter("37", True))
+    ui.edit_leverage.click()
+    assert ui.edit_leverage.text() == initial
+    QTimer.singleShot(0, lambda: enter("37"))
+    ui.edit_leverage.click()
+    assert ui.edit_leverage.text() == "37" and ui.multiplier_box.currentData() == 7.8
+    ui.edit_leverage.setText(initial)
+    ui.multiplier_box.setCurrentIndex(9)
+
+
 def verify_events(ui, app):
     import threading
     import time
@@ -382,6 +437,7 @@ def verify_events(ui, app):
         render.assert_called_once()
         assert ui._snapshot_time == previous
     assert not ui._preflight_issue(ui._collect_config()), ui._preflight_issue(ui._collect_config())
+    verify_adjustments(ui, app)
     previous_leverage = ui.edit_leverage.text()
     ui.edit_leverage.setText("100")
     assert ui.multiplier_hint.property("state") == "danger"
@@ -435,7 +491,11 @@ def verify_frame(ui, app):
         center = button.mapTo(ui, button.rect().center())
         assert ui._local_hit(center.x(), center.y()) == 1  # HTCLIENT
         assert button.accessibleName()
+    original_logo = ui.brand_mark.pixmap().toImage()
     ui._toggle_theme()
+    assert original_logo != ui.brand_mark.pixmap().toImage()
+    assert ui.brand_mark.pixmap().toImage() == ui.windowIcon().pixmap(
+        ui.brand_mark.size(), ui.devicePixelRatioF()).toImage()
     assert_corners(True)
     ui.btn_max.click()
     assert_corners(False)
@@ -444,4 +504,5 @@ def verify_frame(ui, app):
     assert_corners(True)
     assert ui.btn_max.kind == "max"
     ui._toggle_theme()
+    assert original_logo == ui.brand_mark.pixmap().toImage()
     assert_corners(True)

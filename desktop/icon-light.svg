@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>CopyDesk</title>
+  <rect x="6" y="6" width="500" height="500" rx="92" fill="#FFFFFF" stroke="#DCD8CF" stroke-width="6"/>
+  <g fill="#25272C">
+    <path d="M40 420V353L197 219L298 275L473 74V121L304 316L201 259L68 372V420Z"/>
+    <path fill="#A77731" d="M98 420V382L209 297L311 351L473 188V228L317 391L212 335L126 401V420Z"/>
+  </g>
+</svg>

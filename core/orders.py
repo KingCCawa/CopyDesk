@@ -104,9 +104,9 @@ class EntryJournal:
         if self.store:
             self.store.set("entry_intents_v1", json.dumps(self.active))
 
-    def begin(self, symbol, side, cid, qty, book, price, historical):
+    def begin(self, symbol, side, cid, qty, book, price, historical, *, leverage=None):
         self.active[symbol] = dict(side=side, cid=cid, qty=qty, book=book,
-                                   price=price, historical=historical, wall=time.time())
+                                   price=price, historical=historical, wall=time.time(), leverage=leverage)
         self.save()
 
     def finish(self, symbol):
@@ -280,7 +280,7 @@ class OrderLifecycle(Protection):
                         continue
                     from copy_engine import PendingOrder
                     p = PendingOrder(symbol, result["orderId"], self._entry_side(side),
-                                     intent["qty"], intent["price"], self.rule.leverage,
+                                     intent["qty"], intent["price"], intent.get("leverage") or self.rule.leverage,
                                      time.monotonic() - max(0, time.time()-intent["wall"]),
                                      "recovered", intent["historical"])
                     self.pending[symbol] = p
@@ -306,6 +306,8 @@ class OrderLifecycle(Protection):
         if symbol in self.journal.active:
             return None  # recovery by client ID owns this reservation
         try:
+            receipt = True
+            average = None
             if hasattr(broker, "query_order"):
                 order = broker.query_order(symbol, order_id=p.order_id)
                 if (not order or str(order.get("orderId", p.order_id)) != str(p.order_id)
@@ -313,11 +315,13 @@ class OrderLifecycle(Protection):
                         or order.get("positionSide", "BOTH") not in ("BOTH", side)):
                     return None
                 executed = terminal_qty(order, p.qty)
+                average = order.get("avgPrice")
                 if executed is None:
                     return None
             elif str(p.order_id) in getattr(broker, "executions", {}):
                 executed = broker.executions.pop(str(p.order_id))
             else:
+                receipt = False
                 current = next((abs(float(x["quantity"])) for x in broker.get_positions()
                                 if x["symbol"] == symbol and x["side"] == side), 0.0)
                 executed = min(p.qty, max(0, current - self._pos_seen.get(symbol, 0)))
@@ -332,4 +336,6 @@ class OrderLifecycle(Protection):
             self.store.settle_pending(symbol, side, value)
         self.pending.pop(symbol, None)
         self._set_filled(symbol, side, value)
+        # Do not attribute a net position delta to a particular order.
+        self.review.settle(p, executed if receipt else None, average)
         return remaining

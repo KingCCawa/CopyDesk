@@ -25,6 +25,10 @@ class StartReview(QDialog):
         body.addWidget(title)
         box, content = card(16)
         body.addWidget(box)
+        if getattr(app, "_comparison", None):
+            preview = QPushButton(t("按品种预览补差"))
+            preview.clicked.connect(lambda: self._preview(app))
+            body.addWidget(preview)
         grid = QGridLayout()
         grid.setVerticalSpacing(12)
         grid.setHorizontalSpacing(24)
@@ -63,6 +67,8 @@ class StartReview(QDialog):
             alert.setProperty("state", "danger")
             body.addWidget(alert)
         warnings = [t(warning)]
+        if mode != "dry-run":
+            warnings.append(t("新开仓超限时按交易对档位降低杠杆。保证金不足会缩量或跳过，无法核实则跳过。"))
         if cfg["copy_multiplier"] < 1:
             warnings.append(t("缩小倍数不会自动撤单或缩减已有仓位。"))
         if int(float(cfg["leverage"])) >= 50:
@@ -97,14 +103,44 @@ class StartReview(QDialog):
         cancel.setFocus()
         i18n.apply_widget(self)
 
+    def _preview(self, app):
+        from core.reconciliation import compare_positions
+        from ui.widgets import _qty
+        t = i18n.translate
+        dialog = QDialog(self)
+        dialog.setWindowTitle(t("快照试算"))
+        dialog.resize(770, 390)
+        layout = QVBoxLayout(dialog)
+        table = app._table(("品种", "方向", "目标数量", "已跟账本", "候选补差量", "补差说明"),
+                           (116, 64, 104, 100, 110, 174), (Qt.AlignLeft, Qt.AlignCenter,
+                            Qt.AlignRight, Qt.AlignRight, Qt.AlignRight, Qt.AlignLeft), stretch_last=False)
+        layout.addWidget(table)
+        data = app._comparison
+        rows = compare_positions(**data, equity=app.rule.my_equity, rule=app.rule) if data else []
+        table.setRowCount(len(rows))
+        for i, row in enumerate(rows):
+            fields = (row.symbol, "多" if row.side == "LONG" else "空",
+                      "—" if row.target is None else _qty(row.target), _qty(row.booked),
+                      "—" if row.top_up is None else _qty(row.top_up), row.reason)
+            for j, field in enumerate(fields):
+                table.setItem(i, j, app._mk_item(field, table._aligns[j]))
+        hint = label("目标含全部可见仓位。候选补差量按同步时有效批次估算，未扣除保证金与风控限额。试算不下单。", "help")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        back = QPushButton(t("返回"))
+        back.clicked.connect(dialog.accept)
+        layout.addWidget(back)
+        i18n.apply_widget(dialog)
+        dialog.exec()
+
 
 class SessionMixin:
     def _explain(self, message):
-        self.statusBar().showMessage(message, 6000)
+        self.statusBar().showMessage(i18n.translate(message), 6000)
         self._log("WARN", message)
 
     def _set_poll_button(self, running):
-        self.poll_btn.setText("停止监控" if running else "开始监控")
+        i18n.set_text(self.poll_btn, "停止监控" if running else "开始监控")
         self.poll_btn.setProperty("role", "secondary" if running else "accent")
         repolish(self.poll_btn)
         self.follow_btn.setVisible(running or self.following)
@@ -134,7 +170,7 @@ class SessionMixin:
         else:
             msg = "跟单已停止。请核对原有持仓与挂单。"
             self._log("WARN" if reason else "INFO", msg + reason)
-            self.statusBar().showMessage(msg, 5000)
+            self.statusBar().showMessage(i18n.translate(msg), 5000)
 
     def _preflight_issue(self, cfg):
         if not self.running.is_set():

@@ -1,5 +1,6 @@
 """Compact, theme-aware status strip and risk details."""
 import time
+import i18n
 from PySide6.QtCore import Qt
 from ui.widgets import card, hline, scroll_host
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
@@ -116,7 +117,7 @@ class Terminal:
 
     def collapse(self, left):
         left.setVisible(left.isHidden())
-        self.toggle.setText("展开参数" if left.isHidden() else "收起参数")
+        i18n.set_text(self.toggle, "展开参数" if left.isHidden() else "收起参数")
 
     def refresh(self, app):
         engine, monitor = app.engine, app.monitor
@@ -172,7 +173,7 @@ class Terminal:
                          f"{row['status']}   {row['cid']}")
         order_text = "\n".join(lines)
         if self.order_ids.text() != order_text:
-            self.order_ids.setText(order_text)
+            i18n.set_text(self.order_ids, order_text)
             self.unconfirmed.setVisible(bool(order_text))
         details = ("禁止新增委托" if engine.risk_locked or engine.journal.active or not engine.orders_ready
                    else "成交待核实" if errors else "待平仓品种暂停入场" if deferred or residuals else
@@ -184,9 +185,10 @@ class Terminal:
                    ", ".join(sorted(engine._cancel_retry)) or "无")
         for widget, value in zip(self.values + self.details, values + details):
             if widget.text() != value:
-                widget.setText(value)
+                i18n.set_text(widget, value)
                 if widget in self.details:
                     widget.setToolTip(value)
+                    i18n.apply_widget(widget)
         warning = engine.risk_locked or count or not synced
         severity = "danger" if warning else "ok" if app.running.is_set() else "idle"
         for field, key in ((self.values[0], mode), (self.values[1], severity), (self.values[3], "danger" if count else "idle")):

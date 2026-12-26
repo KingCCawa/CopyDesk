@@ -2,6 +2,7 @@
 from decimal import Decimal, InvalidOperation
 from math import isfinite
 
+import i18n
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QInputDialog, QMessageBox, QPushButton, QVBoxLayout
 from ui.widgets import ComboBox, MODE_SHORT, label
@@ -13,7 +14,7 @@ REDUCTION_NOTE = "主动减仓前会先撤销止损，剩余仓位需要重新�
 def choose_stop(parent, mode, records, selected):
     """Return the selected order and operation, without fetching any private data."""
     dialog = QDialog(parent)
-    dialog.setWindowTitle(f"币安{mode} · 管理交易所止损")
+    dialog.setWindowTitle(i18n.translate(f"币安{mode} · 管理交易所止损"))
     dialog.setMinimumWidth(420)
     layout = QVBoxLayout(dialog)
     layout.setSpacing(12)
@@ -41,6 +42,9 @@ def choose_stop(parent, mode, records, selected):
         details.setText(f"{direction}   ·   {order['qty']} 张   ·   触发价 {order['price']}\n"
                         f"本地状态   {order['status']}\n客户单号   {order['cid']}")
 
+        i18n.apply_widget(details)
+        i18n.apply_widget(review)
+
     picker.currentTextChanged.connect(update)
     update(picker.currentText())
     note = label("这里显示本地记录。请查询交易所状态，在事件日志查看结果。", "help")
@@ -62,6 +66,7 @@ def choose_stop(parent, mode, records, selected):
     actions.addStretch()
     actions.addWidget(close)
     layout.addLayout(actions)
+    i18n.apply_widget(dialog)
     result = dialog.exec()
     return (picker.currentText(), "review" if result == 3 else result == 2) if result else None
 
@@ -70,9 +75,9 @@ class StopControls:
     def _stop_mode(self):
         mode = (self._broker_sig or ("",))[0]
         if mode not in ("live", "testnet"):
-            self.statusBar().showMessage("交易所止损仅支持币安测试网和实盘。本地模拟不会发送委托。", 6000)
+            self.statusBar().showMessage(i18n.translate("交易所止损仅支持币安测试网和实盘。本地模拟不会发送委托。"), 6000)
         elif not self._account_matches():
-            self.statusBar().showMessage("请先同步当前执行账户与持仓", 6000)
+            self.statusBar().showMessage(i18n.translate("请先同步当前执行账户与持仓"), 6000)
         else:
             return MODE_SHORT[mode]
 
@@ -83,20 +88,20 @@ class StopControls:
         epoch = self._shown_epoch
         symbol = self._selected_symbol(self.tree_pnl_pos)
         if not symbol:
-            self.statusBar().showMessage("请先选中要保护的持仓", 5000)
+            self.statusBar().showMessage(i18n.translate("请先选中要保护的持仓"), 5000)
             return
         if self.engine.stop_outstanding(symbol):
             self._manage_stops(selected=symbol)
             return
         scope = self._close_scope(symbol)
         if not scope or not scope.managed or scope.pending_id:
-            self.statusBar().showMessage("请核对持仓方向、已成交托管数量及未结入场单", 6000)
+            self.statusBar().showMessage(i18n.translate("请核对持仓方向、已成交托管数量及未结入场单"), 6000)
             return
         qty = min(scope.managed, scope.quantity)
         direction, relation = ("多仓", "低于") if scope.side == "LONG" else ("空仓", "高于")
         title = f"币安{mode} · {symbol} {direction}"
         value, ok = QInputDialog.getText(
-            self, title, f"保护已成交托管仓位 {qty} 张。请输入{relation}当前标记价的止损触发价")
+            self, i18n.translate(title), i18n.translate(f"保护已成交托管仓位 {qty} 张。请输入{relation}当前标记价的止损触发价"))
         if not ok:
             return
         try:
@@ -104,13 +109,13 @@ class StopControls:
             if not isfinite(price) or price <= 0 or Decimal(str(price)) != Decimal(value):
                 raise ValueError
         except (ValueError, InvalidOperation):
-            self.statusBar().showMessage("触发价必须为有效正数，请检查输入和小数位数", 6000)
+            self.statusBar().showMessage(i18n.translate("触发价必须为有效正数，请检查输入和小数位数"), 6000)
             return
         if QMessageBox.question(
-                self, "确认交易所止损",
-                f"{title}\n标记价触及 {price} 时，按市价减仓，最多 {qty} 张。实际成交价可能不同。\n"
+                self, i18n.translate("确认交易所止损"),
+                i18n.translate(f"{title}\n标记价触及 {price} 时，按市价减仓，最多 {qty} 张。实际成交价可能不同。\n"
                 "设置后暂停该品种加仓。退出软件后，交易所止损仍可能生效。\n"
-                + REDUCTION_NOTE + "\n确认提交吗？",
+                ) + i18n.translate(REDUCTION_NOTE) + "\n" + i18n.translate("确认提交吗？"),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
 
@@ -129,7 +134,7 @@ class StopControls:
         epoch = self._shown_epoch
         records = {sym: row.copy() for sym, row in self.engine.protective_stops.copy().items()}
         if not records:
-            self.statusBar().showMessage("当前账户没有由本程序登记的交易所止损单", 6000)
+            self.statusBar().showMessage(i18n.translate("当前账户没有由本程序登记的交易所止损单"), 6000)
             return
         choice = choose_stop(self, mode, records, selected)
         if not choice:
@@ -143,7 +148,7 @@ class StopControls:
                        "请先在币安核对条件单、历史成交和持仓。仅在确认这笔止损从未提交时继续。"
                        "程序将再次查询，不会发单。核实后仍暂停加仓。")
             if QMessageBox.question(
-                    self, "核对止损记录", f"币安{mode} · {symbol} · {record['cid']}\n{warning}",
+                    self, i18n.translate("核对止损记录"), i18n.translate(f"币安{mode} · {symbol} · {record['cid']}\n{warning}"),
                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
                 return
             self._manual_async(
@@ -151,10 +156,10 @@ class StopControls:
                 f"核对 {symbol} 止损限制", epoch=epoch, read_only=True)
             return
         if remove and QMessageBox.question(
-                self, "确认撤销止损",
-                f"币安{mode} · {symbol} {record['side']} · {record['qty']} 张\n"
+                self, i18n.translate("确认撤销止损"),
+                i18n.translate(f"币安{mode} · {symbol} {record['side']} · {record['qty']} 张\n"
                 f"触发价 {record['price']} · 单号 {record['cid']}\n"
-                "撤销后，剩余仓位会失去这笔止损保护。确认撤销吗？",
+                "撤销后，剩余仓位会失去这笔止损保护。确认撤销吗？"),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
 

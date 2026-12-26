@@ -1,7 +1,12 @@
 <p align="center"><strong>English</strong>　/　<a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
-  <a href="desktop/icon.svg"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/desktop/icon.svg" width="88" height="88" alt="CopyDesk"></a>
+  <a href="desktop/icon.svg">
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="desktop/icon-light.svg">
+      <img src="desktop/icon.svg" width="88" height="88" alt="CopyDesk">
+    </picture>
+  </a>
 </p>
 
 <h1 align="center">CopyDesk</h1>
@@ -13,14 +18,15 @@
 <p align="center">
   <a href="#install"><strong>Download v0.5.4</strong></a>　·
   <a href="#start">Quick start</a>　·
+  <a href="#sizing">Sizing & leverage</a>　·
   <a href="#okx-gallery">OKX gallery</a>　·
   <a href="#dev">Development</a>　·
   <a href="https://github.com/KingCCawa/CopyDesk/issues">Report an issue</a>
 </p>
 
 <p align="center">
-  <a href="docs/copydesk-en.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/copydesk-en.png" width="100%" alt="CopyDesk · Simulated account equity and positions"></a>
-  <br><sub>Binance simulation · Sample data　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Screenshots.zip">Download all screenshots</a></sub>
+  <a href="docs/copydesk-en.png"><img src="docs/copydesk-en.png" width="100%" alt="CopyDesk · Simulated account equity and positions"></a>
+  <br><sub>Current source · Binance simulation　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Screenshots.zip">Download v0.5.4 screenshots</a></sub>
 </p>
 
 Track a trader’s entries and exits, check your own fills and compare position sizes. Try Binance with simulated funds or browse public OKX positions without a key. **F1** opens the offline guide.
@@ -31,6 +37,8 @@ Track a trader’s entries and exits, check your own fills and compare position 
 <a name="install"></a>
 
 ## Install CopyDesk
+
+The screenshots show the current source build. To use the new [sizing and leverage controls](#sizing), [run from source](#dev). The v0.5.4 installers below may look different.
 
 Choose a platform below or see the [v0.5.4 release](https://github.com/KingCCawa/CopyDesk/releases/tag/v0.5.4). Python and Qt are bundled. Open CopyDesk directly after installation.
 
@@ -68,32 +76,77 @@ Review open orders, positions and protective stops before interrupting monitorin
 
 ## Quick start
 
-Click **EN** in the top bar to switch CopyDesk to English, or choose **运行配置 → 偏好设置 → 界面语言 → English**. Click **中文** to switch back. Your choice is saved immediately. Some diagnostics and exchange messages may stay in their original language. Screenshots use offline examples.
+Click **EN** in the top bar to switch CopyDesk to English, or choose **运行配置 → 偏好设置 → 界面语言 → English**. Click **ZH** to switch back in the source build. Your choice is saved immediately. Some diagnostics and exchange messages may stay in their original language. Screenshots use offline examples.
+
+Click the sun or moon in the title bar to switch between the [light](docs/adjust-light-en.png) and [dark](docs/binance-setup-en.png) themes. The logo switches with the theme. The [light icon](desktop/icon-light.svg) has a white background.
+
+## Binance
 
 ### Try Binance with simulated funds
 
 1. Select **Binance → Select Trader → Browse Traders**. Search by nickname, double-click a result, or paste a Binance Futures profile URL or numeric portfolio ID. Confirm the ID and click **Apply Trader**.
 2. Choose **Simulation** and click **Monitor**. No API key is required. The first sync establishes a baseline. Monitoring alone does not start order execution.
 3. Open **Copy P&L → Position Recon** to compare target, ledger and simulated positions. To change simulated capital, preview the result, stop monitoring, apply the change and sync again.
-4. Review **Settings → Limits**. Click **Review & start** and confirm the mode, trader and amount before starting. Use the event log and pending orders to see what happened.
+4. Check the [copy multiplier and order leverage](#sizing) in the side panel and review **Settings → Limits**. Save any changes and wait for a fresh sync. Click **Review & start** and confirm the mode, trader and amount before starting. Use the event log and pending orders to see what happened.
 
 Public records can arrive late or have gaps. Entries must still be open and within the configured time window, which defaults to 240 seconds. A reconciliation difference alone does not trigger a trade.
 
 | [Binance · Account setup](docs/binance-setup-en.png) | [Binance · Copy multiplier](docs/binance-multiplier-en.png) |
 | :---: | :---: |
-| <a href="docs/binance-setup-en.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/binance-setup-en.png" width="100%" alt="Binance · Account setup"></a> | <a href="docs/binance-multiplier-en.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/binance-multiplier-en.png" width="100%" alt="Binance · Copy multiplier"></a> |
+| <a href="docs/binance-setup-en.png"><img src="docs/binance-setup-en.png" width="100%" alt="Binance · Account setup"></a> | <a href="docs/binance-multiplier-en.png"><img src="docs/binance-multiplier-en.png" width="100%" alt="Binance · Copy multiplier"></a> |
 
-### Binance copy multiplier
+<a name="binance-copy-multiplier"></a>
+<a name="sizing"></a>
 
-Open **Binance Settings** on the right (**Ctrl+B**). Choose **Copy multiplier** from **0.1× to 10× in steps of 0.1×** and set **Order Leverage** separately. Save, wait for a fresh sync, then review both values before starting. The default is **1×**. Stop copying to change the multiplier. Existing orders and positions stay in place. A higher target can trigger catch-up entries on resume.
+### Copy multiplier and order leverage
 
-For example, a trader with 1,000 USDT holds a 10,000 USDT position. With 100 USDT of managed capital, your target at the same price is 100 USDT at 0.1×, 500 USDT at 0.5× or 1,000 USDT at 1×. Selecting 100× order leverage does not multiply these targets. Orders below the minimum are skipped. Lowering the multiplier leaves existing positions and pending orders in place.
+**Leave the copy multiplier at 1× to follow the trader in proportion to your capital.** Order leverage changes estimated initial margin. It does not multiply your target quantity.
 
-CopyDesk multiplies the trader’s eligible quantity by your capital basis divided by the trader’s wallet, then by the multiplier. It rounds down to a tradable lot. The preview uses the full visible portfolio at entry prices, so it may include positions too old to copy.
+| Copy multiplier · 0.1–10× in 0.1× steps | Order Leverage · whole numbers from 1× to 125× |
+| :---: | :---: |
+| [![Light theme with a 2× multiplier targeting 2,000 USDT](docs/adjust-copy-en.png)](docs/adjust-copy-en.png) | [![Dark theme with 20× leverage and a 1,000 USDT target at 1× copying](docs/adjust-leverage-en.png)](docs/adjust-leverage-en.png) |
 
-[Example with 100 USDT](docs/binance-multiplier-en.png) · If the trader has 90% gross exposure, 5× copying targets 450 USDT. At 2× order leverage that requires about 225 USDT of margin. The theoretical ceiling is about 2.22× before existing commitments, trading limits, fees and price changes. The app keeps leverage fixed, reduces new orders to fit or skips them below the minimum. Check the event log for the actual size. Reductions follow the fraction closed by the trader. Larger positions amplify losses.
+1. Press **Ctrl+B** to open **Binance Settings** on the right. Both controls are locked while copying. Stop copying before editing them.
+2. Click a value. Type above the slider, drag the thumb, select a preset or use **− / +**. Press **Enter** to apply the edit or **Esc** to discard it.
+3. Click **Save Config**, wait for a fresh sync, then select **Review & start**. Saving leaves existing positions and orders in place. A higher target may trigger catch-up orders when copying resumes.
 
-**Does 100× change P&L?** For the same 1,000 USDT linear position, a 1% adverse move costs about 10 USDT before fees and funding. At 20×, initial margin is roughly 50 USDT. At 100× it is only 10 USDT. Isolated liquidation can happen before that move completes. Cross margin depends on shared collateral and other positions. Higher leverage can also let previously capped orders fill at larger sizes. The preview estimates a separate 1% adverse move on every leg before limits. It does not predict liquidation. CopyDesk warns from 50× and keeps your leverage selection subject to account and contract limits.
+#### Why the dialogs show 1,000 USDT
+
+Both dialogs use a fixed example. Suppose the trader has a 1,000 USDT wallet and a 10,000 USDT position. With a capital basis of 100 USDT, your proportional target at the same price is 1,000 USDT.
+
+| Copy multiplier | Order leverage | Target notional | Est. initial margin |
+| ---: | ---: | ---: | ---: |
+| 1× | 20× | 1,000 USDT | 50 USDT |
+| 1× | 100× | 1,000 USDT | 10 USDT |
+| 2× | 20× | 2,000 USDT | 100 USDT |
+
+**Target quantity = eligible trader quantity × (your capital basis ÷ trader wallet balance) × copy multiplier.** CopyDesk rounds down to the contract lot size. Reductions follow the fraction the trader closes. At the same size, higher leverage reduces the initial margin buffer on isolated positions. Larger positions magnify both gains and losses.
+
+[See the synced portfolio estimate](docs/binance-multiplier-en.png) · The side panel uses visible positions, including some that may be too old to copy. Here, 5× copying targets 450 USDT. At 2× leverage, estimated margin is 225 USDT, above the 100 USDT budget. The estimate for a 1% adverse move on each position excludes fees and funding and does not predict liquidation.
+
+#### When a contract has a lower leverage cap
+
+**Simulation** uses the selected leverage locally. **Testnet and Live** check the account’s tier for the contract and projected position value. Your own leverage limit under **Settings → Limits** still applies. A setting above that limit prevents copying from starting.
+
+| Situation | What CopyDesk does |
+| --- | --- |
+| No position, 100× requested, 20× allowed | Recalculates margin at 20× for this symbol only. The global setting stays at 100×. |
+| Existing position in the same direction | Keeps its current leverage if compatible. Incompatible positions, outstanding orders on the symbol or unverified tiers or settings block entry. |
+| Insufficient margin | Reduces the order to fit, or skips it below the minimum quantity or notional. A market chase cannot exceed the original order’s leverage. |
+
+In **Trade Events → Copy quality**, double-click a direct entry to see **Effective leverage** for a submitted order. Check **Event Log** for the reason an order was capped, reduced or skipped.
+
+<a name="review-binance-entries-in-the-source-build"></a>
+
+### Review Binance entries
+
+[Copy quality (simulation)](docs/copy-quality-en.png) · [Chart (public data)](docs/market-chart-en.png)
+
+In **Trade Events → Copy quality**, double-click a row to inspect the decision, order and available fill details. The app keeps up to 500 direct entry decisions in memory for the current account and trader. Closing the app clears these records. Synthetic top-ups and historical entries are excluded. A dash indicates missing confirmation. The price study counts sampled mark-price touches during each signal window. It cannot estimate fills or returns.
+
+Double-click an open position or select **Chart & signals** to open public Binance candles. Select **View trade events** to filter the table by contract. The chart shows the trader’s public entries and exits. Use **Refresh chart** for new candles.
+
+## OKX
 
 ### Browse OKX without a key
 
@@ -109,15 +162,15 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 
 | [Open positions](docs/okx-positions-en.png) | [Closed positions](docs/okx-history-en.png) |
 | :---: | :---: |
-| [![Open positions](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-positions-en.png)](docs/okx-positions-en.png) | [![Closed positions](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-history-en.png)](docs/okx-history-en.png) |
+| [![Open positions](docs/okx-positions-en.png)](docs/okx-positions-en.png) | [![Closed positions](docs/okx-history-en.png)](docs/okx-history-en.png) |
 
 | [Activity feed](docs/okx-activity-en.png) | [Account fills](docs/okx-fills-en.png) |
 | :---: | :---: |
-| [![Activity feed](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-activity-en.png)](docs/okx-activity-en.png) | [![Account fills](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-fills-en.png)](docs/okx-fills-en.png) |
+| [![Activity feed](docs/okx-activity-en.png)](docs/okx-activity-en.png) | [![Account fills](docs/okx-fills-en.png)](docs/okx-fills-en.png) |
 
 | [Copy P&L](docs/okx-pnl-en.png) | [Copy settings](docs/okx-settings-en.png) |
 | :---: | :---: |
-| [![Copy P&L](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-pnl-en.png)](docs/okx-pnl-en.png) | [![Copy settings](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-settings-en.png)](docs/okx-settings-en.png) |
+| [![Copy P&L](docs/okx-pnl-en.png)](docs/okx-pnl-en.png) | [![Copy settings](docs/okx-settings-en.png)](docs/okx-settings-en.png) |
 
 ### Read OKX activity and account results
 
@@ -142,7 +195,7 @@ Stopping monitoring also stops local copying. Existing orders and positions can 
 
 **CopyDesk** checks account fills to distinguish managed positions from manual replacements. Missing IDs, unavailable fills or inconsistent history can block automated actions, including emergency exits. Inspect the exchange directly and retry reconciliation in Risk Center. For an uncertain order, keep the database and look up the original client order ID before taking further action.
 
-Exchange stops are optional on Binance Testnet and Live. A pending request does not prove protection is active. A reduction can cancel the existing stop. Check and restore protection for the remaining position. Review partial exits and unresolved amounts in Risk Center. See [the testnet checklist](https://github.com/KingCCawa/CopyDesk/blob/v0.5.4/docs/TESTNET.md) and [the operations guide](https://github.com/KingCCawa/CopyDesk/blob/v0.5.4/docs/TERMINAL.md) for recovery scenarios in Chinese.
+Exchange stops are optional on Binance Testnet and Live. A pending request does not prove protection is active. A reduction can cancel the existing stop. Check and restore protection for the remaining position. Review partial exits and unresolved amounts in Risk Center. See [the testnet checklist](docs/TESTNET.md) and [the operations guide](docs/TERMINAL.md) for recovery scenarios in Chinese.
 
 </details>
 
@@ -155,7 +208,7 @@ Select **OKX → Copy Trading**, verify the trader and environment, and enter th
 
 | Setting | What to enter |
 | --- | --- |
-| Copy mode | Choose fixed USDT or a multiplier of the trader’s order value. Presets run from 0.1× to 10× in steps of 0.1×. A custom `0.5` means half the order value. Submissions must fit both the 0.1–10× range and OKX limits. OKX manages leverage and execution. |
+| Copy mode | Choose fixed USDT or a multiplier of the trader’s order value. In multiplier mode, click the arrow to open the 0.1–10× slider with 0.1× steps, or type a decimal. Entering `0.5` means half the order value. Submissions must fit both the 0.1–10× range and OKX limits. OKX manages leverage and execution. |
 | Margin mode | Isolated is the default. Cross or matching the trader may use shared margin. |
 | Contracts | List USDT perpetuals such as `BTC-USDT-SWAP,ETH-USDT-SWAP`. Sync lets OKX add and remove contracts with the trader, ignoring the custom list. |
 | Protection | CopyDesk requires a total budget and a total stop loss in USDT. Optional per-order take profit and stop loss use percentages. Enter `10` for 10%. |
@@ -180,6 +233,7 @@ Choose from six locally generated tones in Binance activity or the OKX header. B
 | Ctrl + 1–7 | Open a Binance page, including activity on 2 and settings on 7 |
 | Ctrl + 8 | Return to the last OKX page |
 | Ctrl + B | Toggle the Binance parameters panel |
+| Enter / Esc | Apply or cancel a slider edit. Save the configuration separately after applying it. |
 | F1 | Open the offline guide, data folder or latest release. Copy system info includes only app version, OS, CPU architecture, Qt version and install type |
 | F5 | Refresh the current exchange when available |
 
@@ -209,6 +263,6 @@ python gui.py
 
 The offline suite isolates account files and disables external connections. Add `--stress` to replay 10,000 simulated polls with 48 restarts across long and short positions. The separate `run_all.py` tool includes network and account probes.
 
-To rebuild installers, use the [v0.5.4 source](https://github.com/KingCCawa/CopyDesk/tree/v0.5.4). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
+Build from the current checkout to include the controls shown here. To reproduce the v0.5.4 installers, use the [v0.5.4 source](https://github.com/KingCCawa/CopyDesk/tree/v0.5.4). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
 
 [Operations guide (中文)](docs/TERMINAL.md) · [Maintenance](MAINTENANCE.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY.md) · [MIT license](LICENSE)

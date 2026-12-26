@@ -57,10 +57,11 @@ class PendingOrder:
 
 
 from risk.limits import Limits
+from core.review import ReviewBook
 from core.entry_window import eligible_lots, fresh
 from core.exit_basis import ExitBasis
 from core.sizing import target_position, entry_step
-from risk.capacity import fit_entry
+from risk.capacity import entry_leverage, fit_entry
 from core.orders import EntryJournal, OrderLifecycle
 from simulation.broker import MemoryBroker
 
@@ -147,6 +148,7 @@ class CopyEngine(OrderLifecycle):
         # actions 是定长 deque，装满后 len() 恒等于 maxlen —— 用「开始前的
         # 长度」切片会永久返回空列表，动作流和账本就断供了。这里改用单调
         # 序号：每 append 一次 +1，取「序号大于起点」的那些。
+        self.review = ReviewBook()
         self._action_seq = 0
         self.actions: deque[dict] = deque(maxlen=500)
         self.log = logger or logging.getLogger(__name__)
@@ -376,6 +378,7 @@ class CopyEngine(OrderLifecycle):
         self.exit_basis = ExitBasis(self.store, self.portfolio_id)
         self.follow_start_wall = 0.0      # 由基线轮按窗口内最新成交时间确定
         self.seen.clear()
+        self.review.rows.clear()
         self._close_keys.clear()
         self._incomplete_history.clear()
         self._seen_order.clear()
@@ -501,6 +504,7 @@ class CopyEngine(OrderLifecycle):
                 swallowed.append(f.key)
                 self.seen[f.key] = now
                 self._seen_order.append(f.key)
+                self.review.note(f, "信号过期")
                 # 必须留痕：静默吞掉信号的话，用户只会看到「他没跟单」，
                 # 事后翻日志也查不出是取数晚了还是引擎判断不跟。
                 self.log.warning(
@@ -517,6 +521,7 @@ class CopyEngine(OrderLifecycle):
                 swallowed.append(f.key)
                 self.seen[f.key] = now
                 self._seen_order.append(f.key)
+                self.review.note(f, "超出恢复窗口")
                 self.log.warning(
                     "重启补单窗口外的开仓信号 %s %s（%s），只记水位不补开",
                     f.symbol, f.side, f.ts)
@@ -586,17 +591,24 @@ class CopyEngine(OrderLifecycle):
     def _open(self, f: Fill, lead_notional: float | None = None,
               lead_avg_price: float | None = None,
               historical: bool = False, tag: str = "") -> bool:
+        def note(status, pending=None):
+            if not historical and not tag:
+                self.review.note(f, status, pending)
+
         symbol = f.symbol
         if (symbol, f.side) in self._incomplete_history:
+            note("历史不完整")
             return False
         age_limit = self._entry_limit()
         oldest = self._stamp(f.ts)
         if age_limit > 0:
             if not fresh(oldest, time.time(), age_limit):
+                note("信号过期")
                 return False
             if self._replay is not None:
                 group = self._entry_groups(self._replay).get((symbol, f.side))
                 if not group or (not historical and tag != "rebal" and f.key != group["last_key"]):
+                    note("批次已合并或已平")
                     return False
                 # A fresh small addition must not pull stale size back into the target.
                 oldest = min(oldest, self._stamp(group["ts"]))
@@ -606,6 +618,7 @@ class CopyEngine(OrderLifecycle):
                 or self.journal.active or symbol in self._cancel_retry
                 or symbol in self.protective_stops or self.journal.awaiting_close(symbol)):
             self._unsee(f.key)
+            note("保护或委托限制")
             return False
         # 无论旧挂单还在不在，都要读实际持仓再补差额：旧单可能已全部成交
         # （reconcile 清掉 pending）或部分成交，按全量重挂会重复开。
@@ -618,16 +631,19 @@ class CopyEngine(OrderLifecycle):
         except Exception as e:
             self.log.error("%s 无法核实持仓，暂停开仓 %s", symbol, type(e).__name__)
             self._unsee(f.key)
+            note("持仓待核实")
             return False
         if any(p["symbol"] == symbol and float(p.get("quantity", 0))
                and p.get("side") != f.side for p in positions):
             self.log.warning("%s 存在反向持仓，本轮不自动加仓", symbol)
+            note("反向持仓")
             return False
         if symbol in self.pending:
             ok, msg = self.cancel_entry(symbol)
             if not ok:
                 self.log.warning("%s", msg)
                 self._unsee(f.key)
+                note("撤单待核实")
                 return False
             book = self._filled_of(symbol, f.side)
             try:
@@ -636,6 +652,7 @@ class CopyEngine(OrderLifecycle):
                              if x["symbol"] == symbol), 0.0)
             except Exception:
                 self._unsee(f.key)
+                note("持仓待核实")
                 return False
 
         # lead_notional / lead_avg_price 由 process() 用增量账本传入：
@@ -654,6 +671,7 @@ class CopyEngine(OrderLifecycle):
             qty_step = entry_step(self.executor.binance, symbol)
         except Exception:
             self.log.warning("%s 数量步进未核实，本笔不开", symbol)
+            note("精度待核实")
             return False
         lead_qty = (notional / signal) if signal > 0 else float(f.qty)
         live = float((getattr(self, "_live_marks", {}) or {}).get(symbol, 0.0) or 0.0)
@@ -669,6 +687,7 @@ class CopyEngine(OrderLifecycle):
         if (symbol, f.side) in self._liq_blocked:
             self.log.info("%s %s 已被爆仓保护平掉，等带单员归零后才重新跟",
                           symbol, f.side)
+            note("保护锁定")
             return True
         book = self._filled_of(symbol, f.side)
         # **不把「账户持仓比账本多」并进账本**：那多出来的部分是用户自己
@@ -685,21 +704,35 @@ class CopyEngine(OrderLifecycle):
         qty = self.executor.binance.format_quantity(symbol, gap_qty)
         if qty > gap_qty or not isfinite(qty):
             self.log.warning("%s 委托数量精度异常，本笔不开", symbol)
+            note("精度待核实")
             return False
         if qty <= 0:
             if book >= target_qty and book > 0:
                 self.log.info("%s 已按事件跟满 %.6f 张，不重复挂单",
                               symbol, book)
+                note("目标已覆盖")
                 return True
             self.log.warning("%s 计算数量 <= 0，跳过", symbol)
+            note("低于限额或步进")
             return False
 
         if not self.verify_inventory(symbol, f.side, positions=positions):
             self._unsee(f.key)
+            note("成交量待核实")
             return False
-        leverage = self.rule.leverage
         try:
-            lev_ok = self.executor.binance.set_leverage(symbol, leverage)
+            leverage, change = entry_leverage(self, symbol, f.side, qty, limit, self.rule.leverage)
+        except Exception:
+            self.log.warning("%s 杠杆档位未核实或与现有持仓挂单冲突，本笔不开", symbol)
+            note("无法确认杠杆")
+            return False
+        if leverage != self.rule.leverage:
+            qty = self._fit_to_budget(symbol, f.side, qty, limit, leverage=leverage)
+            if qty <= 0:
+                note("低于限额或步进")
+                return False
+        try:
+            lev_ok = not change or self.executor.binance.set_leverage(symbol, leverage)
         except Exception as e:
             lev_ok = False
             self.log.error("%s 设置 %dx 杠杆异常：%s", symbol, leverage, e)
@@ -709,6 +742,7 @@ class CopyEngine(OrderLifecycle):
             # 逐仓预算就失去意义。宁可不开这一单。
             self.log.error("%s 无法设置 %dx 杠杆（品种上限可能更低），"
                            "为防保证金估算失准，本笔不开", symbol, leverage)
+            note("杠杆设置失败")
             return False
         # 切不到逐仓就不许开：全仓下开仓等于放弃「损失上限 = 投入额」，
         # 一个仓位爆掉会吃掉整个账户余额。宁可漏这一单。
@@ -719,21 +753,25 @@ class CopyEngine(OrderLifecycle):
             self.log.error("%s。请先在交易所把该品种改为逐仓或清空后再跟。",
                            msg)
             self.margin_blocked = msg
+            note("逐仓设置失败")
             return False
-        # Applying leverage/margin mode can change the collateral on an existing position.
-        if have and not isinstance(self.executor.binance, MemoryBroker):
-            qty = self._fit_to_budget(symbol, f.side, qty, limit)
+        # Recheck the available balance after any collateral change.
+        if (have or not change) and not isinstance(self.executor.binance, MemoryBroker):
+            qty = self._fit_to_budget(symbol, f.side, qty, limit, leverage=leverage)
             if qty <= 0:
+                note("低于限额或步进")
                 return False
         client_id = (ORDER_TAG + ("hist_" if historical else "")
                      + symbol.lower()[:8] + "_" + uuid.uuid4().hex[:10])
         if not self._may_enter():
             self._unsee(f.key)
+            note("入场暂停")
             return False
         if age_limit > 0 and not fresh(oldest, time.time(), age_limit):
             self.log.warning("%s 开仓信号在提交前过期，跳过本次委托", symbol)
+            note("信号过期")
             return False
-        self.journal.begin(symbol, f.side, client_id, qty, book, limit, historical)
+        self.journal.begin(symbol, f.side, client_id, qty, book, limit, historical, leverage=leverage)
         try:
             order = self.executor.binance.place_limit_order(
                 symbol, self._entry_side(f.side), qty, limit,
@@ -754,6 +792,7 @@ class CopyEngine(OrderLifecycle):
                 self._unsee(f.key)
             else:
                 self.log.error("%s 订单回执未知，冻结新增委托直到核实 %s", symbol, client_id)
+            note("回执待核实" if symbol in self.journal.active else "提交失败")
             return False
 
         mode = self.executor.price_mode_text()
@@ -769,6 +808,7 @@ class CopyEngine(OrderLifecycle):
             self.store.upsert_pending(self.pending[symbol])
         self.journal.finish(symbol)
         self._record({"type": "ENTRY", "symbol": symbol,
+                             "source_key": self.pending[symbol].source_key,
                              "side": f.side, "qty": qty, "limit": limit,
                              "signal": signal, "leverage": leverage,
                              "copy_multiplier": self.rule.copy_multiplier, "target_qty": target_qty,
@@ -779,6 +819,7 @@ class CopyEngine(OrderLifecycle):
         self.log.debug("开仓跟随 %s %s qty=%s limit=%s (基准 %s, 名义 %.2f, %s%s)",
                       symbol, f.side, qty, limit, signal, notional, mode,
                       "，历史未平仓位" if historical else "")
+        note("已提交", self.pending[symbol])
         return True
 
     def margin_used(self, positions: list | None = None,
@@ -839,14 +880,14 @@ class CopyEngine(OrderLifecycle):
         return total
 
     def _fit_to_budget(self, symbol: str, side: str, qty: float,
-                       price: float, positions: list | None = None, *, market=False) -> float:
+                       price: float, positions: list | None = None, *, market=False, leverage=None) -> float:
         """Check new entries only. Never cap a risk-reducing exit."""
         if qty <= 0:
             return 0.0
         try:
             if positions is None:
                 positions = self.executor.binance.get_positions()
-            return fit_entry(self, symbol, qty, price, positions, market=market)
+            return fit_entry(self, symbol, qty, price, positions, market=market, leverage=leverage)
         except Exception as exc:
             self.log.error("%s 无法核实保证金或交易规则，本笔不开 (%s)", symbol, type(exc).__name__)
             return 0.0
@@ -1191,7 +1232,7 @@ class CopyEngine(OrderLifecycle):
                 self._add_filled(symbol, f.side, -book_before * ratio)
                 if manual:
                     self.journal.set_manual(symbol, f.side, manual * (1 - ratio))
-        self._record({"type": "CLOSE_FOLLOW", "symbol": symbol,
+        self._record({"type": "CLOSE_FOLLOW", "symbol": symbol, "source_key": f.key,
                              "side": f.side,
                              "cancelled_pending": had_pending,
                              "our_position": has_position,
@@ -1369,17 +1410,21 @@ class CopyEngine(OrderLifecycle):
         side = self._sym_side(p.side)
         # 追单也是开仓：逐仓必须在位、预算必须够。原来看都不看，等于给
         # 「预算已用尽」留了一个后门 —— 点一下追单就能超配。
+        try:
+            leverage, change = entry_leverage(self, symbol, side, remaining, p.limit,
+                                              min(self.rule.leverage, p.leverage))
+        except Exception:
+            return False, "无法确认杠杆"
         if not base.set_margin_mode(symbol, self.rule.margin_type):
-
             return False, (f"{symbol} 无法切到逐仓（可能有挂单），"
                            "为防爆仓波及全账户，不追单")
         try:
-            if not base.set_leverage(symbol, self.rule.leverage):
+            if change and not base.set_leverage(symbol, leverage):
                 return False, "杠杆设置失败"
         except Exception:
             return False, "无法确认杠杆"
         fit = self._fit_to_budget(symbol, side, remaining,
-                                  float(p.limit or 0), market=True)
+                                  float(p.limit or 0), market=True, leverage=leverage)
         formatted = base.format_quantity(symbol, fit)
         if formatted > fit or not isfinite(formatted):
             return False, "追单数量精度异常"
@@ -1392,7 +1437,8 @@ class CopyEngine(OrderLifecycle):
         options = {}
         if hasattr(base, "query_order"):
             cid = ORDER_TAG + "chase_" + uuid.uuid4().hex[:16]
-            self.journal.begin(symbol, side, cid, fit, self._filled_of(symbol, side), p.limit, False)
+            self.journal.begin(symbol, side, cid, fit, self._filled_of(symbol, side), p.limit, False,
+                               leverage=leverage)
             options["client_order_id"] = cid
         try:
             order = base.place_market_order(symbol, p.side, fit,
@@ -1407,11 +1453,11 @@ class CopyEngine(OrderLifecycle):
         self.journal.finish(symbol)
         self._record({"type": "ENTRY_CHASE", "symbol": symbol, "side": side,
                       "qty": fit, "limit": float(p.limit),
-                      "signal": 0.0, "leverage": self.rule.leverage,
+                      "signal": 0.0, "leverage": leverage,
                       "price_mode": "市价追单"})
         self.log.info("%s 市价追单 %s 张（原限价 %.8g）",
-                      symbol, p.qty, p.limit)
-        return True, f"{symbol} 已市价追单 {p.qty:g} 张"
+                      symbol, fit, p.limit)
+        return True, f"{symbol} 已市价追单 {fit:g} 张"
 
     def close_manual(self, symbol: str, ratio: float = 1.0,
                      qty: float | None = None,
@@ -1606,7 +1652,8 @@ class CopyEngine(OrderLifecycle):
                 if remaining is None:
                     continue
                 self._record({"type": "ENTRY_SETTLED", "symbol": symbol,
-                              "filled": remaining < p.qty})
+                              "filled": remaining < p.qty, "executed": p.qty - remaining,
+                              "remaining": remaining})
                 continue
             if p.historical:
                 # 历史未平仓位等的是几小时前的开仓价，不能按 300s 超时撤；
@@ -1630,7 +1677,8 @@ class CopyEngine(OrderLifecycle):
                 remaining = self.settle_entry(p)
                 if remaining is None:
                     continue
-                self._record({"type": "ENTRY_TIMEOUT", "symbol": symbol})
+                self._record({"type": "ENTRY_TIMEOUT", "symbol": symbol,
+                              "executed": p.qty - remaining, "remaining": remaining})
                 # 更优价挂单本来就可能挂不上（价格没回到更优的位置）。
                 # 说清后果：这条信号已经标记已见，不会重试，这一单就是漏了；
                 # 但他下次加仓时会按累计名义补差额，所以不是永久错位。
@@ -1763,6 +1811,10 @@ class CopyEngine(OrderLifecycle):
             self._update_wallet(wallet_state(rep, balance, marks or {}),
                                 realized)
         self.reconcile()
+        if not follow:
+            for event in events:
+                if event.action == "OPEN":
+                    self.review.note(event, "仅监控")
         opened = closed = cancel_only = skipped = 0
         # follow=False（只监控）时跳过整个执行层：不开平仓、不止损、不对账
         # 补单。但上面的 drain/replay/账本/钱包/基线照常做，下面的 signals
@@ -1818,7 +1870,7 @@ class CopyEngine(OrderLifecycle):
             self.store.set("last_run_wall", time.time())
         if follow:
             self.rebalance()
-        signals = [{"ts": f.ts, "action": f.action, "side": f.side,
+        signals = [{"key": f.key, "ts": f.ts, "action": f.action, "side": f.side,
                     "symbol": f.symbol, "price": round(f.price, 8),
                     "qty": f.qty, "notional": round(f.notional, 2),
                     "realized_pnl": f.realized_pnl}
