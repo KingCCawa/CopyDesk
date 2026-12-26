@@ -25,6 +25,8 @@ def smoke():
         with desktop.lock(desktop.DATA / "gui.lock"):
             ui = gui.App(enable_store=False)
             ui._offline = True
+            if ui.windowIcon().isNull() or ui.brand_mark.pixmap().isNull():
+                raise RuntimeError("CopyDesk icon missing")
             ui.show()
             for button, page in ((ui.okx_button, ui.okx_page), (ui.binance_button, ui.binance_page)):
                 button.click()

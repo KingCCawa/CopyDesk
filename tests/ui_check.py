@@ -10,6 +10,9 @@ def verify_markets(ui, app):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     page = ui.okx_page
+    assert not ui.brand_mark.pixmap().isNull()
+    assert ui.brand_mark.pixmap().toImage() == ui.windowIcon().pixmap(
+        ui.brand_mark.size(), ui.devicePixelRatioF()).toImage()
     assert ui.binance_button.isChecked() and not ui.okx_button.isChecked()
     ui.lead_caption.click()
     assert ui.nb.currentIndex() == 6 and ui.settings_pages.currentIndex() == 0
@@ -145,7 +148,7 @@ def verify_help(ui, app):
     app.processEvents()
     from core.guide_assets import OKX_STEMS, PAGES
     assert ui.guide is guide and guide.isVisible()
-    assert guide.tabs.count() == len(PAGES) == 8
+    assert guide.tabs.count() == len(PAGES) == 9
     for index, stem in enumerate(OKX_STEMS):
         ui.okx_page.pages.setCurrentIndex(index)
         ui.help_btn.click()

@@ -45,6 +45,8 @@ def main():
                 dest = target / file.relative_to(ROOT)
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(file, dest)
+        (target / "desktop").mkdir()
+        shutil.copyfile(ROOT / "desktop/icon.svg", target / "desktop/icon.svg")
         (target / "docs").mkdir()
         for name in IMAGES:
             shutil.copyfile(ROOT / "docs" / name, target / "docs" / name)

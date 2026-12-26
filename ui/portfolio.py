@@ -452,7 +452,7 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
                      _price(p.get("mark")),
                      _price(liq),
                      f"{dist:.1f}%" if liq > 0 else "—",
-                     f"-{loss:.2f}", f"{v:+.2f}"]
+                     f"-{loss:.2f}" if liq > 0 and p.get("liq_loss") is not None else "—", f"{v:+.2f}"]
             for c, text in enumerate(cells):
                 item = self._mk_item(
                     text, aligns[c], mono=c >= 2,

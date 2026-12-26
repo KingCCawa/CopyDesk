@@ -129,19 +129,21 @@ class EquityCurve(QWidget):
             p.drawText(QRectF(rect.right()+5, y-10, self.width()-rect.right()-6, 20),
                        Qt.AlignRight | Qt.AlignVCenter, f"{hi-part*(hi-lo):,.2f}")
         fmt = "%m/%d" if end-start >= 6*86400 else "%m/%d %H:%M" if end-start >= 86400 else "%H:%M:%S"
-        count = min(8, max(2, int(rect.width()/105) + 1)) if end > start else 1
+        # Edge labels are anchored inside the plot, while interior labels are centered.
+        label_width = p.fontMetrics().horizontalAdvance(time.strftime(fmt, time.localtime(0))) + 6
+        count = min(8, max(1, int(rect.width() / (1.5 * label_width + 12)) + 1)) if end > start else 1
         if fmt == "%m/%d":
             count = min(count, 1 + int((end-start) / 86400))
         for i in range(count):
             frac = i/(count-1) if count > 1 else .5
             x = rect.left()+frac*rect.width()
-            x = max(rect.left(), min(rect.right()-88, x-44))
+            x = max(rect.left(), min(rect.right()-label_width, x-label_width/2))
             stamp = start+(end-start)*frac
             if stamp > 0:
                 align = Qt.AlignHCenter
                 if count>1 and i in (0, count-1):
                     align = Qt.AlignLeft if i==0 else Qt.AlignRight
-                p.drawText(QRectF(x, rect.bottom()+6, 88, 20), align | Qt.AlignVCenter,
+                p.drawText(QRectF(x, rect.bottom()+6, label_width, 20), align | Qt.AlignVCenter,
                            time.strftime(fmt, time.localtime(stamp)))
         path = QPainterPath(point(0))
         for i in range(1, n):

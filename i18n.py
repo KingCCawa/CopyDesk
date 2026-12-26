@@ -793,6 +793,7 @@ WORDS: list[tuple[str, str]] = sorted(
 # 动态日志的固定标签（含 = 或 · 的完整短语）。按长度降序，先长后短。
 # 这些是完整短语，替换后不会留下半截中文。
 LOG_PHRASES: list[tuple[str, str]] = sorted([
+    (" 个快照", " snapshots"),
     (" 个在持仓位 · 总名义 ", " open positions · Notional "),
     (" U · 余额 ", " U · Balance "),
     (" U · 总敞口 ", " U · Exposure "),

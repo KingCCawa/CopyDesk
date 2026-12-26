@@ -19,12 +19,12 @@ from string import Template
 # 按钮 9 / 输入框 8。改一处要连着改同组的描边宽度，否则边会发虚。
 
 DARK = {
-    "BG": "#0B0E11", "PANEL": "#171B21", "ROW_ALT": "#1F242C",
+    "BG": "#0B0E11", "PANEL": "#181B20", "ROW_ALT": "#1F242C",
     "SIDE": "#12161C", "INK": "#FCD535", "GOOD": "#0ECB81", "BAD": "#F9697F",
-    "FIELD": "#242A33", "HOVER": "#343D49", "BORDER": "#282F39",
+    "FIELD": "#252A31", "HOVER": "#343D49", "BORDER": "#282F39",
     "TEXT": "#EAECEF", "MUTED": "#A7B1BF", "FAINT": "#8C98AA",
     "ACCENT": "#FCD535", "ACCENT_HOVER": "#FFE16C", "PRESS": "#C99406",
-    "ON_ACCENT": "#0B0E11", "SEL_BG": "#302A19",
+    "ON_ACCENT": "#0B0E11", "SEL_BG": "#302B19",
     "POS": "#F9697F", "NEG": "#0ECB81", "WARN": "#E0AE4E",
     "DANGER": "#B5453C", "DANGER_HOVER": "#C95147", "DANGER_PRESS": "#98362F",
     "ON_DANGER": "#FFF3F1", "WIN_CLOSE": "#E81123",
@@ -32,12 +32,12 @@ DARK = {
     "DIM_BD": "#23272E", "DIM_CAP": "#525A65",
 }
 LIGHT = {
-    "BG": "#F3F5F8", "PANEL": "#FFFFFF", "ROW_ALT": "#F5F6F8",
+    "BG": "#F5F5F7", "PANEL": "#FFFFFF", "ROW_ALT": "#F5F6F8",
     "SIDE": "#FFFFFF", "INK": "#906700", "GOOD": "#087554", "BAD": "#C0344F",
-    "FIELD": "#F1F2F4", "HOVER": "#E4E7EB", "BORDER": "#E3E6EA",
-    "TEXT": "#1E2026", "MUTED": "#5E6672", "FAINT": "#697487",
-    "ACCENT": "#F0B90B", "ACCENT_HOVER": "#E1AC00", "PRESS": "#C99406",
-    "ON_ACCENT": "#1E2026", "SEL_BG": "#FFF4CC",
+    "FIELD": "#F2F3F5", "HOVER": "#E4E7EB", "BORDER": "#E3E5E9",
+    "TEXT": "#1D1D1F", "MUTED": "#5E6672", "FAINT": "#697487",
+    "ACCENT": "#FCD535", "ACCENT_HOVER": "#FFDF58", "PRESS": "#C99406",
+    "ON_ACCENT": "#1D1D1F", "SEL_BG": "#FFF4CC",
     "POS": "#C0344F", "NEG": "#087554", "WARN": "#B7791F",
     "DANGER": "#C4453E", "DANGER_HOVER": "#B03A34", "DANGER_PRESS": "#9A322C",
     "ON_DANGER": "#FFFFFF", "WIN_CLOSE": "#E81123",

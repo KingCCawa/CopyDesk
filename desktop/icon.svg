@@ -1,6 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect x="12" y="12" width="488" height="488" rx="116" fill="#101725"/>
-  <path d="M335 137H190L104 223V330H173V250L219 204H335Z" fill="#FBC63F"/>
-  <path d="M177 375H322L408 289V182H339V262L293 308H177Z" fill="#52DCC2"/>
-  <path d="M213 272L255 230H306L264 272Z" fill="#F4F7FC"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>CopyDesk</title>
+  <defs>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="30%" y2="100%">
+      <stop offset="0%" stop-color="#FFE570"/>
+      <stop offset="54%" stop-color="#FCD535"/>
+      <stop offset="100%" stop-color="#F5BE16"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="120" fill="url(#gold)"/>
+  <g fill="#14171C">
+    <path d="M312 168 257 113Q218 74 179 113L99 193Q60 232 99 271L131 303Q145 317 169 317L231 255H178Q172 255 168 251L157 240Q149 232 157 224L210 171Q218 163 226 171L268 213Z"/>
+    <path transform="rotate(180 256 256)" d="M312 168 257 113Q218 74 179 113L99 193Q60 232 99 271L131 303Q145 317 169 317L231 255H178Q172 255 168 251L157 240Q149 232 157 224L210 171Q218 163 226 171L268 213Z"/>
+  </g>
 </svg>

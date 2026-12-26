@@ -1,46 +1,47 @@
 <p align="center"><a href="README.md">English</a>　/　<strong>简体中文</strong></p>
 
-<p align="center"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.2/docs/copydesk.png" width="100%" alt="CopyDesk · Binance / OKX"></p>
+<p align="center">
+  <a href="desktop/icon.svg"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/desktop/icon.svg" width="88" height="88" alt="CopyDesk"></a>
+</p>
+
+<h1 align="center">CopyDesk</h1>
+
+<p align="center"><strong>在一个桌面窗口里，跟踪币安合约和 OKX 永续。</strong><br>
+  Windows　·　macOS　·　Linux
+</p>
 
 <p align="center">
-  <a href="#install"><strong>下载安装包</strong></a>　·
+  <a href="#install"><strong>下载安装 v0.5.3</strong></a>　·
   <a href="#start">首次使用</a>　·
+  <a href="#okx-gallery">OKX 界面</a>　·
   <a href="#dev">开发与测试</a>　·
   <a href="https://github.com/KingCCawa/CopyDesk/issues">反馈问题</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/KingCCawa/CopyDesk/releases/tag/v0.5.2"><img alt="Desktop v0.5.2" src="https://img.shields.io/badge/Desktop-v0.5.2-FBC63F?style=flat-square&amp;logo=githubactions&amp;logoColor=white"></a>
-  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white">
-  <img alt="PySide6" src="https://img.shields.io/badge/Qt-PySide6-207A68?style=flat-square&amp;logo=qt&amp;logoColor=white">
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-344158?style=flat-square"></a>
+  <a href="docs/copydesk.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/copydesk.png" width="100%" alt="CopyDesk · 模拟账户净值与持仓"></a>
+  <br><sub>币安模拟盘 · 示例数据　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-Screenshots.zip">下载全部截图</a></sub>
 </p>
 
-**CopyDesk 跟单台**把币安合约和 OKX 永续放在同一个桌面窗口。你可以从榜单选人、查看仓位变化，再用本机模拟盘观察跟单结果。切换平台时保留各自的页面和输入。
-
-| 币安 · 交易接入 | OKX · 跟单盈亏 |
-| :---: | :---: |
-| [![币安 · 交易接入](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.2/docs/binance-setup.png)](docs/binance-setup.png) | [![OKX · 跟单盈亏](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.2/docs/okx-pnl.png)](docs/okx-pnl.png) |
-
-**看不到网页图片？** 在 CopyDesk 里按 **F1** 或点标题栏的 **?**，即可离线查看两家交易所的示例，支持原图大小和适应窗口两种显示方式。[下载截图包](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.2/CopyDesk-Screenshots.zip)
+查看带单员开平仓、核对自己的成交和仓位。无需密钥就能试用币安模拟盘、浏览 OKX 公开带单。按 **F1** 可离线查看对应的操作示例。
 
 > [!IMPORTANT]
 > **币安由本机执行，OKX 官方跟单由交易所执行。** 关闭软件会中断本机监控，已经提交的委托仍可能成交。关闭窗口、停止刷新或清空凭证都不会终止 OKX 官方跟单。
 
 <a name="install"></a>
 
-## <img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.2/desktop/icon.svg" width="26" alt=""> 安装与启动
+## 安装与启动
 
-从 [GitHub Release](https://github.com/KingCCawa/CopyDesk/releases/tag/v0.5.2) 下载对应平台的安装包。已包含 Python 和 Qt，安装后直接打开 CopyDesk，**无需运行批处理文件**。
+从 [GitHub Release](https://github.com/KingCCawa/CopyDesk/releases/tag/v0.5.3) 下载对应平台的安装包。已包含 Python 和 Qt，安装后直接打开 CopyDesk，**无需运行批处理文件**。
 
 | 平台 | 下载 | 安装与启动 |
 | --- | --- | --- |
-| Windows x64 | [安装程序 EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.2/CopyDesk-Windows-x64-Setup.exe) | 双击安装程序，从开始菜单或桌面打开 CopyDesk |
-| Mac · Apple 芯片 | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.2/CopyDesk-macOS-arm64.dmg) | 打开磁盘映像，将 CopyDesk 拖到「应用程序」 |
-| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.2/CopyDesk-macOS-x86_64.dmg) | 同上。在「关于本机」查看芯片类型 |
-| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.2/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.2/CopyDesk-Linux-x86_64.tar.gz) | Debian / Ubuntu 用软件安装器打开 DEB。其他兼容桌面系统解压 tar.gz，运行文件夹中的 CopyDesk |
+| Windows x64 | [安装程序 EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-Windows-x64-Setup.exe) | 双击安装程序，从开始菜单或桌面打开 CopyDesk |
+| Mac · Apple 芯片 | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-macOS-arm64.dmg) | 打开磁盘映像，将 CopyDesk 拖到「应用程序」 |
+| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-macOS-x86_64.dmg) | 同上。在「关于本机」查看芯片类型 |
+| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-Linux-x86_64.tar.gz) | Debian / Ubuntu 用软件安装器打开 DEB。其他兼容桌面系统解压 tar.gz，运行文件夹中的 CopyDesk |
 
-用 [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.2/SHA256SUMS.txt) 核对下载文件。Windows 版未做发布者签名，Mac 版只有本地签名，未经过 Apple 公证。系统可能拦截首次启动。实盘尚未通过真实账户端到端验证，建议先用模拟盘或公开查询。
+用 [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/SHA256SUMS.txt) 核对下载文件。Windows 版未做发布者签名，Mac 版只有本地签名，未经过 Apple 公证。系统可能拦截首次启动。实盘尚未通过真实账户端到端验证，建议先用模拟盘或公开查询。
 
 <details>
 <summary><b>从旧版升级、迁移数据与卸载</b></summary>
@@ -80,6 +81,10 @@
 
 公开流水可能延迟或缺失。启动监控时会建立历史基线。自动开仓只考虑有效期内仍未平的批次，默认有效期 240 秒，可设置 30 至 900 秒。仓位对账使用的历史范围更大，看到差额不意味着下一轮一定下单。
 
+| [币安 · 交易接入](docs/binance-setup.png) | [币安 · 倍数跟单](docs/binance-multiplier.png) |
+| :---: | :---: |
+| <a href="docs/binance-setup.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/binance-setup.png" width="100%" alt="币安 · 交易接入"></a> | <a href="docs/binance-multiplier.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/binance-multiplier.png" width="100%" alt="币安 · 倍数跟单"></a> |
+
 ### 币安倍数跟单
 
 按 **Ctrl+B** 展开右侧「币安跟单参数」，分别设置 **跟单倍数（0.1–10×，每档 0.1×，默认 1×）** 和 **下单杠杆**。保存配置，等待同步完成，再点「检查并跟单」。跟单期间倍数锁定，需要先停止跟单才能修改。修改不会直接撤单或调整旧仓，调高倍数后恢复跟单可能触发补差。
@@ -105,15 +110,15 @@
 
 新版在币安测试网和实盘通过账户成交明细核对托管量。例如两次查询都持有 0.05 张，但原仓已平、随后又手动买回 0.05 张，只要两笔成交完整返回，旧跟单任务就不能再平掉这笔新仓。
 
-**升级前请先核对旧仓和未结订单，并备份状态库。** 旧仓缺少入场单号、账户成交查询失败或数据不一致时，程序会暂停相关托管操作，可能包括紧急平仓。请直接到币安检查仓位和止损，连接恢复后可在「风控中心 → 重新核对成交」重试。原止损覆盖量超出已核实的托管量时，后台会尝试撤销该止损，余仓需要重新设置保护。详见[成交归属与恢复](https://github.com/KingCCawa/CopyDesk/blob/v0.5.2/docs/TERMINAL.md#成交归属与恢复)。
+**升级前请先核对旧仓和未结订单，并备份状态库。** 旧仓缺少入场单号、账户成交查询失败或数据不一致时，程序会暂停相关托管操作，可能包括紧急平仓。请直接到币安检查仓位和止损，连接恢复后可在「风控中心 → 重新核对成交」重试。原止损覆盖量超出已核实的托管量时，后台会尝试撤销该止损，余仓需要重新设置保护。详见[成交归属与恢复](https://github.com/KingCCawa/CopyDesk/blob/v0.5.3/docs/TERMINAL.md#成交归属与恢复)。
 
 ### 币安交易所止损与平仓余量
 
-1. 先按[测试网验收教程](https://github.com/KingCCawa/CopyDesk/blob/v0.5.2/docs/TESTNET.md)检查连接。只读检查不会下单。交易所止损需要手动设置，本地模拟盘和 OKX 不使用此入口。
+1. 先按[测试网验收教程](https://github.com/KingCCawa/CopyDesk/blob/v0.5.3/docs/TESTNET.md)检查连接。只读检查不会下单。交易所止损需要手动设置，本地模拟盘和 OKX 不使用此入口。
 2. 在「跟单盈亏 → 概览 → 当前持仓」选中一行，点 **交易所止损…**。多仓输入低于当前标记价的触发价，空仓输入高于标记价的触发价。核对方向和已成交的托管数量后确认。
 3. 在「未成交挂单 → 管理交易所止损」查询或撤销。**待核实期间不能假定已有保护**，请到交易所核对客户单号。已挂单的止损在程序退出后仍可能触发，市价成交可能有滑点或剩余量。
 4. 设置止损后，该品种暂停加仓。程序主动减仓前会先撤销止损。**减仓后或撤销成功但平仓失败时，需要为余仓重新设置止损。** 止损意外失效时，程序会持续提示，重启后仍暂停该合约加仓。可在「当前持仓」重新设置，或在「管理交易所止损」核实后明确解除限制。
-5. 在「风控中心 → 处理平仓余量…」核对剩余张数、选择补平或保留。已确认部分成交并撤销或过期的跟单全平和风控全平，满足条件时最多自动补平一次。回执不明时只查原单。若核对到仓位不足或持仓查询失败，余量转为人工处理。紧急风控可以接管已确认结束的普通减仓。详见[风控与故障处理](https://github.com/KingCCawa/CopyDesk/blob/v0.5.2/docs/TERMINAL.md#风控与故障处理)。
+5. 在「风控中心 → 处理平仓余量…」核对剩余张数、选择补平或保留。已确认部分成交并撤销或过期的跟单全平和风控全平，满足条件时最多自动补平一次。回执不明时只查原单。若核对到仓位不足或持仓查询失败，余量转为人工处理。紧急风控可以接管已确认结束的普通减仓。详见[风控与故障处理](https://github.com/KingCCawa/CopyDesk/blob/v0.5.3/docs/TERMINAL.md#风控与故障处理)。
 
 ## OKX
 
@@ -124,21 +129,23 @@
 3. 查看 30 天胜率、当前仓位和最近最多 100 条平仓记录。未公开字段显示为「—」。张数与币数单位不同，程序仅对有合约规格的标准 USDT 线性永续换算币数和名义金额。
 4. 点 **每 15 秒刷新** 开启定时查询。切回币安后刷新仍可继续。更改带单员、进入「我的账户」下的页面或点「停止刷新」会关闭公开查询的定时刷新。
 
+<a name="okx-gallery"></a>
+
 ### OKX 界面预览
 
 点击图片查看大图。截图使用示例数据。在 OKX 的任一页面按 **F1** 可离线查看对应截图。
 
 | [当前带单](docs/okx-positions.png) | [历史平仓](docs/okx-history.png) |
 | :---: | :---: |
-| [![当前带单](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.2/docs/okx-positions.png)](docs/okx-positions.png) | [![历史平仓](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.2/docs/okx-history.png)](docs/okx-history.png) |
+| [![当前带单](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-positions.png)](docs/okx-positions.png) | [![历史平仓](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-history.png)](docs/okx-history.png) |
 
 | [操作播报](docs/okx-activity.png) | [账户成交](docs/okx-fills.png) |
 | :---: | :---: |
-| [![操作播报](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.2/docs/okx-activity.png)](docs/okx-activity.png) | [![账户成交](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.2/docs/okx-fills.png)](docs/okx-fills.png) |
+| [![操作播报](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-activity.png)](docs/okx-activity.png) | [![账户成交](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-fills.png)](docs/okx-fills.png) |
 
 | [跟单盈亏](docs/okx-pnl.png) | [官方跟单设置](docs/okx-settings.png) |
 | :---: | :---: |
-| [![跟单盈亏](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.2/docs/okx-pnl.png)](docs/okx-pnl.png) | [![官方跟单设置](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.2/docs/okx-settings.png)](docs/okx-settings.png) |
+| [![跟单盈亏](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-pnl.png)](docs/okx-pnl.png) | [![官方跟单设置](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-settings.png)](docs/okx-settings.png) |
 
 ### 看带单员操作和自己的盈亏
 
@@ -207,7 +214,7 @@ python -B offline_check.py
 python gui.py
 ```
 
-要自己制作安装包，请使用[v0.5.2源码](https://github.com/KingCCawa/CopyDesk/tree/v0.5.2)。在目标系统安装 `desktop/requirements.txt` 后执行 `python desktop/build.py`。Windows 需要 Inno Setup 6，macOS 需要系统签名和磁盘映像工具，Linux 需要 dpkg。产物和 SHA-256 校验表位于 `dist/installers/`。
+要自己制作安装包，请使用[v0.5.3源码](https://github.com/KingCCawa/CopyDesk/tree/v0.5.3)。在目标系统安装 `desktop/requirements.txt` 后执行 `python desktop/build.py`。Windows 需要 Inno Setup 6，macOS 需要系统签名和磁盘映像工具，Linux 需要 dpkg。产物和 SHA-256 校验表位于 `dist/installers/`。
 
 ### 数据、测试和许可
 

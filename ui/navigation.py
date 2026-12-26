@@ -67,11 +67,6 @@ def draw_symbol(p, name, color):
         path.quadTo(19, 20, 21, 14)
         path.cubicTo(14, 17, 7, 10, 10, 3)
         p.drawPath(path)
-    elif name == "mark":
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor(color))
-        for x, y, h in ((2, 12, 9), (9, 7, 14), (16, 2, 19)):
-            rect(x, y, 5, h, 1)
 
 
 def icon(name, color):

@@ -49,7 +49,7 @@ except ImportError:      # pragma: no cover
     raise SystemExit(3)
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import (QColor, QFont, QLinearGradient, QPainter,
+from PySide6.QtGui import (QColor, QFont, QIcon, QLinearGradient, QPainter,
                            QPainterPath, QPen, QTextCharFormat, QTextCursor)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication,
                                QComboBox, QFrame, QGridLayout, QHBoxLayout,
@@ -280,6 +280,11 @@ def set_keep_awake(on: bool) -> str:
     except (AttributeError, OSError) as e:
         return f"fail {type(e).__name__}"
     return "on" if on else "off"
+
+
+def app_icon():
+    # desktop/build.py renders the packaged icon from this same SVG.
+    return QIcon(str(ROOT / ("icon.png" if desktop.FROZEN else "desktop/icon.svg")))
 
 
 class QueueLogHandler(logging.Handler):
@@ -793,10 +798,12 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         head = QHBoxLayout(self.titlebar)
         head.setContentsMargins(18, 0, 10, 0)
         head.setSpacing(6)
-        mark = QLabel()
-        mark.setPixmap(icon("mark", CURRENT["ACCENT"]).pixmap(26, 26))
-        self.setWindowIcon(icon("mark", CURRENT["ACCENT"]))
+        self.setWindowIcon(app_icon())
+        mark = self.brand_mark = QLabel()
+        mark.setFixedSize(30, 30)
+        mark.setPixmap(self.windowIcon().pixmap(mark.size(), self.devicePixelRatioF()))
         head.addWidget(mark)
+        head.addSpacing(2)
         head.addWidget(label("CopyDesk", "h1"))
         from PySide6.QtWidgets import QStackedWidget
         from ui.okx_page import OkxPage
@@ -3222,9 +3229,7 @@ def main():
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication(sys.argv[:1])
     app.setApplicationName("CopyDesk")
-    if desktop.FROZEN:
-        from PySide6.QtGui import QIcon
-        app.setWindowIcon(QIcon(str(ROOT / "icon.png")))
+    app.setWindowIcon(app_icon())
     # Fusion 让 QSS 完全接管绘制；Windows 原生风格会忽略一部分 QSS 规则
     # （尤其 QComboBox 下拉和 QTabBar），换主题时看起来像没换干净。
     app.setStyle("Fusion")

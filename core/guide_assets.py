@@ -28,6 +28,9 @@ PAGES = (
     ("okx-settings", "OKX 跟单", "OKX settings",
      "核对状态后可载入现有设置。倍数 0.5 表示订单价值的一半，单笔止盈止损按百分数填写。总额度不保证最大亏损。",
      "Check status to load current settings. A multiplier of 0.5 means half the order value. Enter targets and stops as percentages. The budget does not cap losses."),
+    ("copydesk", "净值概览", "Overview",
+     "模拟数据。净值曲线包含浮动盈亏。切换图表周期只影响显示，交易参数和持仓保持不变。",
+     "Sample data. The equity curve includes unrealized P&L. Switching time ranges only changes the view."),
 )
 
 IMAGES = tuple(stem + suffix for stem, *_ in PAGES for suffix in (".png", "-en.png"))
