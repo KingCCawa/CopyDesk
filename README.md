@@ -1,7 +1,7 @@
 <p align="center"><strong>English</strong>　/　<a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
-  <a href="desktop/icon.svg"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/desktop/icon.svg" width="88" height="88" alt="CopyDesk"></a>
+  <a href="desktop/icon.svg"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/desktop/icon.svg" width="88" height="88" alt="CopyDesk"></a>
 </p>
 
 <h1 align="center">CopyDesk</h1>
@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="#install"><strong>Download v0.5.3</strong></a>　·
+  <a href="#install"><strong>Download v0.5.4</strong></a>　·
   <a href="#start">Quick start</a>　·
   <a href="#okx-gallery">OKX gallery</a>　·
   <a href="#dev">Development</a>　·
@@ -19,8 +19,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/copydesk-en.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/copydesk-en.png" width="100%" alt="CopyDesk · Simulated account equity and positions"></a>
-  <br><sub>Binance simulation · Sample data　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-Screenshots.zip">Download all screenshots</a></sub>
+  <a href="docs/copydesk-en.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/copydesk-en.png" width="100%" alt="CopyDesk · Simulated account equity and positions"></a>
+  <br><sub>Binance simulation · Sample data　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Screenshots.zip">Download all screenshots</a></sub>
 </p>
 
 Track a trader’s entries and exits, check your own fills and compare position sizes. Try Binance with simulated funds or browse public OKX positions without a key. **F1** opens the offline guide.
@@ -32,18 +32,20 @@ Track a trader’s entries and exits, check your own fills and compare position 
 
 ## Install CopyDesk
 
-Choose a platform below or see the [v0.5.3 release](https://github.com/KingCCawa/CopyDesk/releases/tag/v0.5.3). Python and Qt are bundled. Open CopyDesk directly after installation.
+Choose a platform below or see the [v0.5.4 release](https://github.com/KingCCawa/CopyDesk/releases/tag/v0.5.4). Python and Qt are bundled. Open CopyDesk directly after installation.
 
 | Platform | Download | Launch |
 | --- | --- | --- |
-| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-Windows-x64-Setup.exe) | Run Setup, then open CopyDesk from Start or the desktop |
-| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-macOS-arm64.dmg) | Open the disk image and drag CopyDesk to Applications |
-| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-macOS-x86_64.dmg) | Same steps. Check About This Mac to identify your processor |
-| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/CopyDesk-Linux-x86_64.tar.gz) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
+| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Windows-x64-Setup.exe) | Run Setup, then open CopyDesk from Start or the desktop |
+| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-macOS-arm64.dmg) | Open the disk image and drag CopyDesk to Applications |
+| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-macOS-x86_64.dmg) | Same steps. Check About This Mac to identify your processor |
+| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Linux-x86_64.tar.gz) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
 
-Check downloads against [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.3/SHA256SUMS.txt). Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch.
+Check downloads against [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/SHA256SUMS.txt). Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch.
 
 **Start with Simulation or public data.** Live execution has not been verified end to end with live accounts.
+
+**Launching with start-gui.bat?** The EXE uses a separate profile. To update your source folder, review open orders and stops, close CopyDesk and extract the [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Windows-Source-Update.zip) to a separate folder. Drag your existing CopyDesk folder onto `update-copydesk.bat`. Requires Python 3.12. Clean Git checkouts on main use a fast-forward from GitHub. Other source folders get a backup of replaced files alongside the project. Your settings, credentials, logs and databases stay in place. Run `start-gui.bat` afterwards. Hover over the logo to check the version and path.
 
 <details>
 <summary><b>Upgrading from a source checkout or moving to another computer</b></summary>
@@ -79,7 +81,7 @@ Public records can arrive late or have gaps. Entries must still be open and with
 
 | [Binance · Account setup](docs/binance-setup-en.png) | [Binance · Copy multiplier](docs/binance-multiplier-en.png) |
 | :---: | :---: |
-| <a href="docs/binance-setup-en.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/binance-setup-en.png" width="100%" alt="Binance · Account setup"></a> | <a href="docs/binance-multiplier-en.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/binance-multiplier-en.png" width="100%" alt="Binance · Copy multiplier"></a> |
+| <a href="docs/binance-setup-en.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/binance-setup-en.png" width="100%" alt="Binance · Account setup"></a> | <a href="docs/binance-multiplier-en.png"><img src="https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/binance-multiplier-en.png" width="100%" alt="Binance · Copy multiplier"></a> |
 
 ### Binance copy multiplier
 
@@ -107,15 +109,15 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 
 | [Open positions](docs/okx-positions-en.png) | [Closed positions](docs/okx-history-en.png) |
 | :---: | :---: |
-| [![Open positions](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-positions-en.png)](docs/okx-positions-en.png) | [![Closed positions](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-history-en.png)](docs/okx-history-en.png) |
+| [![Open positions](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-positions-en.png)](docs/okx-positions-en.png) | [![Closed positions](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-history-en.png)](docs/okx-history-en.png) |
 
 | [Activity feed](docs/okx-activity-en.png) | [Account fills](docs/okx-fills-en.png) |
 | :---: | :---: |
-| [![Activity feed](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-activity-en.png)](docs/okx-activity-en.png) | [![Account fills](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-fills-en.png)](docs/okx-fills-en.png) |
+| [![Activity feed](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-activity-en.png)](docs/okx-activity-en.png) | [![Account fills](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-fills-en.png)](docs/okx-fills-en.png) |
 
 | [Copy P&L](docs/okx-pnl-en.png) | [Copy settings](docs/okx-settings-en.png) |
 | :---: | :---: |
-| [![Copy P&L](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-pnl-en.png)](docs/okx-pnl-en.png) | [![Copy settings](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.3/docs/okx-settings-en.png)](docs/okx-settings-en.png) |
+| [![Copy P&L](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-pnl-en.png)](docs/okx-pnl-en.png) | [![Copy settings](https://cdn.jsdelivr.net/gh/KingCCawa/CopyDesk@v0.5.4/docs/okx-settings-en.png)](docs/okx-settings-en.png) |
 
 ### Read OKX activity and account results
 
@@ -140,7 +142,7 @@ Stopping monitoring also stops local copying. Existing orders and positions can 
 
 **CopyDesk** checks account fills to distinguish managed positions from manual replacements. Missing IDs, unavailable fills or inconsistent history can block automated actions, including emergency exits. Inspect the exchange directly and retry reconciliation in Risk Center. For an uncertain order, keep the database and look up the original client order ID before taking further action.
 
-Exchange stops are optional on Binance Testnet and Live. A pending request does not prove protection is active. A reduction can cancel the existing stop. Check and restore protection for the remaining position. Review partial exits and unresolved amounts in Risk Center. See [the testnet checklist](https://github.com/KingCCawa/CopyDesk/blob/v0.5.3/docs/TESTNET.md) and [the operations guide](https://github.com/KingCCawa/CopyDesk/blob/v0.5.3/docs/TERMINAL.md) for recovery scenarios in Chinese.
+Exchange stops are optional on Binance Testnet and Live. A pending request does not prove protection is active. A reduction can cancel the existing stop. Check and restore protection for the remaining position. Review partial exits and unresolved amounts in Risk Center. See [the testnet checklist](https://github.com/KingCCawa/CopyDesk/blob/v0.5.4/docs/TESTNET.md) and [the operations guide](https://github.com/KingCCawa/CopyDesk/blob/v0.5.4/docs/TERMINAL.md) for recovery scenarios in Chinese.
 
 </details>
 
@@ -207,6 +209,6 @@ python gui.py
 
 The offline suite isolates account files and disables external connections. Add `--stress` to replay 10,000 simulated polls with 48 restarts across long and short positions. The separate `run_all.py` tool includes network and account probes.
 
-To rebuild installers, use the [v0.5.3 source](https://github.com/KingCCawa/CopyDesk/tree/v0.5.3). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
+To rebuild installers, use the [v0.5.4 source](https://github.com/KingCCawa/CopyDesk/tree/v0.5.4). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
 
 [Operations guide (中文)](docs/TERMINAL.md) · [Maintenance](MAINTENANCE.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY.md) · [MIT license](LICENSE)

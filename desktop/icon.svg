@@ -1,15 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <title>CopyDesk</title>
-  <defs>
-    <linearGradient id="gold" x1="0%" y1="0%" x2="30%" y2="100%">
-      <stop offset="0%" stop-color="#FFE570"/>
-      <stop offset="54%" stop-color="#FCD535"/>
-      <stop offset="100%" stop-color="#F5BE16"/>
-    </linearGradient>
-  </defs>
-  <rect x="8" y="8" width="496" height="496" rx="120" fill="url(#gold)"/>
-  <g fill="#14171C">
-    <path d="M312 168 257 113Q218 74 179 113L99 193Q60 232 99 271L131 303Q145 317 169 317L231 255H178Q172 255 168 251L157 240Q149 232 157 224L210 171Q218 163 226 171L268 213Z"/>
-    <path transform="rotate(180 256 256)" d="M312 168 257 113Q218 74 179 113L99 193Q60 232 99 271L131 303Q145 317 169 317L231 255H178Q172 255 168 251L157 240Q149 232 157 224L210 171Q218 163 226 171L268 213Z"/>
+  <rect x="6" y="6" width="500" height="500" rx="62" fill="#17191D" stroke="#3A3C40" stroke-width="6"/>
+  <g fill="#DFC08C">
+    <path d="M40 420V353L197 219L298 275L473 74V121L304 316L201 259L68 372V420Z"/>
+    <path d="M98 420V382L209 297L311 351L473 188V228L317 391L212 335L126 401V420Z"/>
   </g>
 </svg>

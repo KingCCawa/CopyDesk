@@ -61,6 +61,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication,
                                QVBoxLayout, QWidget)
 
 from core import desktop
+from core.version import VERSION
 from ui import sounds
 from core.targets import binance_id
 
@@ -800,7 +801,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         head.setSpacing(6)
         self.setWindowIcon(app_icon())
         mark = self.brand_mark = QLabel()
-        mark.setFixedSize(30, 30)
+        mark.setFixedSize(32, 32)
+        mark.setToolTip(f"CopyDesk v{VERSION}\n{ROOT}")
         mark.setPixmap(self.windowIcon().pixmap(mark.size(), self.devicePixelRatioF()))
         head.addWidget(mark)
         head.addSpacing(2)
@@ -842,7 +844,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.okx_header = label("", "section")
         self.okx_header.setTextFormat(Qt.PlainText)
         self.okx_header.setMinimumWidth(1)
-        head.addWidget(self.okx_header)
+        self.okx_header.setObjectName("environment")
+        head.addWidget(self.okx_header, 0, Qt.AlignVCenter)
         self.lead_title = label(self._lead_display(), "section")
         self.lead_title.setTextFormat(Qt.PlainText)
         self.lead_title.setMinimumWidth(1)
@@ -1003,6 +1006,12 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         mode = ("OKX 实盘 · 真实资金" if page.mode.currentData() == "live" else "OKX 模拟环境"
                 ) if page.pages.currentIndex() in (2, 3, 5) else "公开查询"
         background = "币安跟单中" if self.following else "币安监控中" if self.running.is_set() else ""
+        live = page.mode.currentData() == "live" and page.pages.currentIndex() in (2, 3, 5)
+        state = "live" if live else "normal"
+        if self.okx_header.property("state") != state:
+            self.okx_header.setProperty("state", state)
+            self.okx_header.style().unpolish(self.okx_header)
+            self.okx_header.style().polish(self.okx_header)
         self.okx_header.setText("   ·   ".join(i18n.translate(t) for t in (mode, background) if t))
 
     def _binance_tab(self, index):
@@ -2029,7 +2038,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         滚动位置按「新内容的实际高度」补偿，正在看旧内容时不会被顶走。
         """
         t = self.theme.tokens()
-        colors = {"title": t["ACCENT"], "open": t["POS"], "close": t["NEG"],
+        colors = {"title": t["INK"], "open": t["POS"], "close": t["NEG"],
                   "na": t["FAINT"], "note": t["MUTED"], "rule": t["BORDER"]}
         bar = self.announce_text.verticalScrollBar()
         keep = bar.value()
@@ -2315,7 +2324,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
 
     @staticmethod
     def _log_role(level: str) -> str:
-        return {"ACTION": "ACCENT", "WARN": "WARN", "ERROR": "WARN"}.get(level, "")
+        return {"ACTION": "INK", "WARN": "WARN", "ERROR": "BAD"}.get(level, "")
 
     def _update_log_status(self, shown: int | None = None):
         if shown is None:

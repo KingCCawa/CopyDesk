@@ -46,7 +46,7 @@ def button(text, callback):
 def table(history):
     titles = ["合约", "方向", "张数", "币数", "开仓均价", "平仓价" if history else "标记价",
               "名义 USDT", "已实现" if history else "浮盈", "平仓时间" if history else "开仓时间"]
-    grid = DataTable(titles, [144, 53, 82, 82, 108, 108, 114, 110, 144], False)
+    grid = DataTable(titles, [144, 53, 82, 82, 108, 108, 114, 110, 144], False, samples={8: "00-00 00:00:00"})
     grid.setHorizontalHeaderLabels(titles)
     grid.setEmptyHint("选择带单员或粘贴链接，点击「查询仓位」")
     grid.setEditTriggers(DataTable.NoEditTriggers)
@@ -176,7 +176,7 @@ class OkxPage(QWidget):
             report.refresh.clicked.connect(self.refresh)
             report.auto.toggled.connect(self._account_toggle)
         self.navigation = Navigation(
-            self.pages, symbols=("equity", "trades", "settings", "equity", "pulse", "orders"),
+            self.pages, symbols=("positions", "trades", "settings", "equity", "pulse", "orders"),
             sections=(("公开查询", (0, 4, 1)), ("我的账户", (3, 5, 2))))
         body.addWidget(self.navigation)
         body.addWidget(work, 1)

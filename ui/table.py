@@ -7,10 +7,11 @@ import i18n
 
 
 class DataTable(QTableWidget):
-    def __init__(self, heads, widths, stretch_last):
+    def __init__(self, heads, widths, stretch_last, *, samples=None):
         super().__init__(0, len(heads))
         self._hint = "暂无记录"
         self._widths = widths
+        self._samples = samples or {}
         self._stretch_last = stretch_last
         self._auto = True
         self._resizing = False
@@ -42,7 +43,10 @@ class DataTable(QTableWidget):
                     header.setSectionResizeMode(i, QHeaderView.Stretch if flexible else QHeaderView.Interactive)
                     if flexible:
                         break
-                self.setColumnWidth(i, max(48, int(base*ratio)))
+                minimum = 48
+                if i in self._samples:
+                    minimum = max(minimum, self.fontMetrics().horizontalAdvance(self._samples[i]) + 24)
+                self.setColumnWidth(i, max(minimum, int(base*ratio)))
         finally:
             self._resizing = False
 

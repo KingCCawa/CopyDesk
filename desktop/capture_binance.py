@@ -61,6 +61,7 @@ def capture():
         save("copydesk", 1440, 880)
     window.pnl_tabs.setCurrentIndex(2)
     window.rule.my_equity = 100
+    window._preview_equity = 100
     window.rule.copy_multiplier = 5
     window.rule.leverage = 2
     window._comparison = dict(wallet=100000, positions=[], book={}, pending={}, unconfirmed=set(),

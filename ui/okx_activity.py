@@ -108,7 +108,8 @@ class Report(QWidget):
             self.right = range(4, 7)
             self.format = event_row
             self.empty = "本次查询没有公开开平仓记录"
-        grid = self.grid = DataTable(heads, widths, False)
+        timestamp = "0000-00-00 00:00:00" + (".000" if kind == "fills" else "")
+        grid = self.grid = DataTable(heads, widths, False, samples={7 if kind == "pnl" else 0: timestamp})
         grid.setHorizontalHeaderLabels(heads)
         grid.setEditTriggers(DataTable.NoEditTriggers)
         grid.setSelectionBehavior(DataTable.SelectRows)

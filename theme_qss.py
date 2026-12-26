@@ -18,31 +18,32 @@ from string import Template
 # 圆角刻度（写在下面对应选择器里，别再抽常量）：卡片 14 / 表格 12 /
 # 按钮 9 / 输入框 8。改一处要连着改同组的描边宽度，否则边会发虚。
 
+# Graphite and champagne. INK is the foreground variant on neutral surfaces.
+BRAND = {
+    "ACCENT": "#DFC08C", "ACCENT_HOVER": "#ECD2A6", "PRESS": "#C6A36D",
+    "ON_ACCENT": "#17191D", "WIN_CLOSE": "#C53143",
+}
 DARK = {
-    "BG": "#0B0E11", "PANEL": "#181B20", "ROW_ALT": "#1F242C",
-    "SIDE": "#12161C", "INK": "#FCD535", "GOOD": "#0ECB81", "BAD": "#F9697F",
-    "FIELD": "#252A31", "HOVER": "#343D49", "BORDER": "#282F39",
-    "TEXT": "#EAECEF", "MUTED": "#A7B1BF", "FAINT": "#8C98AA",
-    "ACCENT": "#FCD535", "ACCENT_HOVER": "#FFE16C", "PRESS": "#C99406",
-    "ON_ACCENT": "#0B0E11", "SEL_BG": "#302B19",
-    "POS": "#F9697F", "NEG": "#0ECB81", "WARN": "#E0AE4E",
-    "DANGER": "#B5453C", "DANGER_HOVER": "#C95147", "DANGER_PRESS": "#98362F",
-    "ON_DANGER": "#FFF3F1", "WIN_CLOSE": "#E81123",
-    "DIM_BG": "#0B0E11", "DIM_FG": "#555C66",
-    "DIM_BD": "#23272E", "DIM_CAP": "#525A65",
+    **BRAND,
+    "BG": "#111215", "PANEL": "#1B1D21", "ROW_ALT": "#202227",
+    "SIDE": "#17191D", "INK": BRAND["ACCENT"], "GOOD": "#53C8A1", "BAD": "#FF8593",
+    "FIELD": "#26282D", "HOVER": "#34373D", "BORDER": "#32343A",
+    "TEXT": "#F1F0ED", "MUTED": "#B7B9C0", "FAINT": "#9C9FA9",
+    "SEL_BG": "#342E25", "POS": "#FF8593", "NEG": "#53C8A1", "WARN": "#F0AE65",
+    "DANGER": "#B43B46", "DANGER_HOVER": "#C03949", "DANGER_PRESS": "#96303B",
+    "ON_DANGER": "#FFFFFF", "DIM_BG": "#191B1F", "DIM_FG": "#737780",
+    "DIM_BD": "#272A2F", "DIM_CAP": "#828690",
 }
 LIGHT = {
-    "BG": "#F5F5F7", "PANEL": "#FFFFFF", "ROW_ALT": "#F5F6F8",
-    "SIDE": "#FFFFFF", "INK": "#906700", "GOOD": "#087554", "BAD": "#C0344F",
-    "FIELD": "#F2F3F5", "HOVER": "#E4E7EB", "BORDER": "#E3E5E9",
-    "TEXT": "#1D1D1F", "MUTED": "#5E6672", "FAINT": "#697487",
-    "ACCENT": "#FCD535", "ACCENT_HOVER": "#FFDF58", "PRESS": "#C99406",
-    "ON_ACCENT": "#1D1D1F", "SEL_BG": "#FFF4CC",
-    "POS": "#C0344F", "NEG": "#087554", "WARN": "#B7791F",
-    "DANGER": "#C4453E", "DANGER_HOVER": "#B03A34", "DANGER_PRESS": "#9A322C",
-    "ON_DANGER": "#FFFFFF", "WIN_CLOSE": "#E81123",
-    "DIM_BG": "#F7F8F9", "DIM_FG": "#AEB5BE",
-    "DIM_BD": "#E8EAED", "DIM_CAP": "#B4BAC2",
+    **BRAND,
+    "BG": "#F4F3F0", "PANEL": "#FFFFFF", "ROW_ALT": "#F7F6F3",
+    "SIDE": "#FAF9F7", "INK": "#755322", "GOOD": "#096649", "BAD": "#AA2A42",
+    "FIELD": "#F1F0ED", "HOVER": "#E7E5E0", "BORDER": "#DEDDD8",
+    "TEXT": "#17191D", "MUTED": "#51545B", "FAINT": "#60626B",
+    "SEL_BG": "#F3E9D6", "POS": "#AA2A42", "NEG": "#096649", "WARN": "#8B480B",
+    "DANGER": "#B43B46", "DANGER_HOVER": "#C03949", "DANGER_PRESS": "#96303B",
+    "ON_DANGER": "#FFFFFF", "DIM_BG": "#F4F3F0", "DIM_FG": "#94969C",
+    "DIM_BD": "#E6E4DF", "DIM_CAP": "#85878E",
 }
 THEMES = {"dark": DARK, "light": LIGHT}
 # 当前生效的色板；自绘控件（如 ComboBox 的箭头）从这里取色
@@ -102,7 +103,7 @@ QPushButton:hover {
 }
 QPushButton:pressed {
     background-color: $HOVER;
-    border-color: $ACCENT;
+    border-color: $INK;
     padding-top: 7px;
     padding-bottom: 5px;
 }
@@ -124,7 +125,7 @@ QPushButton[role="accent"]:disabled {
     background-color: $DIM_BD; color: $DIM_CAP; border-color: $DIM_BD;
 }
 
-/* 停止类动作：实心红。和黄色的「开始」形成一对明确的状态色，
+/* 停止类动作：实心红。和香槟金色的「开始」形成一对明确的状态色，
    灰底会看起来像禁用。 */
 QPushButton[role="danger"] {
     background-color: $DANGER; color: $ON_DANGER;
@@ -172,7 +173,7 @@ QLineEdit, QComboBox, QSpinBox {
 }
 QLineEdit:hover, QComboBox:hover { border-color: $HOVER; }
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus {
-    border-color: $ACCENT;
+    border-color: $INK;
     background-color: $FIELD;
 }
 QLineEdit:disabled, QComboBox:disabled {
@@ -206,9 +207,9 @@ QCheckBox::indicator {
     border: 1px solid $BORDER; border-radius: 4px;
     background-color: $FIELD;
 }
-QCheckBox::indicator:hover { border-color: $ACCENT; }
+QCheckBox::indicator:hover { border-color: $INK; }
 QCheckBox::indicator:checked {
-    background-color: $ACCENT; border-color: $ACCENT;
+    background-color: $ACCENT; border-color: $INK;
 }
 QCheckBox::indicator:disabled {
     background-color: $DIM_BG; border-color: $DIM_BD;
@@ -233,7 +234,7 @@ QTabBar::tab {
 QTabBar::tab:hover { color: $TEXT; }
 QTabBar::tab:selected {
     color: $INK;
-    border-bottom: 2px solid $ACCENT;
+    border-bottom: 2px solid $INK;
     font-weight: 600;
 }
 
@@ -326,7 +327,10 @@ QFrame#segments QPushButton {
 QFrame#segments QPushButton:hover { color: $INK; }
 QFrame#segments QPushButton:checked { background-color: $HOVER; color: $TEXT; font-weight: 600; }
 QFrame#segments[marketSwitch="true"] QPushButton:checked {
-    background-color: $ACCENT; color: $ON_ACCENT; font-weight: 600;
+    background-color: $SEL_BG; color: $INK; font-weight: 600;
+}
+QFrame#segments[marketSwitch="true"] QPushButton:pressed {
+    background-color: $PRESS; color: $ON_ACCENT;
 }
 QLabel[role="groupTitle"] { color: $FAINT; font-size: 12px; padding: 4px 12px 7px; }
 QLabel[role="pageTitle"] { font-weight: 600; font-size: 21px; }

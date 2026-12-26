@@ -25,6 +25,11 @@ def draw_symbol(p, name, color):
         line(3, 3, 3, 20, 21, 20)
         line(6, 14, 11, 9, 14, 12, 21, 5)
         line(16, 5, 21, 5, 21, 10)
+    elif name == "positions":
+        for x, y, h in ((6, 8, 9), (12, 5, 7), (18, 10, 8)):
+            line(x, y-3, x, y)
+            rect(x-2, y, 4, h, .6)
+            line(x, y+h, x, y+h+3)
     elif name == "pulse":
         line(2, 12, 6, 12, 9, 4, 14, 20, 17, 12, 22, 12)
     elif name == "trades":
