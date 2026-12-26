@@ -9,28 +9,12 @@ from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QPush
 
 from core import desktop
 from core.version import VERSION
+from core.guide_assets import PAGES
 from ui.widgets import label
 
 
 IMAGES = Path(__file__).resolve().parents[1] / "docs"
 RELEASES = "https://github.com/KingCCawa/CopyDesk/releases/latest"
-PAGES = (
-    ("binance-setup",
-     "选择带单员 → 从榜单选择 → 应用带单员。首次使用请选择模拟盘，点「开始监控」后等待同步。监控不会自动开启跟单。",
-     "Select Trader → Browse Traders → Apply Trader. Choose Simulation, click Monitor and wait for the first sync. Copying requires a separate confirmation."),
-    ("okx-positions",
-     "点击「获取榜单」选择带单员，或粘贴主页链接后查询仓位。公开查询无需密钥。退出 CopyDesk 不会停止 OKX 官方跟单。",
-     "Click Load Traders or paste a trader link, then select Get Positions. Public data needs no key. Quitting CopyDesk does not stop copying on OKX."),
-    ("okx-settings",
-     "核对状态后可载入现有设置。倍数 0.5 表示订单价值的一半，单笔止盈止损按百分数填写。总额度不保证最大亏损。",
-     "Check status to load current settings. A multiplier of 0.5 means half the order value. Enter targets and stops as percentages. The budget does not cap losses."),
-    ("binance-multiplier",
-     "币安跟单倍数放大等比仓位。图中资金 100 USDT，5 倍跟单在 2 倍杠杆下预计需要 225 USDT。实际下单会缩量或跳过。",
-     "Binance scales the proportional target. Here, 5× copying at 2× leverage needs an estimated 225 USDT against 100 USDT of capital. Entries are reduced or skipped."),
-    ("okx-pnl",
-     "示例数据。填写 OKX 凭证后，在「跟单盈亏」点「刷新账户数据」。筛选带单员查看小计。「账户成交」还包含手动交易。",
-     "Sample data. Enter credentials in Account Check, then refresh Copy P&L. Filter by trader for subtotals. Account Fills includes manual trades."),
-)
 
 
 def system_info():
@@ -71,14 +55,11 @@ class Guide(QDialog):
         layout.addLayout(header)
         tools = QHBoxLayout()
         self.tabs = QTabBar()
-        self.tabs.addTab("Binance")
-        self.tabs.addTab("OKX")
-        self.tabs.addTab("")
-        self.tabs.addTab("")
-        self.tabs.addTab("")
+        self.tabs.setUsesScrollButtons(True)
+        for _ in PAGES:
+            self.tabs.addTab("")
         self.tabs.setCurrentIndex(market)
-        tools.addWidget(self.tabs)
-        tools.addStretch()
+        tools.addWidget(self.tabs, 1)
         self.zoom = QPushButton()
         self.zoom.setCheckable(True)
         tools.addWidget(self.zoom)
@@ -116,9 +97,8 @@ class Guide(QDialog):
 
     def localize(self, language):
         self.english = language == "en"
-        self.tabs.setTabText(2, self._text("OKX 跟单", "OKX settings"))
-        self.tabs.setTabText(3, self._text("币安倍数", "Binance sizing"))
-        self.tabs.setTabText(4, self._text("跟单盈亏", "Copy P&L"))
+        for i, (_, zh, en, *_) in enumerate(PAGES):
+            self.tabs.setTabText(i, self._text(zh, en))
         self.title.setText(self._text("离线使用指南", "Offline guide"))
         self.folder_btn.setText(self._text("打开数据目录", "Data folder"))
         self.copy.setText(self._text("复制版本信息", "Copy system info"))
@@ -131,7 +111,7 @@ class Guide(QDialog):
         return en if self.english else zh
 
     def _load(self):
-        stem, zh, en = PAGES[self.tabs.currentIndex()]
+        stem, _, _, zh, en = PAGES[self.tabs.currentIndex()]
         self.hint.setText(self._text(zh, en))
         self.preview.image = QPixmap(str(IMAGES / (stem + self._text(".png", "-en.png"))))
         available = not self.preview.image.isNull()

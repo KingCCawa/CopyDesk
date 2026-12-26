@@ -1079,7 +1079,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
 
     def _show_guide(self):
         from ui.guide import Guide
-        market = int(self.okx_button.isChecked())
+        from core.guide_assets import guide_index
+        market = guide_index(self.okx_page.pages.currentIndex() if self.okx_button.isChecked() else None)
         if self.guide is None:
             self.guide = Guide(self, i18n.get_language(), market)
         else:

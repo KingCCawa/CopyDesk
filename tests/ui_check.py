@@ -143,8 +143,17 @@ def verify_help(ui, app):
     ui.okx_button.click()
     ui.help_btn.click()
     app.processEvents()
-    assert ui.guide is guide and guide.isVisible() and guide.tabs.currentIndex() == 1
-    guide.close()
+    from core.guide_assets import OKX_STEMS, PAGES
+    assert ui.guide is guide and guide.isVisible()
+    assert guide.tabs.count() == len(PAGES) == 8
+    for index, stem in enumerate(OKX_STEMS):
+        ui.okx_page.pages.setCurrentIndex(index)
+        ui.help_btn.click()
+        app.processEvents()
+        assert PAGES[guide.tabs.currentIndex()][0] == stem and not guide.preview.image.isNull()
+        assert not ui.okx_page.busy
+        guide.close()
+    ui.okx_page.pages.setCurrentIndex(0)
     ui.binance_button.click()
     ui.activateWindow()
     app.processEvents()

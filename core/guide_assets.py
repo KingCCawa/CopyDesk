@@ -1,0 +1,43 @@
+"""Shared manifest for the guide, offline tests, installers and screenshot archive."""
+
+# Same index order as the OKX workspace, independent of the guide's display order.
+OKX_STEMS = ("okx-positions", "okx-history", "okx-settings", "okx-pnl", "okx-activity", "okx-fills")
+
+PAGES = (
+    ("binance-setup", "币安接入", "Binance",
+     "选择带单员 → 从榜单选择 → 应用带单员。首次使用请选择模拟盘，点「开始监控」后等待同步。监控不会自动开启跟单。",
+     "Select Trader → Browse Traders → Apply Trader. Choose Simulation, click Monitor and wait for the first sync. Copying requires a separate confirmation."),
+    ("binance-multiplier", "币安倍数", "Binance sizing",
+     "币安跟单倍数放大等比仓位。图中资金 100 USDT，5 倍跟单在 2 倍杠杆下预计需要 225 USDT。实际下单会缩量或跳过。",
+     "Binance scales the proportional target. Here, 5× copying at 2× leverage needs an estimated 225 USDT against 100 USDT of capital. Entries are reduced or skipped."),
+    ("okx-positions", "当前带单", "OKX positions",
+     "点击「获取榜单」选择带单员，或粘贴主页链接后查询仓位。公开查询无需密钥。退出 CopyDesk 不会停止 OKX 官方跟单。",
+     "Click Load Traders or paste a trader link, then select Get Positions. Public data needs no key. Quitting CopyDesk does not stop copying on OKX."),
+    ("okx-activity", "操作播报", "Activity",
+     "公开播报按带单员的开仓和平仓时间排列，可能延迟。查看自己的执行价格和时间请切到「账户成交」。",
+     "Events follow the trader’s public entry and exit times and may arrive late. Open Account Fills for your own execution times and prices."),
+    ("okx-history", "历史平仓", "Closed",
+     "这里显示带单员最近最多 100 笔公开平仓。核对方向、开平仓价和时间。个人收益请查看「跟单盈亏」。",
+     "Check prices, direction and exit times for up to 100 public closes by this trader. See Copy P&L for your own results."),
+    ("okx-pnl", "跟单盈亏", "Copy P&L",
+     "示例数据。填写 OKX 凭证后，在「跟单盈亏」点「刷新账户数据」。筛选带单员查看小计。「账户成交」还包含手动交易。",
+     "Sample data. Enter credentials in Account Check, then refresh Copy P&L. Filter by trader for subtotals. Account Fills includes manual trades."),
+    ("okx-fills", "账户成交", "Fills",
+     "按合约筛选最近 3 天最多 100 笔永续成交。时间精确到毫秒，手续费单列。包含手动交易，无法按带单员归属。",
+     "Filter up to 100 perpetual fills from the last 3 days. Local times show milliseconds. Fees are separate. Manual trades are included and trader attribution is unavailable."),
+    ("okx-settings", "OKX 跟单", "OKX settings",
+     "核对状态后可载入现有设置。倍数 0.5 表示订单价值的一半，单笔止盈止损按百分数填写。总额度不保证最大亏损。",
+     "Check status to load current settings. A multiplier of 0.5 means half the order value. Enter targets and stops as percentages. The budget does not cap losses."),
+)
+
+IMAGES = tuple(stem + suffix for stem, *_ in PAGES for suffix in (".png", "-en.png"))
+
+
+def guide_index(okx_index=None):
+    stem = OKX_STEMS[okx_index] if okx_index is not None else "binance-setup"
+    return next(i for i, page in enumerate(PAGES) if page[0] == stem)
+
+
+if __name__ == "__main__":
+    for filename in IMAGES:
+        print("docs/" + filename)
