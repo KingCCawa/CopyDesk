@@ -31,6 +31,10 @@ def smoke():
                 app.processEvents()
                 if ui.market_stack.currentWidget() is not page or ui.following:
                     raise RuntimeError("exchange switch failed")
+            for index in (3, 4, 5, 0):
+                ui.okx_page.navigation.items[index].click()
+                if ui.okx_page.pages.currentIndex() != index or ui.okx_page.busy:
+                    raise RuntimeError("report navigation triggered a request or failed")
             form = ui.okx_page.form
             form.mode.setCurrentIndex(1)
             if form.presets.isHidden() or not form.fixed.isHidden() or ui.okx_page.start.isEnabled():

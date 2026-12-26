@@ -27,6 +27,9 @@ PAGES = (
     ("binance-multiplier",
      "币安跟单倍数放大等比仓位。图中资金 100 USDT，5 倍跟单在 2 倍杠杆下预计需要 225 USDT。实际下单会缩量或跳过。",
      "Binance scales the proportional target. Here, 5× copying at 2× leverage needs an estimated 225 USDT against 100 USDT of capital. Entries are reduced or skipped."),
+    ("okx-pnl",
+     "示例数据。填写 OKX 凭证后，在「跟单盈亏」点「刷新账户数据」。筛选带单员查看小计。「账户成交」还包含手动交易。",
+     "Sample data. Enter credentials in Account Check, then refresh Copy P&L. Filter by trader for subtotals. Account Fills includes manual trades."),
 )
 
 
@@ -72,6 +75,7 @@ class Guide(QDialog):
         self.tabs.addTab("OKX")
         self.tabs.addTab("")
         self.tabs.addTab("")
+        self.tabs.addTab("")
         self.tabs.setCurrentIndex(market)
         tools.addWidget(self.tabs)
         tools.addStretch()
@@ -114,6 +118,7 @@ class Guide(QDialog):
         self.english = language == "en"
         self.tabs.setTabText(2, self._text("OKX 跟单", "OKX settings"))
         self.tabs.setTabText(3, self._text("币安倍数", "Binance sizing"))
+        self.tabs.setTabText(4, self._text("跟单盈亏", "Copy P&L"))
         self.title.setText(self._text("离线使用指南", "Offline guide"))
         self.folder_btn.setText(self._text("打开数据目录", "Data folder"))
         self.copy.setText(self._text("复制版本信息", "Copy system info"))

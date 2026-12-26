@@ -161,6 +161,7 @@ class SettingsMixin:
         self.multiplier_box.setAccessibleName(t("跟单倍数"))
         hint = t("倍数放大等比目标仓位，不自动提高杠杆。")
         preview = None
+        lev = 0
         try:
             lev = int(self.edit_leverage.text().strip())
             if self._comparison and self._account_matches() and 1 <= lev <= 125:
@@ -172,6 +173,7 @@ class SettingsMixin:
         if preview:
             gross, margin = preview
             hint = f"{t('目标总敞口')} {gross:.2f}×\n{t('预计保证金')} {margin:,.2f} USDT"
+            hint += f"\n{t('各仓反向 1% 估亏')} {gross * self.rule.my_equity / 100:,.2f} USDT"
             warn = gross > lev
             if warn:
                 capacity = self.multiplier_box.currentData() * lev / gross
@@ -179,6 +181,9 @@ class SettingsMixin:
                 hint += "\n" + t("保证金不足时缩量或跳过。")
         if self.multiplier_box.currentData() > 1:
             hint += "\n" + t("仓位放大，盈亏也会放大。")
+        if lev >= 50:
+            warn = True
+            hint += "\n" + t("高杠杆下，逐仓初始保证金缓冲更小。")
         self.multiplier_hint.setText(hint)
         self.multiplier_hint.setProperty("state", "danger" if warn else "")
         repolish(self.multiplier_hint)

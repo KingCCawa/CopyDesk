@@ -22,6 +22,46 @@ _lang = "zh"
 
 # 精确整句/标签映射（优先匹配）。键是界面上的中文原文。
 TEXT: dict[str, str] = {
+    "只读查询完成，未更改跟单设置。": "Read complete. Copy settings unchanged.",
+    "我的账户": "My account",
+    "账户成交": "Account Fills",
+    "筛选昵称或带单员代码": "Filter by name or trader code",
+    "筛选合约": "Filter by contract",
+    "刷新账户数据": "Refresh account",
+    "累计跟单盈亏": "Total copy P&L",
+    "今日盈亏": "Today’s P&L",
+    "占用保证金": "Margin used",
+    "保证金": "Margin",
+    "币种": "Currency",
+    "开始跟单时间": "Copying since",
+    "带单员代码": "Trader code",
+    "当前账户没有正在跟随的带单员": "No active copy relationships on this account",
+    "成交时间": "Fill time",
+    "买卖": "Side",
+    "持仓方向": "Position",
+    "成交价": "Fill price",
+    "手续费": "Fee",
+    "订单号": "Order ID",
+    "最近 3 天没有返回永续合约成交": "No perpetual fills returned for the last 3 days",
+    "操作时间": "Event time",
+    "操作": "Action",
+    "本次查询没有公开开平仓记录": "No public entries or exits returned",
+    "查询失败，请重试": "Query failed. Refresh to retry.",
+    "先在「账户验证」填写凭证，再点击「刷新账户数据」": "Enter credentials in Account Check, then click Refresh account.",
+    "没有符合筛选条件的记录": "No matches",
+    "当前跟单关系 · 只读": "Active copies · Read only",
+    "全账户永续成交 · 只读": "All perpetual fills · Read only",
+    "仅统计筛选中的当前跟单。不同币种不合计，缺失值显示为 —。时间为本地时间。": "Totals cover visible active copies. Currencies stay separate. A dash means unavailable. Times are local.",
+    "带单员公开记录，可能延迟。按本地开平仓时间排列，不代表你的实际成交。": "Public trader events may be delayed. Times are local. See Account Fills for your executions.",
+    "最近 3 天最多 100 笔，含手动交易，无法按带单员归属。成交时间为本地时间，手续费单列。": "Up to 100 fills in 3 days, including manual trades. Trader attribution unavailable. Local execution times. Fees shown separately.",
+    "跟单关系异常，请在 OKX 核实": "Inconsistent copy data. Check OKX.",
+    "成交记录异常，请在 OKX 核实": "Inconsistent fills. Check OKX.",
+    "买入": "Buy",
+    "卖出": "Sell",
+    "净持仓": "Net",
+    "各仓反向 1% 估亏": "Est. loss if each leg moves 1% against you",
+    "高杠杆下，逐仓初始保证金缓冲更小。": "High leverage reduces the initial isolated margin buffer.",
+    "提高杠杆可能放大受保证金限制的实际仓位。": "Higher leverage may allow larger orders when margin was limiting size.",
     "30–900 秒，从原始订单时间起算。过期后不再新开或自动补差。已有挂单、平仓不受此限制。": "30–900 seconds from the original order. Expired entries and top-ups are skipped. Existing orders and exits are unaffected.",
     "交易员当前仓位": "Trader positions",
     "仅本地撮合，绑定 API 后可切换环境。": "Local fills only. Connect an account to change modes.",
@@ -764,6 +804,7 @@ LOG_PHRASES: list[tuple[str, str]] = sorted([
     (" 且不超过总额度", " and within budget."),
     ("单笔止盈不能超过 ", "Take profit cannot exceed "), ("单笔止损不能超过 ", "Stop loss cannot exceed "),
     ("币安跟单中", "Copying on Binance"),
+    ("更新于 ", "Updated "),
     ("公开查询", "Public data"),
     ("跟进结果", "Follow result"),
     ("仅撤单=", "cancel-only="),
@@ -907,7 +948,7 @@ def apply_widget(root: QWidget) -> None:
             for r in range(w.rowCount()):
                 for c in range(w.columnCount()):
                     item = w.item(r, c)
-                    if item is not None:
+                    if item is not None and not item.data(Qt.UserRole + 102):
                         _restore_or_translate(
                             item, "text", lambda it=item: it.text(),
                             lambda v, it=item: it.setText(v))

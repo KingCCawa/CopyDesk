@@ -11,20 +11,14 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout,
 import i18n
 from ui.navigation import Navigation
 from ui.table import DataTable
+from ui.okx_activity import Report, fmt
+from core.okx_activity import activity, fills, relationships
 from ui.okx_plan import CopyForm, describe, limit_summary
 from ui.widgets import ComboBox, card, label, repolish, scroll_host
 
 from network.okx import OkxClient, Credentials, OkxError
 from core.okx import (LeadMonitor, Plan, account_status, amendment, change_copy, lead_code,
                       number, one, ranked)
-
-
-def fmt(value):
-    if value is None:
-        return "—"
-    if value and abs(value) < 0.00000001:
-        return f"{value:.3E}"
-    return f"{value:,.8f}".rstrip("0").rstrip(".")
 
 
 def local_time(value):
@@ -101,7 +95,11 @@ class OkxPage(QWidget):
         self.completed.connect(self._finish, Qt.QueuedConnection)
         self.timer = QTimer(self)
         self.timer.setInterval(15000)
-        self.timer.timeout.connect(self.refresh)
+        self.timer.timeout.connect(self._public_tick)
+        self.account_timer = QTimer(self)
+        self.account_timer.setInterval(15000)
+        self.account_timer.timeout.connect(self._account_tick)
+        self._last_fills = None
         body = QHBoxLayout(self)
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
@@ -148,7 +146,9 @@ class OkxPage(QWidget):
         top.addWidget(self.auto)
         root.addWidget(self.controls)
         self.metrics = []
-        layout = QHBoxLayout()
+        self.market_metrics = QWidget()
+        layout = QHBoxLayout(self.market_metrics)
+        layout.setContentsMargins(0, 0, 0, 0)
         for heading in ("30 天胜率", "当前仓位", "信息不完整", "已平仓样本"):
             box, col = card(13)
             col.addWidget(label(heading, "caption"))
@@ -157,14 +157,27 @@ class OkxPage(QWidget):
             col.addWidget(metric)
             layout.addWidget(box, 1)
             self.metrics.append(metric)
-        root.addLayout(layout)
+        root.addWidget(self.market_metrics)
         self.current = table(False)
         self.history = table(True)
         self.pages.addTab(self.current, "当前带单")
         self.pages.addTab(self.history, "历史平仓")
         account_area, self.account = scroll_host()
         self.pages.addTab(account_area, "OKX 官方跟单")
-        self.navigation = Navigation(self.pages, symbols=("equity", "trades", "settings"))
+        self.pnl = Report("pnl")
+        self.feed = Report("activity")
+        self.fills = Report("fills")
+        self.private = {3: self.pnl, 5: self.fills}
+        self.pages.addTab(self.pnl, "跟单盈亏")
+        self.pages.addTab(self.feed, "操作播报")
+        self.pages.addTab(self.fills, "账户成交")
+        for report in self.private.values():
+            report.settings.clicked.connect(lambda: self.pages.setCurrentIndex(2))
+            report.refresh.clicked.connect(self.refresh)
+            report.auto.toggled.connect(self._account_toggle)
+        self.navigation = Navigation(
+            self.pages, symbols=("equity", "trades", "settings", "equity", "pulse", "orders"),
+            sections=(("公开查询", (0, 4, 1)), ("我的账户", (3, 5, 2))))
         body.addWidget(self.navigation)
         body.addWidget(work, 1)
         self.pages.currentChanged.connect(self._tab_changed)
@@ -247,7 +260,8 @@ class OkxPage(QWidget):
         if self.verified:
             _, settings, limits = self.verified
             self.limit_hint.setText(limit_summary(limits))
-            self.summary.setText(lead_code(self.code.text()) + "   ·   " + self.mode.currentText())
+            if self.pages.currentIndex() == 2:
+                self.summary.setText(lead_code(self.code.text()) + "   ·   " + self.mode.currentText())
             t = i18n.translate
             if settings:
                 self.state.setText(f"{t('跟单中')} · {t('总额度')} {settings.get('copyTotalAmt', '—')} USDT"
@@ -287,19 +301,28 @@ class OkxPage(QWidget):
         self.limit_hint.clear()
         self.state.setText("请先核对当前带单员的跟单状态")
 
+    def _clear_reports(self):
+        for report in self.private.values():
+            report.auto.setChecked(False)
+            report.reset()
+        self._last_fills = None
+
     def _credentials_changed(self):
+        self._clear_reports()
         if self._loaded is not None:
             self.form.clear()
         self._loaded = None
         self._invalidate()
 
     def _clear_credentials(self):
+        self._clear_reports()
         for field in self.tokens:
             field.clear()
         self._invalidate()
         self.status.setText("凭证已清空，交易所跟单关系未变更")
 
     def _environment(self, *_):
+        self._clear_reports()
         self._notice()
         self.summary.setText("切换环境后请重新验证")
         self.form.clear()
@@ -309,6 +332,7 @@ class OkxPage(QWidget):
         self._invalidate()
 
     def _new_code(self, *_):
+        self.feed.reset()
         self.auto.setChecked(False)
         self._invalidate()
         self.ranks.setCurrentIndex(0)
@@ -336,22 +360,63 @@ class OkxPage(QWidget):
         self.heading.setText(titles[index] if titles else self.pages.tabText(index))
         if i18n.get_language() == "en":
             i18n.apply_widget(self.heading)
-        if index == 2:
+        for report in self.private.values():
+            report.auto.setChecked(False)
+        if index in self.private or index == 2:
             self.auto.setChecked(False)
-        if not self.code.text().strip():
-            self.summary.setText(i18n.translate("请选择带单员并核对账户" if index == 2 else "浏览公开带单员，无需 API Key"))
-        self.auto.setEnabled(index != 2)
+        self.controls.setVisible(index not in self.private)
+        self.market_metrics.setVisible(index in (0, 1, 4))
+        self.auto.setEnabled(index in (0, 1, 4))
+        if index in self.private:
+            self.summary.setText(i18n.translate("当前跟单关系 · 只读" if index == 3 else "全账户永续成交 · 只读"))
+        elif index == 2:
+            self.summary.setText(i18n.translate("请选择带单员并核对账户"))
+            self.localize()
+        else:
+            self.summary.setText(self.code.text().strip() or i18n.translate("浏览公开带单员，无需 API Key"))
         self._notice()
 
     def _notice(self):
-        private = self.pages.currentIndex() == 2
-        live = private and self.mode.currentData() == "live"
+        index = self.pages.currentIndex()
+        live = index in (2, 3, 5) and self.mode.currentData() == "live"
         self.notice.setProperty("state", "danger" if live else "")
-        self.notice.setText(("实盘使用真实资金。" if live else "") +
-                            ("关闭窗口或停止币安跟单不会停止 OKX 官方跟单。币安风控不覆盖 OKX。"
-                             if private else "最近 100 条平仓记录，部分字段可能未公开。" if self.pages.currentIndex() == 1
-                             else "公开仓位可能隐藏或延迟。币数和名义金额仅换算标准 USDT 线性永续。"))
+        hints = {
+            0: "公开仓位可能隐藏或延迟。币数和名义金额仅换算标准 USDT 线性永续。",
+            1: "最近 100 条平仓记录，部分字段可能未公开。",
+            2: ("实盘使用真实资金。" if live else "") + "关闭窗口或停止币安跟单不会停止 OKX 官方跟单。币安风控不覆盖 OKX。",
+            3: "仅统计筛选中的当前跟单。不同币种不合计，缺失值显示为 —。时间为本地时间。",
+            4: "带单员公开记录，可能延迟。按本地开平仓时间排列，不代表你的实际成交。",
+            5: "最近 3 天最多 100 笔，含手动交易，无法按带单员归属。成交时间为本地时间，手续费单列。",
+        }
+        self.notice.setText(hints[index])
+        if i18n.get_language() == "en":
+            i18n.apply_widget(self.notice)
         repolish(self.notice)
+
+    def hideEvent(self, event):
+        for report in self.private.values():
+            report.auto.setChecked(False)
+        super().hideEvent(event)
+
+    def _public_tick(self):
+        if self.auto.isChecked() and self.pages.currentIndex() in (0, 1, 4):
+            self.refresh()
+
+    def _account_tick(self):
+        report = self.private.get(self.pages.currentIndex())
+        if report and report.auto.isChecked() and self.isVisible():
+            self.refresh()
+
+    def _account_toggle(self, on):
+        self.sender().setText("停止刷新" if on else "每 15 秒刷新")
+        if i18n.get_language() == "en":
+            i18n.apply_widget(self.sender())
+        self._last_fills = None
+        if on:
+            self.account_timer.start()
+            self._account_tick()
+        else:
+            self.account_timer.stop()
 
     def _toggle(self, on):
         self.auto.setText("停止刷新" if on else "每 15 秒刷新")
@@ -370,6 +435,9 @@ class OkxPage(QWidget):
         self._pending = (self._revision, time.monotonic())
         self.controls.setEnabled(False)
         self.account.setEnabled(False)
+        for report in self.private.values():
+            report.refresh.setEnabled(False)
+            report.auto.setEnabled(False)
         self.status.setText("正在请求 OKX…")
         def worker():
             try:
@@ -393,6 +461,16 @@ class OkxPage(QWidget):
 
     def refresh(self):
         if self.busy:
+            return
+        report = self.private.get(self.pages.currentIndex())
+        if report:
+            try:
+                creds = self._credentials()
+            except ValueError as exc:
+                report.auto.setChecked(False)
+                self.status.setText(i18n.translate(str(exc)))
+                return
+            self._run(report.kind, relationships if report is self.pnl else fills, creds)
             return
         try:
             code = lead_code(self.code.text())
@@ -488,12 +566,16 @@ class OkxPage(QWidget):
         self.busy = ""
         self.controls.setEnabled(True)
         self.account.setEnabled(True)
+        for report in self.private.values():
+            report.refresh.setEnabled(True)
+            report.auto.setEnabled(True)
         if job == "write":
+            self._clear_reports()
             self._write_cancel = None
             if revision != self._revision:
                 self.status.setText("输入已变化，请在原账户核实操作结果，切勿直接重试")
                 return
-        if job in ("snapshot", "check") and revision != self._revision:
+        if job in ("snapshot", "check", "pnl", "fills") and revision != self._revision:
             self.status.setText("输入已变化，已忽略上次查询结果")
             return
         if job == "check" and not error and time.monotonic() - started >= self.VERIFY_SECONDS:
@@ -501,7 +583,11 @@ class OkxPage(QWidget):
             self.status.setText("核对结果已过期，请重新核对")
             return
         if error:
-            if job == "snapshot":
+            if job in ("pnl", "fills"):
+                report = self.pnl if job == "pnl" else self.fills
+                report.auto.setChecked(False)
+                report.reset(failed=True)
+            if job == "snapshot" and self.pages.currentIndex() in (0, 1, 4):
                 self.summary.setText("查询失败 · 仍显示上次结果")
                 self._seen = None
             if job == "write":
@@ -509,7 +595,16 @@ class OkxPage(QWidget):
             self.status.setText(error)
             return
         self.status.setText("更新于 " + datetime.now().strftime("%H:%M:%S"))
-        if job == "ranks":
+        if job in ("pnl", "fills"):
+            report = self.pnl if job == "pnl" else self.fills
+            report.show_rows(data)
+            self.status.setText(i18n.translate("只读查询完成，未更改跟单设置。"))
+            if job == "fills" and report.auto.isChecked():
+                keys = {r.key for r in data}
+                if self._last_fills is not None and keys - self._last_fills and self.app:
+                    self.app._play_sound()
+                self._last_fills = keys
+        elif job == "ranks":
             self.ranks.clear()
             self.ranks.setProperty("_i18n_src_items", None)
             self.ranks.addItem("选择带单员")
@@ -524,12 +619,15 @@ class OkxPage(QWidget):
             partial = sum(not p.instrument or p.contracts is None or p.opened is None for p in current)
             rate = number(stats.get("winRatio"))
             win = "—" if rate is None else f"{rate:.1%}"
-            self.summary.setText(code + ("   ·   部分字段未公开" if partial else ""))
+            if self.pages.currentIndex() in (0, 1, 4):
+                self.summary.setText(code + ("   ·   部分字段未公开" if partial else ""))
             for field, text in zip(self.metrics, (win, str(len(current)), str(partial), str(len(history)))):
                 field.setText(text)
             self.current.setEmptyHint("本次查询没有返回当前仓位")
             self.history.setEmptyHint("本次查询没有返回已平仓记录")
-            keys = {(kind, row.ref) for kind, rows in (("open", current), ("closed", history)) for row in rows}
+            events = activity(current, history)
+            self.feed.show_rows(events)
+            keys = {e.key for e in events}
             if (self._seen is not None and keys - self._seen and self.timer.isActive()
                     and self.app is not None):
                 self.app._play_sound()

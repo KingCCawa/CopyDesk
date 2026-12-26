@@ -32,7 +32,7 @@ def verify_markets(ui, app):
             assert not ui.terminal.bar.isVisible() and not ui.parameter_panel.isVisible()
             assert page.navigation.width() == (66 if width < 1260 else 164)
             assert ui.tone_box.isVisible() and ui.width() == width
-            for index in (0, 2, 1):
+            for index in (0, 2, 3, 4, 5, 1):
                 page.navigation.items[index].click()
                 app.processEvents()
                 assert page.pages.currentIndex() == index
@@ -369,6 +369,11 @@ def verify_events(ui, app):
         render.assert_called_once()
         assert ui._snapshot_time == previous
     assert not ui._preflight_issue(ui._collect_config()), ui._preflight_issue(ui._collect_config())
+    previous_leverage = ui.edit_leverage.text()
+    ui.edit_leverage.setText("100")
+    assert ui.multiplier_hint.property("state") == "danger"
+    assert ui.multiplier_box.currentData() == 1
+    ui.edit_leverage.setText(previous_leverage)
     assert ui.multiplier_box.count() == 10 and ui._cfg["copy_multiplier"] == 1
     ui.multiplier_box.setCurrentIndex(9)
     assert ui._collect_config()["copy_multiplier"] == 10

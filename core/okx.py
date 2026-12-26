@@ -51,6 +51,8 @@ class Position:
     pnl: Decimal | None
     currency: str
     timestamp: str
+    open_time: str = ""
+    leverage: Decimal | None = None
 
     @property
     def notional(self):
@@ -78,7 +80,8 @@ def position(row, specs, history=False):
                     number(row.get("openAvgPx")), number(row.get("closeAvgPx" if history else "markPx")),
                     number(row.get("pnl" if history else "upl")),
                     row.get("ccy") or "",
-                    row.get("closeTime" if history else "openTime") or "")
+                    row.get("closeTime" if history else "openTime") or "",
+                    row.get("openTime") or "", number(row.get("lever")))
 
 
 def positions(client, code, history=False):

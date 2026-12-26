@@ -992,7 +992,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             return
         page = self.okx_page
         mode = ("OKX 实盘 · 真实资金" if page.mode.currentData() == "live" else "OKX 模拟环境"
-                ) if page.pages.currentIndex() == 2 else "公开查询"
+                ) if page.pages.currentIndex() in (2, 3, 5) else "公开查询"
         background = "币安跟单中" if self.following else "币安监控中" if self.running.is_set() else ""
         self.okx_header.setText("   ·   ".join(i18n.translate(t) for t in (mode, background) if t))
 
@@ -1326,6 +1326,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             self._sync_max_button()
 
     def _recolor(self):
+        for report in (self.okx_page.pnl, self.okx_page.feed, self.okx_page.fills):
+            report.render()
         self._render_fills()
         self._render_sim()
         self._draw_checks()

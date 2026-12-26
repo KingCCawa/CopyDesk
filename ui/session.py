@@ -63,6 +63,9 @@ class StartReview(QDialog):
             alert.setProperty("state", "danger")
             body.addWidget(alert)
         warnings = [t(warning)]
+        if int(float(cfg["leverage"])) >= 50:
+            warnings.append(t("高杠杆下，逐仓初始保证金缓冲更小。"))
+            warnings.append(t("提高杠杆可能放大受保证金限制的实际仓位。"))
         if app.engine.follow_history_positions:
             warnings.append(t("首次同步可能跟随有效期内的未平仓位。"))
         if app.engine.risk_locked or app.engine._liq_blocked:

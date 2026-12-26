@@ -128,7 +128,7 @@ class NavButton(QPushButton):
 
 
 class Navigation(QFrame):
-    def __init__(self, tabs, symbols=None):
+    def __init__(self, tabs, symbols=None, sections=None):
         super().__init__()
         self.setObjectName("navigation")
         layout = QVBoxLayout(self)
@@ -137,16 +137,16 @@ class Navigation(QFrame):
         self.items = [NavButton(tabs, i, glyph) for i, glyph in enumerate(symbols or
             ("equity", "pulse", "trades", "orders", "log", "guard", "settings"))]
         self.headings = []
-        for idx, button in enumerate(self.items):
-            if idx in (0, 4):
-                if idx:
-                    layout.addSpacing(12)
-                    layout.addWidget(hline())
-                    layout.addSpacing(12)
-                heading = label("交易" if idx == 0 else "管理", "groupTitle")
-                self.headings.append(heading)
-                layout.addWidget(heading)
-            layout.addWidget(button)
+        for title, indices in sections or (("交易", range(4)), ("管理", range(4, len(self.items)))):
+            if self.headings:
+                layout.addSpacing(12)
+                layout.addWidget(hline())
+                layout.addSpacing(12)
+            heading = label(title, "groupTitle")
+            self.headings.append(heading)
+            layout.addWidget(heading)
+            for idx in indices:
+                layout.addWidget(self.items[idx])
         layout.addStretch()
         tabs.currentChanged.connect(self.sync)
         self.sync(tabs.currentIndex())
