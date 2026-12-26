@@ -14,9 +14,11 @@ from vendor.chatdsn.binance import BinanceService
 class MultiplierTests(TestCase):
     def test_range_and_legacy_default(self):
         self.assertEqual(Rule().copy_multiplier, 1)
-        for value in range(1, 11):
+        for i in range(1, 101):
+            value = i / 10
             self.assertEqual(parse_multiplier(str(value)), value)
-        for value in (None, False, True, -1, 0, 1.5, "1e1", "nan", 11):
+            self.assertEqual(parse_multiplier(value), value)
+        for value in (None, False, True, -1, 0, 0.09, 1.55, "1e1", "nan", 10.1, 11):
             with self.assertRaises(ValueError):
                 parse_multiplier(value)
 
@@ -27,6 +29,31 @@ class MultiplierTests(TestCase):
                 result = target_position(150, 1.5, side, 1000, 1, .01, .001, rule)
                 self.assertEqual(result["target_qty"], .004)
                 self.assertEqual(result["ratio"], .15)
+
+    def test_tenths_are_exact_before_lot_rounding(self):
+        snapshot = dict(wallet=1000, totals={"BTCUSDT": dict(qty=.2, notional=10000)})
+        for i in range(1, 101):
+            for lev in (10, 100):
+                rule = Rule(leverage=lev, copy_multiplier=i/10)
+                result = target_position(10000, .2, "LONG", 1000, 100, .1, .001, rule)
+                self.assertEqual(result["target_qty"], i * 2 / 1000)
+                gross, margin = exposure_preview(snapshot, 100, i/10, lev)
+                self.assertAlmostEqual(gross, i)
+                self.assertAlmostEqual(margin, i * 100 / lev)
+        rule = Rule(copy_multiplier=0.1)
+        self.assertEqual(target_position(500, .01, "LONG", 1000, 100, .1, .001, rule)["target_qty"], 0)
+
+    def test_fractional_rebalance_and_close(self):
+        engine, broker = _make(False)
+        engine.rule.copy_multiplier = 0.4
+        engine.rule.rebalance = True
+        first = _fill("OPEN", "2026-12-01 12:00:00")
+        half = _fill("CLOSE", "2026-12-01 12:00:01", qty=.75)
+        engine.process([first])
+        engine.process([first])
+        self.assertAlmostEqual(broker.positions[first.symbol], .02)
+        engine.process([first, half])
+        self.assertAlmostEqual(broker.positions[first.symbol], .01)
 
     def test_preview_is_gross_not_net(self):
         data = dict(wallet=1000, totals={("BTCUSDT", "LONG"): dict(qty=2, notional=600),
@@ -135,6 +162,13 @@ class MultiplierTests(TestCase):
         plan = Plan("AbC0123456789XYZ", "BTC-USDT-SWAP", "10", "100", "20", mode="ratio_copy")
         self.assertEqual(plan.payload(limits)["copyRatio"], "10")
         self.assertEqual(replace(plan, amount="0.5").payload(limits)["copyRatio"], "0.5")
+        self.assertEqual(replace(plan, amount="0.1").payload(limits)["copyRatio"], "0.1")
+        legacy = replace(plan, amount="0.05")
+        self.assertEqual(legacy.payload(limits, existing=True)["copyRatio"], "0.05")
+        with self.assertRaises(ValueError):
+            legacy.payload(limits)
+        with self.assertRaises(ValueError):
+            replace(plan, amount="0.1").payload(dict(limits, minCopyRatio="0.2"))
         with self.assertRaises(ValueError):
             replace(plan, amount="10.1").payload(limits)
         with self.assertRaises(ValueError):

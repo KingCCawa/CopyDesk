@@ -91,10 +91,10 @@ def fit_entry(engine, symbol, qty, price, positions, *, market=False):
     room = max(0.0, room)
     fit = floor_step(min(qty, maximum, room * leverage / cost_price), step)
     if fit < minimum or fit * (mark if market else price) < min_value:
-        engine.log.warning("%s 跟单 %d× · 杠杆 %g× · 剩余保证金 %.4f USDT，数量或名义不足，跳过",
+        engine.log.warning("%s 跟单 %g× · 杠杆 %g× · 剩余保证金 %.4f USDT，数量或名义不足，跳过",
                            symbol, multiple, leverage, room)
         return 0.0
     if fit + step * 1e-8 < qty:
-        engine.log.warning("%s 跟单 %d× · 杠杆 %g× · 需 %.4f / 可用 %.4f USDT，按额度缩量 %g → %g",
+        engine.log.warning("%s 跟单 %g× · 杠杆 %g× · 需 %.4f / 可用 %.4f USDT，按额度缩量 %g → %g",
                            symbol, multiple, leverage, qty * cost_price / leverage, room, qty, fit)
     return fit

@@ -63,6 +63,8 @@ class StartReview(QDialog):
             alert.setProperty("state", "danger")
             body.addWidget(alert)
         warnings = [t(warning)]
+        if cfg["copy_multiplier"] < 1:
+            warnings.append(t("缩小倍数不会自动撤单或缩减已有仓位。"))
         if int(float(cfg["leverage"])) >= 50:
             warnings.append(t("高杠杆下，逐仓初始保证金缓冲更小。"))
             warnings.append(t("提高杠杆可能放大受保证金限制的实际仓位。"))

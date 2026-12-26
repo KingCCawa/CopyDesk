@@ -140,6 +140,20 @@ class ComboBox(QComboBox):
         painter.end()
 
 
+class MultiplierBox(ComboBox):
+    """Scroll the surrounding settings page without accidentally changing size."""
+    def __init__(self):
+        super().__init__()
+        self.setProperty("keepNativeLanguage", True)
+        self.setMaxVisibleItems(12)
+
+    def wheelEvent(self, event):
+        if self.view().isVisible():
+            super().wheelEvent(event)
+        else:
+            event.ignore()
+
+
 class WinButton(QPushButton):
     """标题栏的最小化 / 最大化 / 关闭。
 

@@ -2,7 +2,8 @@
 from decimal import Decimal
 from PySide6.QtWidgets import QGridLayout, QLineEdit, QWidget
 from core.okx import Plan
-from ui.widgets import ComboBox, label
+from ui.widgets import ComboBox, MultiplierBox, label
+from core.sizing import COPY_MULTIPLIERS
 import i18n
 
 MODES = {"fixed_amount": "固定金额", "ratio_copy": "按倍数跟单"}
@@ -44,14 +45,14 @@ class CopyForm(QWidget):
 
         self.mode = choice("跟单方式", MODES)
         self.fixed, self.fixed_label = edit("每单金额", "USDT")
-        self.presets = ComboBox()
+        self.presets = MultiplierBox()
         self.presets.setEditable(True)
         self.presets.setInsertPolicy(ComboBox.NoInsert)
         self.presets.setCompleter(None)
-        self.presets.addItems([str(i) for i in range(1, 11)])
+        self.presets.addItems([str(i) for i in COPY_MULTIPLIERS])
         self.presets.setCurrentIndex(-1)
         self.ratio = self.presets.lineEdit()
-        self.ratio.setPlaceholderText("×")
+        self.ratio.setPlaceholderText("0.1–10×")
         self.ratio_label = add("每单倍数", self.presets)
         self.margin = choice("保证金模式", MARGINS)
         self.scope = choice("合约范围", SCOPES)
@@ -79,7 +80,7 @@ class CopyForm(QWidget):
             field.setVisible(active)
         hints = []
         if not fixed:
-            hints.append("按订单价值计算，0.5 表示一半。上限 10×，受 OKX 限制，杠杆由交易所管理。")
+            hints.append("按订单价值计算，0.5 表示一半。范围 0.1–10×，受 OKX 限制，杠杆由交易所管理。")
         if self.margin.currentData() != "isolated":
             hints.append("可能使用全仓保证金。")
         if not custom:
@@ -141,13 +142,17 @@ def limit_summary(limits):
 
     def show(key, *, pct=False):
         value = number(limits.get(key))
+        if key == "minCopyRatio" and value is not None:
+            value = max(value, Decimal("0.1"))
         if key == "maxCopyRatio" and value is not None:
             value = min(value, Decimal("10"))
         return "—" if value is None else format((value * (100 if pct else 1)).normalize(), "f")
 
     t = i18n.translate
+    low, high = show("minCopyRatio"), show("maxCopyRatio")
+    interval = f"{low}–{high}×" if "—" not in (low, high) and Decimal(low) <= Decimal(high) else "—"
     return (f"{t('每单金额')}   {show('minCopyAmt')}–{show('maxCopyAmt')} USDT\n"
-            f"{t('每单倍数')}   {show('minCopyRatio')}–{show('maxCopyRatio')}×\n"
+            f"{t('每单倍数')}   {interval}\n"
             f"{t('总额度')}   ≤ {show('maxCopyTotalAmt')} USDT\n"
             f"{t('单笔止盈')} ≤ {show('maxTpRatio', pct=True)}%  ·  "
             f"{t('单笔止损')} ≤ {show('maxSlRatio', pct=True)}%")

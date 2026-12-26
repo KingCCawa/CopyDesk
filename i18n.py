@@ -22,6 +22,10 @@ _lang = "zh"
 
 # 精确整句/标签映射（优先匹配）。键是界面上的中文原文。
 TEXT: dict[str, str] = {
+    "跟单倍数须为 0.1–10×，步长 0.1×。": "Choose 0.1–10× in steps of 0.1×.",
+    "缩小目标仓位。低于最小下单量时跳过。": "Smaller target. Orders below the minimum are skipped.",
+    "缩小倍数不会自动撤单或缩减已有仓位。": "Lowering the multiplier leaves pending orders and existing positions in place.",
+    "OKX 当前限额不支持 0.1–10× 跟单。": "Current OKX limits do not support the 0.1–10× range.",
     "只读查询完成，未更改跟单设置。": "Read complete. Copy settings unchanged.",
     "我的账户": "My account",
     "账户成交": "Account Fills",
@@ -338,7 +342,7 @@ TEXT: dict[str, str] = {
     "输入完整带单员代码确认操作": "Enter the full trader code to confirm",
     "由交易所执行，退出软件后仍会继续跟单。": "OKX continues copying after you quit the app.",
     "停止跟单。已有仓位将保留，必须手动管理和平仓。": "Stop copying. You must manage and close existing positions manually.",
-    "按订单价值计算，0.5 表示一半。上限 10×，受 OKX 限制，杠杆由交易所管理。": "0.5 copies half the order value. Maximum 10×, subject to OKX limits. OKX manages leverage.",
+    "按订单价值计算，0.5 表示一半。范围 0.1–10×，受 OKX 限制，杠杆由交易所管理。": "0.5 copies half the order value. Range 0.1–10×, subject to OKX limits. OKX manages leverage.",
     "可能使用全仓保证金。": "Cross margin may be used.",
     "合约随带单员自动增减，不受手填列表限制。": "Contracts will change with the trader. Your custom list does not apply.",
     "触发后将市价平仓，可能有滑点。": "Market exits can incur slippage.",

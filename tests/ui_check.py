@@ -85,7 +85,7 @@ def verify_language(ui, app):
     mode = ui.mode_box.currentData(), ui.okx_page.mode.currentData()
     with TemporaryDirectory() as folder:
         path = Path(folder) / "gui-config.json"
-        before = {"language": "zh", "portfolio_id": "1111111111111111", "keep": 7}
+        before = {"language": "zh", "portfolio_id": "1111111111111111", "keep": 7, "copy_multiplier": 0.3}
         path.write_text(json.dumps(before), encoding="utf8")
         with patch.object(module, "CONFIG_FILE", path), patch.object(ui, "_config_writable", True):
             ui.resize(980, 600)
@@ -100,6 +100,7 @@ def verify_language(ui, app):
             assert json.loads(path.read_text()) == dict(before, language="en")
             assert ui.edit_pid.text() == "2222222222222222"
             assert ui._load_config()["language"] == "en"
+            assert ui._load_config()["copy_multiplier"] == 0.3
             ui.binance_button.click()
             ui._binance_tab(6)
             ui.settings_pages.setCurrentIndex(3)
@@ -374,11 +375,12 @@ def verify_events(ui, app):
     assert ui.multiplier_hint.property("state") == "danger"
     assert ui.multiplier_box.currentData() == 1
     ui.edit_leverage.setText(previous_leverage)
-    assert ui.multiplier_box.count() == 10 and ui._cfg["copy_multiplier"] == 1
+    assert ui.multiplier_box.count() == 100 and ui._cfg["copy_multiplier"] == 1
+    for index, factor in ((0, 0.1), (4, 0.5), (14, 1.5), (99, 10)):
+        ui.multiplier_box.setCurrentIndex(index)
+        assert ui._collect_config()["copy_multiplier"] == factor
+        assert ui._preflight_issue(ui._collect_config())
     ui.multiplier_box.setCurrentIndex(9)
-    assert ui._collect_config()["copy_multiplier"] == 10
-    assert ui._preflight_issue(ui._collect_config())
-    ui.multiplier_box.setCurrentIndex(0)
     with patch.object(ui, "_confirm_start", return_value=False) as confirm:
         ui.toggle_follow()
         confirm.assert_called_once()

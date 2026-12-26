@@ -202,7 +202,10 @@ class Plan:
         if self.mode == "ratio_copy":
             lower, upper = (positive(limits.get(k)) for k in ("minCopyRatio", "maxCopyRatio"))
             if not existing:
+                lower = max(lower, Decimal("0.1"))
                 upper = min(upper, Decimal("10"))
+                if lower > upper:
+                    raise ValueError("OKX 当前限额不支持 0.1–10× 跟单。")
             if not lower <= size <= upper:
                 raise ValueError(f"跟单倍数须为 {lower}–{upper}×")
             payload["copyRatio"] = self.amount

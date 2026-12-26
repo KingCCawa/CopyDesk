@@ -2,13 +2,16 @@ from decimal import Decimal
 from math import isfinite
 from feed import Rule, entry_limit_price
 
-_MULTIPLIERS = tuple(str(i) for i in range(1, 11))
+COPY_MULTIPLIERS = tuple(i // 10 if i % 10 == 0 else i / 10 for i in range(1, 101))
+_BY_TEXT = {str(value): value for value in COPY_MULTIPLIERS}
+_BY_TEXT.update({f"{i}.0": i for i in range(1, 11)})
 
 
 def parse_multiplier(value):
-    if str(value) not in _MULTIPLIERS:
-        raise ValueError("跟单倍数必须为 1 到 10 的整数")
-    return int(value)
+    try:
+        return _BY_TEXT[str(value)]
+    except KeyError:
+        raise ValueError("跟单倍数须为 0.1–10×，步长 0.1×。") from None
 
 
 def entry_step(broker, symbol):
@@ -69,7 +72,7 @@ def target_position(notional: float, qty: float, side: str, wallet: float,
     multiple = parse_multiplier(getattr(rule, "copy_multiplier", 1))
     target_qty = 0.0
     if all(isfinite(v) and v > 0 for v in (wallet, equity, qty, step)):
-        units = (Decimal(str(qty)) * Decimal(str(equity)) * multiple
+        units = (Decimal(str(qty)) * Decimal(str(equity)) * Decimal(str(multiple))
                  / Decimal(str(wallet)))
         target_qty = floor_step(units, step)
     target_notional = target_qty * limit

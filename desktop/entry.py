@@ -39,6 +39,12 @@ def smoke():
             form.mode.setCurrentIndex(1)
             if form.presets.isHidden() or not form.fixed.isHidden() or ui.okx_page.start.isEnabled():
                 raise RuntimeError("OKX setup did not switch safely")
+            if ui.multiplier_box.currentData() != 1 or form.presets.count() != 100:
+                raise RuntimeError("copy multiplier defaults or presets unavailable")
+            ui.multiplier_box.setCurrentIndex(0)
+            form.presets.setCurrentIndex(0)
+            if ui.multiplier_box.currentData() != 0.1 or form.ratio.text() != "0.1":
+                raise RuntimeError("fractional copy sizing unavailable")
             ui.help_btn.click()
             app.processEvents()
             for expected in ("en", "zh"):

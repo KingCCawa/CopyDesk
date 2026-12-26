@@ -11,9 +11,9 @@ from PySide6.QtWidgets import QVBoxLayout
 from PySide6.QtWidgets import QWidget
 from feed import EXAMPLE_PORTFOLIO_ID
 import i18n
-from core.sizing import exposure_preview
+from core.sizing import COPY_MULTIPLIERS, exposure_preview
 from ui.network_panel import NetworkPanel
-from ui.widgets import ComboBox
+from ui.widgets import ComboBox, MultiplierBox
 from ui.widgets import MODES
 from ui.widgets import MODE_SHORT
 from ui.widgets import MODE_TEXT
@@ -98,10 +98,10 @@ class SettingsMixin:
         bl.addSpacing(18)
         bl.addWidget(label("跟单倍数", "caption"))
         bl.addSpacing(7)
-        self.multiplier_box = ComboBox()
-        for value in range(1, 11):
+        self.multiplier_box = MultiplierBox()
+        for value in COPY_MULTIPLIERS:
             self.multiplier_box.addItem(f"{value}×", value)
-        self.multiplier_box.setCurrentIndex(self.cfg["copy_multiplier"] - 1)
+        self.multiplier_box.setCurrentIndex(COPY_MULTIPLIERS.index(self.cfg["copy_multiplier"]))
         self.multiplier_box.setAccessibleName("跟单倍数")
         self._combos["copy_multiplier"] = self.multiplier_box
         bl.addWidget(self.multiplier_box)
@@ -181,6 +181,8 @@ class SettingsMixin:
                 hint += "\n" + t("保证金不足时缩量或跳过。")
         if self.multiplier_box.currentData() > 1:
             hint += "\n" + t("仓位放大，盈亏也会放大。")
+        elif self.multiplier_box.currentData() < 1:
+            hint += "\n" + t("缩小目标仓位。低于最小下单量时跳过。")
         if lev >= 50:
             warn = True
             hint += "\n" + t("高杠杆下，逐仓初始保证金缓冲更小。")

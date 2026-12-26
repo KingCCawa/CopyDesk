@@ -756,6 +756,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
     def _refresh_lead_name(self) -> None:
         """启动或换人后主动拉一次 detail，立刻显示名字，不等 30 秒轮询。"""
         self.lead_title.setText(self._lead_display())
+        if not self._net_allowed or self._offline:
+            return
 
         def worker():
             pid = str(self.cfg.get("portfolio_id") or "")
