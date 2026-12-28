@@ -4,17 +4,245 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CopyDesk · 币安与 OKX 桌面跟单工作台</title>
-<meta name="description" content="CopyDesk is an open-source desktop workspace for Binance Futures and OKX. 无需登录，在线体验多交易员模拟跟单对比。支持 Windows、macOS、Linux。">
-<meta property="og:title" content="CopyDesk · Compare traders before you copy">
-<meta property="og:description" content="用相同的虚拟本金比较交易员。交互演示使用虚构数据，无需账户。">
+<meta name="description" content="CopyDesk is an open-source desktop workspace for Binance Futures and OKX. 查看实盘跟单分享图示例，核对仓位与成交。支持 Windows、macOS、Linux。">
+<meta property="og:title" content="CopyDesk · 实盘跟单分享图 / Live copy report">
+<meta property="og:description" content="币安实盘跟单净值分享图。示例数据，仅展示版式。">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://raw.githubusercontent.com/KingCCawa/CopyDesk/gh-pages/preview.png?v=2">
+<meta property="og:image" content="https://kingccawa.github.io/CopyDesk/live.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="720">
+<meta property="og:image:alt" content="CopyDesk · 实盘跟单海报模板，示例数据 / Live copy template with illustrative data">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kingccawa.github.io/CopyDesk/live-en.png">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=2">
+<style>
+:root{--bg:#faf9f6;--ink:#1a1d23;--soft:#60656e;--line:#deddd7;--accent:#946223;--panel:#fff;--glow:#eaddc7;color-scheme:light}
+:root.dark{--bg:#111316;--ink:#f5f4f0;--soft:#b5b9c1;--line:#34373d;--accent:#eac486;--panel:#1a1d22;--glow:#423528;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+body:before{content:"";position:absolute;inset:0 0 auto;height:820px;background:radial-gradient(ellipse at 73% 48%,var(--glow),transparent 66%);opacity:.92;z-index:-1}
+h1,h2,h3,p{margin:0}
+a,button{color:inherit;cursor:pointer;text-decoration:none;transition:opacity .18s,transform .18s,background .18s}
+button{border:0;background:none;font:inherit;padding:0}
+button:hover,a:hover{opacity:.78}
+button:active,.heroBtns a:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #698fda;outline-offset:3px}
+.wrap{width:min(1180px,92%);margin:auto}
+nav,nav>*,.heroBtns,.heroBtns a,.bar,.row,.bar h2,.funds,.cost,.trader,footer,.platforms>div{display:flex;align-items:center}
+nav{height:78px;justify-content:space-between;font-size:14px}
+.brand{gap:10px;font-size:22px;font-weight:720;letter-spacing:-.6px}
+.links{gap:36px;color:var(--soft)}
+.actions{gap:17px}
+#theme,.github,.release{display:inline-flex;align-items:center;justify-content:center}
+.github,.release,.alt{border:1px solid var(--line);background:var(--panel)}
+.github{border-radius:12px;gap:7px;padding:7px 15px;font-weight:600}
+.intro{display:grid;grid-template-columns:38% 59%;align-items:center;gap:3%;padding:64px 0 75px}
+.release{padding:4px 13px;letter-spacing:.04em;font-size:12px;color:var(--soft);border-radius:24px}
+.release span{background:#269673;width:7px;height:7px;border-radius:50%;margin-right:9px}
+h1{font-size:clamp(54px,6.3vw,84px);letter-spacing:-.057em;line-height:1.12;margin:23px 0 18px}
+em{display:block;font-style:normal;color:var(--accent)}
+:lang(en) h1{font-size:clamp(38px,4.65vw,62px);padding:0}
+
+.pitch p,#get p{color:var(--soft);font-size:17px;line-height:1.78;margin:0 auto;max-width:620px}
+.heroBtns{gap:13px;justify-content:flex-start;margin-top:25px}
+.heroBtns a{font-weight:600;gap:9px;padding:12px 23px;border-radius:14px}
+.primary{background:var(--ink);color:var(--bg);box-shadow:0 5px 10px #0001}
+#demo{background:linear-gradient(118deg,#21242a,#15181e 65%);color:#f5f5fa;border-radius:21px;padding:0 30px 24px;border:1px solid #373941;box-shadow:0 28px 55px -23px #15172255,0 3px 7px #0002,inset 0 1px #ffffff14;font-variant-numeric:tabular-nums;scroll-margin-top:95px;color-scheme:dark}
+.bar{gap:14px;padding:19px 0;border-bottom:1px solid #ffffff18}
+.bar h2{font-size:19px;gap:12px}
+.bar i{width:24px;height:24px;background:url(mark.svg) center/cover}
+.bar small{color:#e9ca92;background:#dfbf8514;padding:3px 9px;border-radius:6px}
+.period{margin-left:auto;padding:3px;background:#101216;border-radius:10px;display:flex}
+.period button{font-size:13px;min-width:60px;padding:5px;color:#adb1bb;border-radius:8px}
+.period [aria-pressed=true]{background:#363941;color:white}
+.terminal{display:grid;grid-template-columns:29% 1fr;margin-top:24px;gap:30px}
+aside{border-right:1px solid #ffffff18;padding-right:28px}
+.row,.funds{justify-content:space-between;font-size:13px;color:#b7bbc5;gap:8px}
+#traders{margin:14px 0 20px;display:grid;gap:8px}
+.trader{gap:11px;text-align:left;padding:12px 10px;border-radius:12px;background:#ffffff06;width:100%;border:1px solid #ffffff0c;font-weight:600}
+.trader svg{flex:none}
+.trader strong{margin-left:auto;color:var(--tint)}
+.trader[aria-pressed=true]{border-color:var(--tint);background:#ffffff10}
+.trader:hover{background:#ffffff0d}
+#compare{display:block;width:100%;margin-bottom:12px;padding:6px;border:1px solid #ffffff29;border-radius:10px;color:#c9cbd1;font-size:13px}
+#compare[aria-pressed=true]{color:#f3c984;background:#f3c98410;border-color:#f3c98477}
+#compare:before{content:"＋  "}
+#compare[aria-pressed=true]:before{content:"✓  "}
+.funds select{font:inherit;border:1px solid #454850;background:#262931;border-radius:8px;padding:6px;color:white}
+.cost{gap:5px;cursor:pointer;accent-color:#ebc78d}
+#plot{position:relative;height:230px;touch-action:pan-y}
+#chart{width:100%;height:100%;cursor:crosshair;display:block;overflow:visible}
+#tip{pointer-events:none;position:absolute;top:18px;background:#101216f5;color:#fff;border:1px solid #454850;border-radius:10px;padding:9px 14px;font-size:12px;line-height:1.85;white-space:pre}
+.hint{font-size:12px}
+.hint button{color:#efce97}
+.caption{text-align:center;margin:23px 0;color:var(--soft);font-size:13px}
+#features,#get{text-align:center;padding:80px 0 0}
+.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.14em;font-size:12px}
+h2{font-size:clamp(28px,4vw,42px);letter-spacing:-.035em}
+.featureGrid,.platforms{display:grid;gap:20px;margin:30px auto;text-align:left;grid-template-columns:1fr 1fr}
+.featureGrid section,.platforms>div{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:30px}
+h3{font-size:23px}
+.featureGrid p{color:var(--soft);margin:9px 0 15px}
+.featureGrid a,#get a{color:var(--accent);font-weight:600;font-size:14px}
+.pair,.single{display:flex;gap:3%;margin-top:25px;align-items:start}
+.pair img,.single img{width:48.5%;border-radius:9px;box-shadow:0 6px 16px #0002}
+.single img{width:100%}
+.platforms{grid-template-columns:repeat(3,1fr)}
+.platforms>div{gap:12px;flex-wrap:wrap}
+.platforms b{width:100%;font-size:21px}
+.platforms .current{border-color:var(--accent)}
+#get .notice{font-size:13px;margin:24px auto 65px;max-width:740px}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;gap:22px;font-size:14px}
+footer button{margin-left:auto}
+#faq{display:grid;grid-template-columns:40% 1fr;gap:24px;margin:65px 0;padding-top:35px;border-top:1px solid var(--line)}
+#faq h2{font-size:clamp(25px,3vw,36px);margin:6px 0 16px}
+#faq a{color:var(--accent);font-size:14px}
+#faq details{border-bottom:1px solid var(--line)}
+#faq summary{list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center;padding:16px 0;cursor:pointer;font-weight:600;font-size:17px}
+#faq summary::-webkit-details-marker{display:none}
+#faq summary:after{content:"+";color:var(--accent);font-size:22px;font-weight:400}
+#faq [open] summary:after{content:"−"}
+#faq p{color:var(--soft);margin:0 24px 22px 0;line-height:1.8}
+@media(max-width:760px){#faq{grid-template-columns:1fr;margin:38px 0;gap:10px}#faq summary{font-size:15px}}
+/* Product tour */
+header{position:sticky;top:0;z-index:5;background:var(--bg);background:color-mix(in srgb,var(--bg) 87%,transparent);backdrop-filter:blur(18px);border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+nav{height:70px}
+main>section,.demoHeading{scroll-margin-top:80px}
+.pitch .systems{font-size:13px;letter-spacing:.04em;margin-top:15px;color:var(--soft)}
+.pitch p{max-width:400px;margin-left:0}
+.showcase{min-width:0;position:relative;text-align:center}
+.showcase:before{content:"";position:absolute;inset:-12% -5%;z-index:-1;background-image:radial-gradient(var(--accent) .8px,transparent 1px);background-size:18px 18px;mask-image:radial-gradient(ellipse,#000 40%,transparent 73%);opacity:.22}
+.screen{box-shadow:0 36px 64px -25px #1c192352,0 4px 12px #18171a1c,inset 0 1px 0 #fff7;border-radius:20px;padding:7px;border:1px solid #9087764d;background:#a2947c28;position:relative}
+#expand{display:block;width:100%;position:relative;cursor:zoom-in;overflow:hidden;border-radius:13px;background:#151619}
+#expand:hover{opacity:1}
+#product[src^="live"]+svg{display:none}
+#zoom .step{position:fixed;top:50%;width:42px;height:52px;border-radius:12px;color:#fff;background:#18191ceb;border:1px solid #ffffff40;font-size:26px}
+#backScreen{left:10px}#nextScreen{right:10px}
+#expand svg{position:absolute;bottom:14px;right:14px;width:36px;height:36px;padding:8px;background:#16171adc;color:white;border-radius:10px;border:1px solid #ffffff30}
+#original{color:var(--accent);font-size:13px}
+#product{display:block;width:100%;aspect-ratio:5/3;height:auto;object-fit:contain}
+.gallery{position:relative;display:inline-flex;margin:24px auto 9px;gap:3px;border:1px solid var(--line);border-radius:24px;padding:4px;background:var(--panel)}
+.gallery button{touch-action:manipulation;padding:6px 17px;border-radius:22px;font-size:14px;color:var(--soft)}
+.gallery button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#screenNote{font-size:13px;color:var(--soft);min-height:24px}
+#zoom{border:0;max-width:97vw;max-height:95vh;padding:0;background:#18191c;border-radius:15px;overflow:auto}
+#zoom::backdrop{background:#090b10da;backdrop-filter:blur(8px)}
+#zoom img{display:block;max-height:93vh;max-width:96vw}
+#dismiss{font-size:28px;position:fixed;right:18px;top:14px;width:43px;height:43px;background:#202228;color:white;border:1px solid #ffffff45;border-radius:50%;line-height:1}
+/* Interactive portfolio ledger */
+.demoHeading{display:flex;align-items:end;justify-content:space-between;gap:26px;margin:0 auto 25px;padding-top:34px;border-top:1px solid var(--line)}
+.demoHeading p{font-size:15px;max-width:360px;color:var(--soft);padding-bottom:6px}
+.demoHeading h2{margin-top:6px;font-size:clamp(27px,3.1vw,40px);line-height:1.35}
+#ledger{border-top:1px solid #ffffff1c;margin-top:24px;padding-top:20px}
+.ledgerBar,.pager,.limit,.result{display:flex;align-items:center;gap:14px}
+.ledgerBar h3{font-size:18px}
+.ledgerBar select,.pager button:not(#worst){border:1px solid #42444d;background:#272930;color:#f6f7fa;border-radius:9px;padding:6px 10px;font:inherit;font-size:13px}
+#csv,#worst{color:#eccb92;font-size:13px}
+#csv{margin-left:auto}
+#worst{margin-right:auto}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin:18px auto;background:#ffffff06;border:1px solid #ffffff10;border-radius:13px;padding:17px 0}
+.stats>div{padding-left:20px;border-left:1px solid #ffffff14;display:grid;gap:4px}
+.stats>div:first-child{border:0}
+.stats span,.pager{color:#b1b6c0;font-size:13px}
+.stats b{font-size:23px;letter-spacing:-.025em}
+#theme .sun,.dark #theme svg:not(.sun){display:none}
+.dark #theme .sun{display:block}
+#selection{font-size:14px;color:#eccb92;margin:12px}
+#transactions tr{cursor:pointer}
+#transactions button{color:#eccb92}
+.tableWrap{overflow:auto}
+table{min-width:695px;border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-size:14px}
+td,th{border-bottom:1px solid #ffffff12;padding:10px 12px}
+th{color:#aeb3bf;font-size:12px;font-weight:500}
+th:nth-child(-n+3),td:nth-child(-n+3){text-align:left}
+tbody tr.selected{background:#d6b27529}tbody tr:hover{background:#ffffff0a}
+.up{color:#7fd6bc}.down{color:#ff9696}
+.pager{justify-content:end;margin-top:16px;gap:12px}
+.pager button:disabled{cursor:default;opacity:.35}
+#page{font-size:13px;font-variant-numeric:tabular-nums}
+#sizing{padding-top:62px}
+.calc{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;padding:28px;background:var(--panel);border:1px solid var(--line);border-radius:22px}
+.inputs{padding:6px 12px;display:grid;align-content:center;gap:21px}
+.inputPair{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.inputs label{color:var(--soft);font-size:14px;min-width:0}
+.inputPair label{display:flex;flex-direction:column;justify-content:end;gap:7px}
+.calc input[type=number],.calc select{background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:10px 12px;border-radius:10px;font:inherit;font-size:16px;width:100%;min-width:0}
+.calc .limit select{width:100px}
+.slider{display:grid;grid-template-columns:auto 65px;align-items:center;gap:9px}
+.slider output{color:var(--accent);font-size:18px;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}
+.slider input{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent);cursor:pointer}
+.limit,.result{justify-content:space-between}
+.answer{min-width:0;border-radius:16px;background:linear-gradient(125deg,#2b2a2a,#15171c 70%);padding:32px;color:#cecfd5;font-size:14px;font-variant-numeric:tabular-nums}
+.answer strong{display:block;font-size:clamp(25px,3vw,44px);color:#edcb91;margin:4px 0 15px;letter-spacing:-.035em;overflow-wrap:anywhere}
+.result{padding:8px 0;border-top:1px solid #ffffff1c}
+.result b{color:#fbfaf7;font-size:16px;overflow-wrap:anywhere;text-align:right}
+.meter{height:5px;background:#ffffff18;border-radius:5px;overflow:hidden;margin-top:8px}
+#used{height:100%;background:#e9c489}
+#calcnote{font-size:13px;min-height:43px;margin:15px 0 12px;color:#cecfd5}
+#calcnote.warn{color:#ffb099}
+#calcReset{font-size:13px;color:#edcb91}
+@media(max-width:1080px){
+.heroBtns a{padding:11px 15px;font-size:14px}
+.intro{grid-template-columns:40% 57%}
+.calc{gap:20px;padding:19px}.answer{padding:26px}.inputs{padding:0 6px}
+.links{gap:19px}}
+@media(max-width:910px){
+.intro{display:block;text-align:center;padding:45px 0}
+.pitch p{margin:auto;max-width:530px}
+.pitch h1{font-size:clamp(38px,7.5vw,64px);padding-left:.7em}
+.pitch em{display:inline}
+:lang(en) .pitch em{display:block;margin:0}
+:lang(en) .pitch h1{padding:0;font-size:clamp(38px,6vw,55px)}
+.showcase{margin:35px auto 0;max-width:680px}
+.heroBtns{justify-content:center}
+.calc{grid-template-columns:1fr}.inputs{padding:8px}.demoHeading{display:block}.demoHeading p{margin-top:9px;max-width:100%}
+.links{display:none}}
+@media(max-width:760px){
+header{position:relative}.gallery button{padding:6px 12px;font-size:13px}
+.gallery{margin-top:19px}#screenNote{font-size:12px}
+.stats{grid-template-columns:repeat(2,1fr);gap:14px 0;padding:12px 0}.stats>div{padding-left:12px}.stats>div:nth-child(3){border:0}
+.stats span{font-size:11px}.stats b{font-size:19px}
+.ledgerBar{gap:9px}.ledgerBar h3{font-size:15px}.ledgerBar select{font-size:12px;padding:6px}
+#sizing{padding-top:21px}.calc{padding:13px}.answer{padding:18px}.result{font-size:13px}
+#expand svg{width:29px;height:29px;padding:6px;bottom:6px;right:6px}
+#zoom img{min-width:920px;max-height:none}
+.screen{padding:4px;border-radius:13px}#expand{border-radius:10px}
+.demoHeading{padding-top:23px;margin-bottom:14px}
+input,select{max-width:100%}.inputPair{gap:8px}.inputs label{font-size:13px}
+.ledgerBar #csv,#worst{font-size:12px}
+.pager{gap:7px}
+#ledger{margin-top:16px;padding-top:16px}
+.showcase:before{inset:-7% -3%}
+.pitch h1{font-size:clamp(34px,9.4vw,52px)}
+:lang(en) .pitch h1{font-size:clamp(36px,10.9vw,52px)}
+#zoom{width:98vw}
+}
+@media(max-width:940px){
+.links{gap:16px}.terminal{grid-template-columns:235px 1fr;gap:18px}
+#demo{padding:0 20px 18px}aside{padding-right:16px}.funds{flex-wrap:wrap}
+.row{font-size:12px}.trader{font-size:14px}.platforms>div{padding:18px}}
+@media(max-width:760px){
+:lang(en) em{display:block;margin:0}:lang(en) h1{font-size:clamp(31px,9.5vw,46px)}
+.links{display:none}.terminal{display:block;margin-top:14px}aside{padding:0;border:0}aside .row{display:none}
+#traders{display:flex;gap:6px;margin:10px 0 13px}
+.trader{flex-direction:column;gap:3px;font-size:13px;padding:8px 0}
+.trader svg{width:22px;height:22px}.trader strong{margin:auto}
+.funds{margin-bottom:20px}.bar{gap:8px;padding:14px 0}.bar h2{font-size:16px}.bar i{display:none}
+.bar small{font-size:11px;padding:3px 5px}.period button{min-width:38px;font-size:12px}
+.featureGrid,.platforms{grid-template-columns:1fr}.featureGrid section{padding:20px}
+.intro{padding:26px 0 35px}.pitch p{font-size:15px}.heroBtns a{padding:11px 14px;font-size:14px}
+.brand{font-size:18px;gap:6px}.brand img{width:29px;height:29px}.github{padding:5px 9px}
+.actions{gap:12px}nav{height:66px}
+#features,#get{padding-top:42px}#plot{height:205px}footer{font-size:12px;gap:10px}
+#demo{padding:0 13px 14px}.cost{gap:2px}.row span{flex:1}.hint{font-size:11px}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}.heroBtns a:hover{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none}}
+
+</style>
 <link rel="canonical" href="https://kingccawa.github.io/CopyDesk/">
 <meta name="theme-color" content="#121419">
-<script src="model.js?v=2" defer></script>
-<script src="app.js?v=2" defer></script>
+
+
 </head>
 <body>
 <header><nav class="wrap">
@@ -30,8 +258,8 @@
 <section class="intro">
 <div class="pitch">
 <a class="release" href="https://github.com/KingCCawa/CopyDesk/releases/latest"><span></span><b data-en="Free & open source">免费开源</b> &nbsp; / &nbsp; MIT &nbsp; ↗</a>
-<h1><span data-en="Compare first.">先模拟，</span><em data-en="Copy later.">再跟单。</em></h1>
-<p data-en="A desktop workspace for Binance Futures and OKX. Compare paper portfolios, inspect every fill and check your position size.">币安与 OKX 桌面跟单工作台。用相同的虚拟本金比较交易员，查清每一笔成交，再核对仓位。</p>
+<h1><span data-en="Review fills.">看成交，</span><em data-en="Track risk.">查回撤。</em></h1>
+<p data-en="A desktop workspace for Binance Futures and OKX. Review fills and share your live equity curve without revealing account balances.">币安与 OKX 桌面跟单工作台。核对每笔成交，追踪净值变化，分享实盘跟单曲线时隐藏账户金额。</p>
 <div class="heroBtns">
 <a class="primary" id="download" href="#get"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-en="Download CopyDesk">下载 CopyDesk</span></a>
 <a href="#demo" class="alt"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 3v17h17M7 15l5-6 3 2 6-7"/></svg><span data-en="Try the demo">在线体验</span></a>
@@ -40,17 +268,20 @@
 </div>
 <div class="showcase">
  <div class="screen">
-  <button id="expand" aria-label="放大预览"><img id="product" width="1440" height="926" fetchpriority="high" src="paper.png" alt="CopyDesk">
+  <button id="expand" aria-label="放大预览"><img id="product" width="1200" height="720" fetchpriority="high" src="live.png" alt="CopyDesk">
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
  </div>
  <div class="gallery" role="group" aria-label="CopyDesk">
-  <button data-screen="paper" aria-pressed="true" data-en="Paper copy">模拟跟单</button>
+  <button data-screen="live" aria-pressed="true" data-en="Live poster">实盘分享图</button>
   <button data-screen="gaps" data-en="Missed entries">漏单分析</button>
   <button data-screen="okx" data-en="OKX positions">OKX 仓位</button>
  </div>
- <p id="screenNote" aria-live="polite"></p>
+ <p id="screenNote" aria-live="polite">实盘跟单分享图 · 示例数据 · 源码版</p>
+ <a id="original" href="live.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
 </div>
-<dialog id="zoom"><button id="dismiss" aria-label="关闭">×</button><img alt="CopyDesk"></dialog>
+<dialog id="zoom"><button id="dismiss" aria-label="关闭">×</button><img alt="CopyDesk">
+ <button class="step" id="backScreen" aria-label="上一张">‹</button>
+ <button class="step" id="nextScreen" aria-label="下一张">›</button></dialog>
 </section>
 <div class="demoHeading">
  <div><div class="eyebrow">01 &nbsp; / &nbsp; PAPER COPY</div>
@@ -65,7 +296,8 @@
 <div class="terminal">
 <aside>
 <div class="row"><span data-en="Traders">交易员</span><span data-en="Return">收益率</span></div>
-<div id="traders"></div>
+<div id="traders" role="group" aria-label="Traders"></div>
+<button id="compare" aria-pressed="true" data-en="Compare all">对比全部</button>
 <label class="funds"><span data-en="Starting balance each">每人初始本金</span><select id="funds"><option value="1000">1,000 USDT</option><option value="5000">5,000 USDT</option><option value="10000">10,000 USDT</option></select></label>
 </aside>
 <article>
@@ -73,7 +305,7 @@
 <div id="plot" tabindex="0" role="group" aria-label="Balance comparison">
 <svg id="chart" role="img" aria-label="USDT"></svg><div id="tip" hidden></div>
 </div>
-<div class="row hint"><span data-en="Click the chart to find a trade. Use ← → to inspect each day.">点图表定位成交，按 ← → 逐日查看。</span><button id="reset" data-en="Reset">重置</button></div>
+<div class="row hint"><span data-en="Select a trader to review. Click the chart to locate a trade.">点交易员切换复盘，点图表查看当天成交。</span><button id="reset" data-en="Reset">重置</button></div>
 </article>
 </div>
 <section id="ledger">
@@ -180,4 +412,337 @@
 </section>
 </main>
 <footer class="wrap"><strong>CopyDesk</strong><a href="https://github.com/KingCCawa/CopyDesk/blob/main/LICENSE">MIT</a><a href="https://github.com/KingCCawa/CopyDesk/issues" data-en="Report an issue ↗">反馈问题 ↗</a><button id="share" data-en="Copy link">复制链接</button></footer>
+<script>
+/* Deterministic examples. No market, account, or network inputs. */
+"use strict";
+const DemoModel = (() => {
+  function portfolio(index, days, initial, withFees) {
+    const balances = [initial], trades = [];
+    let peak = initial, drawdown = 0, trough = null, wins = 0, totalFees = 0;
+    const amount = initial * [.8, .3, 1.2][index];
+    const base = [64000, 3100, 148][index];
+    const symbol = ["BTCUSDT", "ETHUSDT", "SOLUSDT"][index];
+    for (let d = 91 - days; d <= 90; ++d) {
+      const day = d - 90 + days;
+      const delta = [.0048, .0026, -.0005][index] + [.016, .009, .023][index] *
+        (Math.sin(d*.83+index*2) + .9*Math.sin(2.4*d+2*index) + .52*Math.cos(d*.31+index));
+      const sign = (d + index) % 3 ? 1 : -1;
+      const entry = base * (1 + .045*Math.sin(d*.4 + index));
+      const quantity = amount / entry;
+      const exit = entry + sign * initial * delta / quantity;
+      const fee = withFees ? (entry + exit) * quantity * .0005 : 0;
+      const pnl = sign * (exit - entry) * quantity - fee;
+      const balance = balances[balances.length-1] + pnl;
+      peak = Math.max(peak, balance);
+      const decline = (peak - balance) / peak;
+      if (decline > drawdown) {
+        drawdown = decline;
+        trough = day;
+      }
+      totalFees += fee;
+      if (pnl > 0) ++wins;
+      balances.push(balance);
+      trades.push({day, symbol, side:sign === 1 ? "Long" : "Short", entry, exit, quantity, fee, pnl, balance});
+    }
+    return {balances, trades, drawdown, trough, winRate:wins/days, totalFees, pnl:balances[balances.length-1]-initial};
+  }
+
+  function sizing(balance, share, multiplier, requested, limit) {
+    const leverage = Math.min(requested, limit);
+    const target = balance * share / 100 * multiplier;
+    const margin = target / leverage;
+    return {target, leverage, margin, shortfall:Math.max(0, margin - balance)};
+  }
+  return {portfolio, sizing};
+})();
+if (typeof module !== "undefined") module.exports = DemoModel;
+
+</script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const all = s => [...document.querySelectorAll(s)];
+const traders = [
+  ["Solstice", "#f3c984", "M5 18L12 5l7 13zm5-3h4"],
+  ["Harbor", "#7fd6bc", "M4 10q4-5 8 0t8 0M4 15q4-5 8 0t8 0"],
+  ["Orbit", "#97baff", "M12 5a7 7 0 1 0 7 7M6 18 18 6m-5 0h5v5"]
+];
+let days = 30, compareAll = true, english = false, cursor = null;
+const fmt = n => n.toLocaleString("en-US",{maximumFractionDigits:2,minimumFractionDigits:2});
+const people = $("#traders"), plot = $("#plot"), tip = $("#tip");
+traders.forEach(([name,color,path],i) => {
+  const button = document.createElement("button");
+  button.className = "trader";
+  button.style.setProperty("--tint",color);
+  button.innerHTML = `<svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">
+  <circle cx="12" cy="12" r="12" fill="${color}" fill-opacity=".12"/>
+  <path d="${path}" stroke="${color}" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.6"/></svg>${name}<strong></strong>`;
+  button.onclick = () => {
+    $("#inspect").value=String(i);
+    compareAll=false;
+    selectTrader();
+  };
+  people.append(button);
+});
+let page=0, pinned=null, portfolios;
+const pageSize=4;
+const selected=()=>portfolios[+$("#inspect").value];
+function refresh(){
+  portfolios=traders.map((_,i)=>DemoModel.portfolio(i,days,+$("#funds").value,$("#cost").checked));
+  selectTrader();
+}
+function selectTrader(){
+  $("#compare").setAttribute("aria-pressed",compareAll);
+  page=0;
+  pinned=cursor=null;
+  review();
+  draw();
+}
+function draw() {
+  const w=plot.clientWidth, h=plot.clientHeight;
+  const current=Number($("#inspect").value);
+  const active=traders.map((_,i)=>compareAll||i===current);
+  const rows=portfolios.map(p=>p.balances), show=rows.filter((r,i)=>active[i]).flat();
+  const low=Math.min(...show), high=Math.max(...show), dy=(high-low)*1.16;
+  const x=d=>d*(w-65)/days, y=v=>18+(high+(high-low)*.08-v)/dy*(h-48);
+  const chart=$("#chart");
+  chart.setAttribute("viewBox",[0,0,w,h].join(" "));
+  let svg="";
+  for (let k=0;k<5;k++) {
+    const v=high+(high-low)*.08-k*dy/4, a=y(v);
+    svg += `<path d="M0 ${a}H${w-65}" stroke="#ffffff18" stroke-dasharray="3 4"/>
+      <text x="${w}" y="${a+4}" text-anchor="end" fill="#adb1bb" font-size="11">${Math.round(v).toLocaleString('en-US')}</text>`;
+  }
+  for(let k=0;k<=4;k++){
+    const d=Math.round(days*k/4);
+    svg+=`<text x="${x(d)}" y="${h-8}" text-anchor="${k?'middle':'start'}" fill="#adb1bb" font-size="11">D${d}</text>`;
+  }
+  rows.forEach((row,i)=>{
+    const button=people.children[i], value=(row[row.length-1]/row[0]-1)*100;
+    button.setAttribute("aria-pressed",i===current);
+    button.querySelector("strong").textContent=(value>=0?"+":"")+value.toFixed(2)+"%";
+    if(!active[i]) return;
+    const color=traders[i][1];
+    const path=row.map((v,d)=>[x(d),y(v)].join(",")).join(" L");
+    svg+=`<path d="M${path}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${x(days)}" cy="${y(row[row.length-1])}" r="3.6" fill="${color}"/>`;
+  });
+  const day=cursor??pinned;
+  tip.hidden=day===null;
+  if(!tip.hidden){
+    const xx=x(day);
+    svg+=`<path d="M${xx} 10V${h-26}" stroke="#fff8" stroke-dasharray="3 3"/>`;
+    tip.textContent="D"+day+"  ·  USDT"+rows.map((r,i)=>active[i]?"\n"+traders[i][0]+"   "+fmt(r[day]):"").join("");
+    tip.style.left=Math.max(0,xx>w/2?xx-tip.offsetWidth-10:xx+10)+"px";
+  }
+  chart.innerHTML=svg;
+  all("[data-days]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.days===days));
+}
+function range(n){ days=n; refresh(); }
+all("[data-days]").forEach(b=>b.onclick=()=>range(+b.dataset.days));
+$("#funds").onchange=$("#cost").onchange=refresh;
+$("#reset").onclick=()=>{ compareAll=true; $("#inspect").value="0"; $("#cost").checked=false; $("#funds").value="1000"; range(30); };
+plot.onpointerdown=plot.onpointermove=e=>{
+  cursor=Math.max(0,Math.min(days,Math.round(days*(e.clientX-plot.getBoundingClientRect().left)/(plot.clientWidth-65))));
+  draw();
+};
+plot.onblur=plot.onpointerleave=()=>{cursor=null;draw();};
+plot.onkeydown=e=>{
+  if (e.key==="Escape") {cursor=pinned=null; review();}
+  else if(["ArrowLeft","ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    cursor=Math.min(days,Math.max(0,(cursor??pinned??(e.key==="ArrowRight"?-1:days+1))+(e.key==="ArrowRight"?1:-1)));
+  } else return;
+  draw();
+};
+if(window.ResizeObserver) new ResizeObserver(draw).observe(plot);
+else window.addEventListener("resize",draw);
+function review(){
+  const {trades,pnl,winRate,drawdown,totalFees,trough}=selected();
+  $("#profit").textContent=(pnl>0?"+":"")+fmt(pnl);
+  $("#profit").className=pnl<0?"down":"up";
+  $("#drawdown").textContent=fmt(100*drawdown)+"%";
+  $("#wins").textContent=fmt(100*winRate)+"%";
+  $("#fees").textContent=fmt(totalFees);
+  $("#worst").disabled=trough===null;
+  const summary=$("#selection");
+  summary.hidden=pinned===null;
+  if(!summary.hidden){
+    const label=pinned===trough?(english?"Max drawdown":"最大回撤低点"):(english?"Balance":"余额");
+    summary.textContent=`${label} · D${pinned} · ${fmt(selected().balances[pinned])} USDT`;
+  }
+  $("#prev").disabled=page===0;
+  $("#next").disabled=(page+1)*pageSize>=days;
+  $("#page").textContent=(page+1)+" / "+Math.ceil(days/pageSize);
+  const end=days-page*pageSize;
+  $("#transactions").innerHTML=trades.slice(Math.max(0,end-pageSize),end).reverse().map(t=>{
+    const side=english?t.side:(t.side==="Long"?"多":"空");
+    return `<tr class="${pinned===t.day?"selected":""}">
+      <td><button data-day="${t.day}">D${t.day}</button></td><td>${t.symbol}</td>
+      <td class="${t.side==="Long"?"up":"down"}">${side}</td>
+      <td>${fmt(t.entry)}</td><td>${fmt(t.exit)}</td><td>${fmt(t.fee)}</td>
+      <td class="${t.pnl<0?"down":"up"}">${fmt(t.pnl)}</td><td>${fmt(t.balance)}</td></tr>`;
+  }).join("");
+}
+function locate(day){
+  pinned=day;
+  cursor=null;
+  if(day) page=Math.floor((days-day)/pageSize);
+  review();
+  draw();
+}
+$("#transactions").onclick=e=>{
+  const row=e.target.closest("tr");
+  if(!row) return;
+  const day=+row.querySelector("button").dataset.day;
+  locate(day===pinned?null:day);
+  if(!e.detail) $('[data-day="'+day+'"]').focus({preventScroll:true});
+};
+$("#inspect").onchange=()=>{compareAll=false;selectTrader();};
+$("#compare").onclick=()=>{compareAll=!compareAll;selectTrader();};
+$("#worst").onclick=()=>locate(selected().trough);
+$("#prev").onclick=()=>{--page;locate(null);};
+$("#next").onclick=()=>{++page;locate(null);};
+plot.onclick=()=>{if(cursor!==null) locate(cursor===pinned?null:cursor);};
+$("#csv").onclick=()=>{
+  const name=traders[+$("#inspect").value][0];
+  const header=english?"Day,Symbol,Side,Entry,Exit,Quantity,Fees,Net P&L,Balance":"日期,合约,方向,开仓价,平仓价,数量,手续费,净盈亏,余额";
+  const lines=selected().trades.map(t=>[
+    t.day,t.symbol,english?t.side:(t.side==="Long"?"多":"空"),
+    ...[t.entry,t.exit,t.quantity,t.fee,t.pnl,t.balance].map(n=>n.toFixed(10))
+  ].join(","));
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob(["\uFEFF",[header,...lines].join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  link.download=`CopyDesk-demo-${name}-${days}D.csv`;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+
+let screenName="live";
+const captions={
+  live:["实盘跟单分享图 · 源码版","Live copy poster · Source build"],
+  gaps:["查看哪些入场信号没有成交","Review entries that did not fill"],
+  okx:["核对 OKX 持仓与保证金","Check OKX positions and margin"]
+};
+function showScreen(){
+  const note=captions[screenName][+english];
+  const url=screenName+(english?"-en":"")+".png";
+  $("#original").href=url;
+  $("#product").src=url;
+  $("#product").alt="CopyDesk · "+note;
+  if($("#zoom").open) updateZoom();
+  $("#screenNote").textContent=(english?"Sample data · ":"示例数据 · ")+note;
+  all("[data-screen]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.screen===screenName));
+}
+const tabs=all("[data-screen]");
+for (const [i,button] of tabs.entries()){
+  button.onclick=()=>{screenName=button.dataset.screen;showScreen();};
+  button.onkeydown=e=>{
+    if(!["ArrowLeft","ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    const next=tabs[(i+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length];
+    next.focus();
+    next.click();
+  };
+}
+$("#product").onerror=()=>{
+  $("#screenNote").textContent=english?"Image unavailable. Open the full image below.":"加载失败，请点下方原图链接。";
+};
+function updateZoom(){
+  $("#zoom img").src=$("#product").src;
+  $("#zoom img").alt=$("#product").alt;
+  $("#zoom").scrollTo(0,0);
+}
+function moveZoom(step){
+  const index=tabs.findIndex(tab=>tab.dataset.screen===screenName);
+  tabs[(index+step+tabs.length)%tabs.length].click();
+}
+$("#backScreen").onclick=()=>moveZoom(-1);
+$("#nextScreen").onclick=()=>moveZoom(1);
+$("#zoom").onkeydown=e=>{
+  if(e.key!=="ArrowRight" && e.key!=="ArrowLeft") return;
+  e.preventDefault();
+  moveZoom(e.key==="ArrowRight"?1:-1);
+};
+$("#expand").onclick=()=>{
+  updateZoom();
+  if($("#zoom").showModal) $("#zoom").showModal();
+  else $("#original").click();
+};
+$("#dismiss").onclick=()=>$("#zoom").close();
+$("#zoom").onclick=e=>{if(e.target===$("#zoom")) $("#zoom").close();};
+function calculate(){
+  const balance=$("#balance").valueAsNumber;
+  const mult=+$("#mult").value, lev=+$("#lev").value;
+  $("#multVal").textContent=mult.toFixed(1)+"×";
+  $("#levVal").textContent=lev+"×";
+  if(!Number.isFinite(balance) || !$("#balance").validity.valid){
+    for(const id of ["#target","#margin","#applied"]) $(id).textContent="—";
+    $("#used").style.width="0";
+    $("#calcnote").classList.add("warn");
+    $("#calcnote").textContent=english?"Enter 1 to 1,000,000,000 USDT.":"请输入 1 至 1,000,000,000 USDT。";
+    return;
+  }
+  const {target,leverage,margin,shortfall}=DemoModel.sizing(balance,parseFloat($("#weight").value),mult,lev,parseInt($("#cap").value,10));
+  $("#target").textContent=fmt(target);
+  $("#margin").textContent=fmt(margin)+" USDT";
+  $("#applied").textContent=leverage+"×";
+  $("#used").style.width=Math.min(100,margin/balance*100)+"%";
+  const note=[];
+  $("#calcnote").classList.toggle("warn",shortfall>0);
+  if(lev>leverage) note.push(english?`Capped at ${leverage}× for this example. `:`按示例上限 ${leverage}× 试算。`);
+  if(shortfall>0) note.push(english?`Margin exceeds balance by ${fmt(shortfall)} USDT.`:`保证金比本金多 ${fmt(shortfall)} USDT，无法覆盖。`);
+  else note.push(english?`Margin uses ${fmt(margin/balance*100)}% of your balance.`:`预计占用本金的 ${fmt(margin/balance*100)}%。`);
+  $("#calcnote").textContent=note.join("");
+}
+$(".inputs").oninput=calculate;
+$("#calcReset").onclick=()=>{
+  all(".inputs input").forEach(el=>el.value=el.defaultValue);
+  all(".inputs select").forEach(el=>el.selectedIndex=[...el.options].findIndex(o=>o.defaultSelected));
+  calculate();
+};
+function localizeControls(){
+  for(const [id,zh,en] of [
+    ["backScreen","上一张","Previous image"],["nextScreen","下一张","Next image"],
+    ["expand","放大预览","Expand preview"],["dismiss","关闭","Close"],
+    ["inspect","选择复盘对象","Review trader"],["plot","余额对比","Balance comparison"],
+    ["prev","上一页","Previous page"],["next","下一页","Next page"]
+  ]) $("#"+id).setAttribute("aria-label",english?en:zh);
+}
+function language(en){
+  english=en;
+  document.documentElement.lang=en?"en":"zh-CN";
+  document.title=en?"CopyDesk · Binance and OKX desktop copy trading":"CopyDesk · 币安与 OKX 桌面跟单工作台";
+  all("[data-en]").forEach(el=>{
+    el.dataset.zh ??= el.innerHTML;
+    if(en) el.textContent=el.dataset.en;
+    else el.innerHTML=el.dataset.zh;
+  });
+  $("#language").textContent=en?"中文":"EN";
+  $("#language").setAttribute("aria-label",en?"中文":"English");
+  $("#theme").setAttribute("aria-label",en?"Toggle theme":"切换主题");
+  all(".guide").forEach(a=>a.href=a.href.replace(/GUIDE(?:\.zh-CN)?\.md/,en?"GUIDE.md":"GUIDE.zh-CN.md"));
+  all("#features img").forEach(img=>img.src=img.getAttribute("src").replace(/(-en)?\.png$/,en?"-en.png":".png"));
+  localizeControls();
+  showScreen();
+  calculate();
+  review();
+  draw();
+}
+$("#language").onclick=()=>language(!english);
+$("#theme").onclick=()=>document.documentElement.classList.toggle("dark");
+$("#share").onclick=async()=>{
+  const url=location.protocol==="file:"?"https://github.com/KingCCawa/CopyDesk":location.href.split("#")[0];
+  try{
+    await navigator.clipboard.writeText(url);
+    $("#share").textContent=english?"Copied":"已复制";
+    setTimeout(()=>$("#share").textContent=english?"Copy link":"复制链接",1600);
+  } catch { window.prompt(english?"Copy link":"复制链接",url); }
+};
+const os=/Win/.test(navigator.platform)?"Windows":/Mac/.test(navigator.platform)?"macOS":/Linux.*(x86_64|amd64)/.test(navigator.platform)?"Linux":null;
+if(os) $('[data-os="'+os+'"]').classList.add("current");
+refresh();
+language(!navigator.language.toLowerCase().startsWith("zh"));
+
+</script>
 </body></html>
