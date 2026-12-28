@@ -114,23 +114,3 @@ jobs:
           gh release download v1.0.0 --dir downloaded
           (cd downloaded && sha256sum --check ../release/SHA256SUMS.txt)
           cmp release/SHA256SUMS.txt downloaded/SHA256SUMS.txt
-      - name: Retire the six pre-1.0 releases after verifying all v1.0.0 downloads
-        if: github.event.head_commit.message == 'Release CopyDesk v1.0.0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          repo="repos/$GITHUB_REPOSITORY/releases"
-          test "$(gh api "$repo/latest" --jq .tag_name)" = v1.0.0
-          # Only these known release IDs. Preserve tags, drafts and any newer releases.
-          while read -r id tag; do
-            test "$(gh api "$repo/$id" --jq 'select(.draft == false) | .tag_name')" = "$tag"
-            gh api --method DELETE "$repo/$id"
-          done <<'RELEASES'
-          497654905 v0.2.0
-          497672591 v0.3.0
-          497695346 v0.4.0
-          498001374 v0.5.1
-          498015805 v0.5.3
-          498261134 v0.5.4
-          RELEASES

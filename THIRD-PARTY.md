@@ -12,8 +12,8 @@
 | 新增 `_sync_server_time()`：用 `/fapi/v1/time` 校准本地时钟偏移 | `vendor/chatdsn/binance.py` | 本机与交易所差 31 秒，签名请求全部 `-1021` |
 | 新增 `_dual_side` 探测（单向 / 双向持仓） | `vendor/chatdsn/binance.py` | 双向账户下单必须带 `positionSide`，否则 `-4061` |
 | 入场由市价改限价（在 `better_executor.py` 里覆写） | `better_executor.py` | 市价单等于放弃价格优势 |
-| 默认杠杆/滑点参数按本项目口径调整 | `vendor/chatdsn/config.py`、`risk.py` | 与「等比复刻」口径一致 |
-| 移除 Telegram / 通知等本项目不需要的路径 | 多处 | 减少攻击面 |
+| 默认价格容差调整为 0 | `vendor/chatdsn/risk.py` | 仅接受更优的入场价 |
+| 仅保留交易执行、币安连接、资金与风险管理及其依赖 | `vendor/chatdsn/` | CopyDesk 使用自己的数据源、配置、跟单引擎与账本，不分发上游独立命令行和 Telegram 模块 |
 
 **分发注意**：MIT 要求保留版权声明与许可全文，`vendor/CHATDSN-LICENSE`
 必须随仓库一起分发。
