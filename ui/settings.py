@@ -51,7 +51,7 @@ class SettingsMixin:
         bl.addWidget(label("执行模式", "caption"))
         bl.addSpacing(7)
         self.mode_box = ComboBox()
-        self.mode_box.addItem("模拟盘", "dry-run")
+        self.mode_box.addItem(MODE_SHORT[self.cfg["mode"]], self.cfg["mode"])
         self.mode_box.currentIndexChanged.connect(lambda _: self._on_mode_change())
         self._combos["mode"] = self.mode_box
         bl.addWidget(self.mode_box)
@@ -59,6 +59,15 @@ class SettingsMixin:
         self._mode_help.setWordWrap(True)
         bl.addSpacing(7)
         bl.addWidget(self._mode_help)
+        self.paper_btn = QPushButton("打开模拟跟单")
+        self.paper_btn.setObjectName("textAction")
+        self.paper_btn.setCursor(Qt.PointingHandCursor)
+        self.paper_btn.clicked.connect(self._open_paper_copy)
+        bl.addWidget(self.paper_btn, 0, Qt.AlignLeft)
+        self.archive_btn = QPushButton("归档旧模拟挂单")
+        self.archive_btn.hide()
+        self.archive_btn.clicked.connect(self._confirm_old_archive)
+        bl.addWidget(self.archive_btn)
         bl.addSpacing(18)
         bl.addWidget(hline())
         bl.addSpacing(18)
@@ -199,37 +208,73 @@ class SettingsMixin:
         self.multiplier_hint.setProperty("state", "danger" if warn else "")
         repolish(self.multiplier_hint)
 
+    def _confirm_old_archive(self):
+        from PySide6.QtWidgets import QMessageBox
+        import sqlite3
+        t = i18n.translate
+        if self.running.is_set() or self.following or self.mode_box.currentData() != "watch":
+            return
+        if QMessageBox.question(self, t("归档旧模拟挂单"), t(
+                "将旧版模拟持仓和挂单归档到本地账本，并从当前列表移除。保留历史盈亏，不会向交易所发送请求。继续吗？"),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        success = False
+        if self.monitor.lock.acquire(blocking=False):
+            try:
+                if not self.running.is_set() and not self.following and self.mode_box.currentData() == "watch":
+                    success = self._archive_old_simulation()
+            except (ValueError, TypeError, KeyError, OSError, sqlite3.Error):
+                success = False
+            finally:
+                self.monitor.lock.release()
+        if not success:
+            self._explain("旧挂单暂时无法安全归档。请检查账本状态后重试。")
+            return
+        self.archive_btn.hide()
+        self._sync_pending_rows()
+        self.terminal.refresh(self)
+        self.statusBar().showMessage(t("旧模拟挂单已归档，历史盈亏已保留。"), 6000)
+
+    def _open_paper_copy(self):
+        self._binance_tab(0)
+        self.pnl_tabs.setCurrentIndex(3)
+
+    def _mode_choices(self):
+        return [(key, MODE_SHORT[key]) for key in (MODES if self._has_credentials() else ("watch",))]
+
     def _on_mode_change(self):
-        has = self._has_credentials()
-        values = list(MODES) if has else ["dry-run"]
+        choices = self._mode_choices()
         self.mode_box.blockSignals(True)
         current = self.mode_box.currentData()
         self.mode_box.clear()
-        for key in values:
-            self.mode_box.addItem({"dry-run": "模拟盘", "live": "实盘", "testnet": "测试网"}[key], key)
-        if current in values:
-            self.mode_box.setCurrentIndex(values.index(current))
-        else:
-            self.mode_box.setCurrentIndex(0)
+        for key, title in choices:
+            self.mode_box.addItem(title, key)
+        self.mode_box.setCurrentIndex(max(0, self.mode_box.findData(current)))
         self.mode_box.blockSignals(False)
         mode = self.mode_box.currentData()
-        tip = MODE_TEXT.get(mode, "")
-        if not has:
-            tip = "仅本地撮合，绑定 API 后可切换环境。"
-        i18n.set_text(self._mode_help, tip)
+        self.paper_btn.setVisible(mode == "watch")
+        i18n.set_text(self._mode_help, MODE_TEXT.get(mode, ""))
+        if self._cfg and self._cfg.get("mode") != mode and not self.running.is_set():
+            self._cfg = {}
+            self._snapshot_time = 0
+            self._comparison = self._public_replay = None
+            self._last_positions = []
+            self._last_fills = []
+            self._fills_rows = []
+            self._render_latency({})
+            self._render_fills()
+            self._render_pnl({"mode": mode})
+            self._render_lead_pos()
+            self._sync_pending_rows()
         if hasattr(self, "terminal") and hasattr(self, "engine"):
+            self.archive_btn.setVisible(mode == "watch" and self._has_old_simulation())
             self.terminal.refresh(self)
-        # 状态栏原本硬编码「未运行 · dry-run 本地模拟」，只有跑过一轮才会被
-        # 覆盖。切到 live 但还没运行时这里会一直显示 dry-run，看着像没生效。
+            self._set_poll_button(self.running.is_set())
         if hasattr(self, "status") and not self.running.is_set():
-            i18n.set_text(self.status,
-                f"未运行 · {mode} {MODE_SHORT.get(mode, '')}".strip())
-        # 口径要跟着模式立刻变：切到 live 还显示「模拟资金 1000」正是
-        # 之前那个老毛病。切换当下就重算一次，不等下一轮快照。
+            i18n.set_text(self.status, "未运行 · 公开监控" if mode == "watch" else
+                          f"未运行 · {mode} {MODE_SHORT.get(mode, '')}".strip())
         if hasattr(self, "_sim_rows"):
             self._refresh_sim()
-        # 手动操作按钮在 dry-run 下作用于模拟撮合，必须说清楚，
-        # 否则点「一键全平」会以为真平了交易所的仓。
         if hasattr(self, "_manual_hint"):
             i18n.set_text(self._manual_hint, "全平操作包括表内手动仓位。")
 
@@ -252,7 +297,7 @@ class SettingsMixin:
         self.probe_env.addItem("币安测试网", "testnet")
         self.probe_env.addItem("币安实盘", "live")
         last_live = self.cfg["mode"] == "live" or (
-            self.cfg["mode"] == "dry-run" and os.getenv("BINANCE_TESTNET", "").lower() == "false")
+            self.cfg["mode"] == "watch" and os.getenv("BINANCE_TESTNET", "").lower() == "false")
         self.probe_env.setCurrentIndex(1 if last_live else 0)
         env_row.addWidget(self.probe_env)
         env_row.addWidget(label("仅验证连接，不会启动跟单。", "help"), 1)
@@ -284,7 +329,7 @@ class SettingsMixin:
         wrap.addWidget(connect_btn)
         fl.addLayout(wrap)
         fl.addSpacing(12)
-        self.account_label = label("未连接。使用模拟盘时可跳过此项。", "caption")
+        self.account_label = label("公开监控和模拟跟单无需连接账户。", "caption")
         self.account_label.setWordWrap(True)
         fl.addWidget(self.account_label)
         fl.addSpacing(12)
@@ -387,7 +432,7 @@ class SettingsMixin:
 
         lead = make_card(
             "币安带单员",
-            "从榜单按昵称搜索，或粘贴币安合约带单主页链接、数字 ID。模拟盘无需绑定账户。")
+            "从榜单按昵称搜索，或粘贴币安合约带单主页链接、数字 ID。公开监控无需绑定账户。")
         row = QHBoxLayout()
         row.setSpacing(10)
         pid = str(self.cfg["portfolio_id"])
@@ -411,7 +456,7 @@ class SettingsMixin:
         self._lead_label = label(f"当前：{pid}" if active else "尚未设置带单员", "caption")
         lead.addWidget(self._lead_label)
         lead.addSpacing(6)
-        note = label("切换带单员会尝试撤销原入场挂单并重建跟单记录。切换前请先核对当前持仓。", "help")
+        note = label("切换带单员会重建跟单记录。请先核对持仓，处理原账户的入场挂单。", "help")
         note.setWordWrap(True)
         lead.addWidget(note)
 

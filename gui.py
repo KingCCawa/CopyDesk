@@ -135,7 +135,7 @@ DEFAULTS = {
     "improve_pct": "0.3",
     "slippage_tol_pct": "0.3",
     "better_price_enabled": True,
-    "mode": "dry-run",
+    "mode": "watch",
     # 涨跌配色：binance = 涨绿跌红（币安习惯），cn = 涨红跌绿
     "color_scheme": "binance",
     # Copy size and order leverage are separate. Only copy size scales target quantities.
@@ -162,6 +162,19 @@ DEFAULTS = {
     # 实际阈值再被杠杆压一道：20x 下最多 2.5%（开仓距离 4.6% 的一半）。
     "liq_guard_pct": "90",
 }
+
+class LedgerOwnerError(ValueError):
+    """The saved trader cannot safely be inferred from this ledger."""
+
+
+def _profile_count(key, value):
+    floor, ceiling = ((5, int(threading.TIMEOUT_MAX)) if key == "poll_interval_s"
+                      else (100, sys.maxsize))
+    count = max(floor, int(float(value)))
+    if count > ceiling:
+        raise ValueError(key)
+    return count
+
 
 # ---------------------------------------------------------------- 电源
 # 需求只有一条：**系统别睡**。系统一睡 socket 全断、定时器全停，醒来时信号
@@ -357,6 +370,11 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         if enable_store:
             from state_store import StateStore
             self.store = StateStore(STATE_FILE)
+            try:
+                self._recover_ledger_owner()
+            except LedgerOwnerError:
+                self.store.close()
+                raise
         # 上一轮的快照。首轮之前也必须存在 —— 盈亏账本要拿它算「平仓前的
         # 开仓均价」，`_refresh_sim` 也直接取用，不能等到第一轮才赋值。
         self._last_positions: list = []
@@ -447,7 +465,12 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         # 启动目录可能拒绝写入。仅在用户切换开机自启时修改快捷方式。
         if enable_store and self.cfg.get("autostart") and not STARTUP_LNK.exists():
             self.statusBar().showMessage(i18n.translate("开机自启快捷方式缺失，请在设置中重新开启"), 10000)
-        self._refresh_lead_name()
+        if self._profile_recovered:
+            msg = "已暂停自动监控。配置缺失或异常，请核对带单员和交易参数后保存。"
+            self._log("WARN", msg)
+            self.statusBar().showMessage(i18n.translate(msg), 15000)
+        else:
+            self._refresh_lead_name()
         self._apply_language(i18n.get_language())
 
     # ---------- 配置 ----------
@@ -470,7 +493,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         return {"BINANCE_API_KEY", "BINANCE_API_SECRET"} <= found
 
     def _setup_ready(self) -> tuple[bool, str]:
-        """轮询前置门禁：模拟盘只要求带单员 ID，交易账户另需绑定凭证。
+        """轮询前置门禁：公开监控只要求带单员 ID，交易账户另需绑定凭证。
 
         首次打开程序时 AE 的 portfolioId 还是示例值、也没有 Key，直接轮询
         只会一轮轮取数失败 / 空跑。这里给出明确原因，让界面把用户带到
@@ -481,7 +504,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         if (not pid.isdigit() or len(pid) < 10
                 or pid == EXAMPLE_PORTFOLIO_ID):
             return False, "在设置中选择币安带单员，或切换至 OKX"
-        if self.cfg.get("mode") != "dry-run" and not self._has_credentials():
+        if self.cfg.get("mode") in ("testnet", "live") and not self._has_credentials():
             return False, ("请先在「运行配置 → 交易接入」绑定 "
                            "API Key / Secret 并点「保存并连接」")
         return True, ""
@@ -501,20 +524,54 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         if ready and not self.running.is_set() and hasattr(self, "status"):
             i18n.set_text(self.status, "配置就绪 · 点「开始监控」获取数据")
 
+    def _recover_ledger_owner(self):
+        # A missing or mismatched profile is never an explicit trader switch.
+        # The normal switch action already updates the ledger before saving.
+        saved = self.store.get("lead_portfolio_id", "")
+        if not saved or saved in (EXAMPLE_PORTFOLIO_ID, self.cfg["portfolio_id"]):
+            return
+        if not re.fullmatch(r"[0-9]{10,24}", str(saved)):
+            raise LedgerOwnerError("无法确认账本的带单员 ID。请核对配置并恢复配套的账本备份。")
+        self.cfg.update(portfolio_id=str(saved), mode="watch", auto_poll=False,
+                        lead_nickname="", lead_nickname_pid="")
+        self._profile_recovered = True
+
+    def _should_auto_monitor(self, args):
+        return (not self._profile_recovered and not args.no_auto_poll
+                and (args.autostart or as_bool(self.cfg.get("auto_poll"), True)))
+
     def _load_config(self) -> dict:
+        self._profile_recovered = False
         cfg = dict(DEFAULTS)
         if CONFIG_FILE.exists():
             try:
-                saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+                saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig"))
+                if not isinstance(saved, dict):
+                    raise ValueError("invalid profile")
                 for k in DEFAULTS:
                     if k in saved:
                         cfg[k] = saved[k]
-            except (json.JSONDecodeError, OSError):
-                pass
+            except (ValueError, OSError):
+                self._profile_recovered = True
+        for key, default in DEFAULTS.items():
+            if isinstance(cfg[key], (list, dict)) or cfg[key] is None:
+                cfg[key] = default
+                self._profile_recovered = True
+        for key, limit in (("improve_pct", 20), ("slippage_tol_pct", 20), ("liq_guard_pct", 100),
+                           ("managed_capital", 1e9)):
+            try:
+                value = float(str(cfg[key]).strip() or ("0" if key == "managed_capital" else ""))
+                if not 0 <= value <= limit:
+                    raise ValueError
+                cfg[key] = str(cfg[key]).strip()
+            except (ValueError, OverflowError):
+                cfg[key] = DEFAULTS[key]
+                self._profile_recovered = True
         try:
             cfg["copy_multiplier"] = parse_multiplier(cfg["copy_multiplier"])
         except ValueError:
             cfg["copy_multiplier"] = 1
+            self._profile_recovered = True
         if cfg["mode"] not in MODES:
             cfg["mode"] = DEFAULTS["mode"]
         if cfg["theme"] not in THEMES:
@@ -522,7 +579,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         if str(cfg.get("language", "")).lower() not in ("zh", "en"):
             cfg["language"] = DEFAULTS["language"]
         i18n.set_language(cfg["language"])
-        if cfg["mode"] != "dry-run" and not self._has_credentials():
+        if cfg["mode"] in ("testnet", "live") and not self._has_credentials():
             cfg["mode"] = DEFAULTS["mode"]
         cfg["better_price_enabled"] = as_bool(cfg["better_price_enabled"], True)
         cfg["sound_enabled"] = as_bool(cfg["sound_enabled"], True)
@@ -534,23 +591,27 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             cfg["color_scheme"] = DEFAULTS["color_scheme"]
         try:
             cfg["leverage"] = str(min(125, max(1, int(float(cfg["leverage"])))))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
+            self._profile_recovered = True
             cfg["leverage"] = DEFAULTS["leverage"]
         cfg["managed_capital"] = norm_capital(cfg.get("managed_capital", "0"))
-        if not str(cfg["portfolio_id"]).strip().isdigit():
+        cfg["portfolio_id"] = str(cfg["portfolio_id"]).strip()
+        if not re.fullmatch(r"[0-9]{10,24}", cfg["portfolio_id"]):
             cfg["portfolio_id"] = DEFAULTS["portfolio_id"]
-        try:
-            cfg["poll_interval_s"] = str(max(5, int(float(cfg["poll_interval_s"]))))
-        except (ValueError, TypeError):
-            cfg["poll_interval_s"] = DEFAULTS["poll_interval_s"]
-        try:
-            cfg["log_max_rows"] = str(max(100, int(float(cfg["log_max_rows"]))))
-        except (ValueError, TypeError):
-            cfg["log_max_rows"] = DEFAULTS["log_max_rows"]
+            self._profile_recovered = True
+        for key in ("poll_interval_s", "log_max_rows"):
+            try:
+                cfg[key] = str(_profile_count(key, cfg[key]))
+            except (ValueError, TypeError, OverflowError):
+                self._profile_recovered = True
+                cfg[key] = DEFAULTS[key]
         try:
             cfg["signal_max_age_s"] = str(parse_age_limit(cfg["signal_max_age_s"]))
         except ValueError:
             cfg["signal_max_age_s"] = DEFAULTS["signal_max_age_s"]
+            self._profile_recovered = True
+        if self._profile_recovered:
+            cfg.update(mode="watch", auto_poll=False)
         return cfg
 
     def _save_config(self, *, lead_id=None):
@@ -596,16 +657,13 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             return
         if data.get("mode") not in MODES:
             data["mode"] = DEFAULTS["mode"]
-        if data["mode"] != "dry-run" and not self._has_credentials():
-            data["mode"] = "dry-run"
-        try:
-            data["poll_interval_s"] = str(max(5, int(float(data["poll_interval_s"]))))
-        except (ValueError, TypeError):
-            data["poll_interval_s"] = DEFAULTS["poll_interval_s"]
-        try:
-            data["log_max_rows"] = str(max(100, int(float(data["log_max_rows"]))))
-        except (ValueError, TypeError):
-            data["log_max_rows"] = DEFAULTS["log_max_rows"]
+        if data["mode"] in ("testnet", "live") and not self._has_credentials():
+            data["mode"] = "watch"
+        for key in ("poll_interval_s", "log_max_rows"):
+            try:
+                data[key] = str(_profile_count(key, data[key]))
+            except (ValueError, TypeError, OverflowError):
+                data[key] = DEFAULTS[key]
         # 额度写盘前必须规范化：`abc` / `-5` 原样落盘会在重启后
         # 变成「静默全额管理」或让轮询彻底起不来。
         data["managed_capital"] = norm_capital(data.get("managed_capital"))
@@ -616,7 +674,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             kept = norm_capital(self.cfg.get("managed_capital") or "0")
             if kept != data["managed_capital"]:
                 self._log("WARN", "实盘模式禁止修改跟单金额，已保留原值 "
-                                  f"{kept} U（如需调整请先切到模拟模式）")
+                                  f"{kept} U（如需调整请先切到公开监控）")
             data["managed_capital"] = kept
         # An unrelated save must never adopt a half-edited portfolio ID.
         if lead_id is not None and lead_id != self.cfg["portfolio_id"]:
@@ -663,7 +721,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         except (TypeError, ValueError):
             _cap = 0.0
         _wallet = float(getattr(self, "_wallet_equity", 0.0) or 0.0)
-        if self.mode_box.currentData() != "dry-run" and _wallet > 0:
+        if self.mode_box.currentData() in ("testnet", "live") and _wallet > 0:
             self.rule.my_equity = basis_of(_wallet, _cap)
         self.rule.copy_multiplier = data["copy_multiplier"]
         self.engine.limits = Limits.parse(data)
@@ -675,6 +733,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2),
                        encoding="utf-8")
         tmp.replace(CONFIG_FILE)
+        self._profile_recovered = False
         if self._refresh_cfg():
             draft = self.edit_pid.text().strip()
             message = ("设置已保存，带单员 ID 需单独应用"
@@ -720,6 +779,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         pid = str(self.cfg.get("portfolio_id") or "")
         # 先记「本次会话已确认」，标题才有东西可显示
         self._lead_verified = (pid, nick)
+        self.lead_title.setVisible(not self.okx_button.isChecked())
         self.lead_title.setProperty("keepNativeLanguage", True)
         self.lead_title.setText(self._lead_display())
         if (str(self.cfg.get("lead_nickname") or "") == nick
@@ -727,12 +787,16 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             return
         self.cfg["lead_nickname"] = nick
         self.cfg["lead_nickname_pid"] = pid
+        if self._profile_recovered:
+            return
         # 只写昵称两个键。绝不能调 _save_config()：它会把界面里的其它配置
         # （尤其 portfolio_id）一并写回，覆盖用户在文件里改过但当前实例还没
         # 重载的值 —— live 模式下会跟错交易员。
         try:
-            data = (json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            data = (json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig"))
                     if CONFIG_FILE.exists() else {})
+            if not isinstance(data, dict):
+                return
             data["lead_nickname"] = nick
             data["lead_nickname_pid"] = pid
             tmp = CONFIG_FILE.with_suffix(".json.tmp")
@@ -758,11 +822,12 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
     def _refresh_lead_name(self) -> None:
         """启动或换人后主动拉一次 detail，立刻显示名字，不等 30 秒轮询。"""
         self.lead_title.setText(self._lead_display())
-        if not self._net_allowed or self._offline:
+        pid = str(self.cfg.get("portfolio_id") or "")
+        if (not self._net_allowed or self._offline or pid == EXAMPLE_PORTFOLIO_ID
+                or not pid.isdigit() or len(pid) < 10):
             return
 
         def worker():
-            pid = str(self.cfg.get("portfolio_id") or "")
             try:
                 from api_feed import LeadApi
                 d = LeadApi(pid).detail()
@@ -794,7 +859,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.titlebar.setFixedHeight(TITLEBAR_H)
         head = QHBoxLayout(self.titlebar)
         head.setContentsMargins(18, 0, 10, 0)
-        head.setSpacing(6)
+        head.setSpacing(4)
         mark = self.brand_mark = QLabel()
         mark.setFixedSize(32, 32)
         mark.setToolTip(f"CopyDesk v{VERSION}\n{ROOT}")
@@ -819,12 +884,12 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             market.setFocusPolicy(Qt.NoFocus)
             market.setCheckable(True)
             market.setAutoExclusive(True)
-            market.setMinimumWidth(64)
+            market.setMinimumWidth(74 if market is self.binance_button else 52)
             market.setCursor(Qt.PointingHandCursor)
             switches.addWidget(market)
         self.binance_button.setChecked(True)
         head.addWidget(markets)
-        head.addSpacing(12)
+        head.addSpacing(6)
         sep = QFrame()
         sep.setObjectName("hline")
         sep.setFixedSize(1, 20)
@@ -853,6 +918,14 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         head.addWidget(self.terminal.bar)
         head.addSpacing(8)
         self.guide = None
+        self.jump_btn = QPushButton()
+        self.jump_btn.setObjectName("textAction")
+        self.jump_btn.setFixedWidth(32)
+        self.jump_btn.setCursor(Qt.PointingHandCursor)
+        self.jump_btn.clicked.connect(self._show_jump)
+        self.jump_key = QKeySequence("Ctrl+K")
+        QShortcut(self.jump_key, self, activated=self._show_jump)
+        head.addWidget(self.jump_btn)
         self.help_btn = QPushButton("?")
         self.help_btn.setObjectName("textAction")
         self.help_btn.setFixedWidth(30)
@@ -863,7 +936,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.language_btn = QPushButton()
         self.language_btn.setObjectName("textAction")
         self.language_btn.setProperty("keepNativeLanguage", True)
-        self.language_btn.setFixedWidth(52)
+        self.language_btn.setFixedWidth(40)
         self.language_btn.setCursor(Qt.PointingHandCursor)
         self.language_btn.clicked.connect(
             lambda: self._switch_language("zh" if i18n.get_language() == "en" else "en"))
@@ -941,6 +1014,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             return frame, buttons
 
         self.view_switch, self.views = switcher(self.pnl_tabs)
+        self.view_switch.setProperty("trialNavigation", True)
         self.settings_switch, self.settings_buttons = switcher(self.settings_pages)
         top.addStretch()
         top.addWidget(self.terminal.toggle)
@@ -956,7 +1030,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         sb.setContentsMargins(14, 0, 14, 0)
         sb.setSizeGripEnabled(False)
         self.setStatusBar(sb)
-        self.status = label("未运行 · dry-run 本地模拟")
+        self.status = label("未运行 · 公开监控")
         sb.addWidget(self.status, 1)
         self.load_label = label("")
         sb.addPermanentWidget(self.load_label)
@@ -990,6 +1064,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.market_stack.setCurrentWidget(self.okx_page if okx else self.binance_page)
         for widget in (self.lead_caption, self.lead_title, self.terminal.bar, self.statusBar()):
             widget.setVisible(not okx)
+        self.lead_title.setVisible(not okx and (self.width() >= 1040 or self._lead_display() != "未连接"))
         self.okx_header.setVisible(okx)
         self._market_header()
 
@@ -1030,6 +1105,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         super().resizeEvent(event)
         if hasattr(self, "navigation"):
             self.navigation.adapt(self.width())
+            self.lead_title.setVisible(not self.okx_button.isChecked() and (self.width() >= 1040 or self._lead_display() != "未连接"))
             self.parameter_panel.setFixedWidth(268 if self.width() < 1180 else 284)
 
     def _metric(self, key: str, text: str) -> None:
@@ -1087,10 +1163,18 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
         return it
 
+    def _show_jump(self):
+        from ui.jump import Jump
+        search = Jump(self)
+        search.setAttribute(Qt.WA_DeleteOnClose)
+        search.open()
+
     def _show_guide(self):
         from ui.guide import Guide
         from core.guide_assets import guide_index
-        market = guide_index(self.okx_page.pages.currentIndex() if self.okx_button.isChecked() else None)
+        market = guide_index(self.okx_page.pages.currentIndex() if self.okx_button.isChecked() else None,
+                             paper=self.nb.currentIndex() == 0 and self.pnl_tabs.currentIndex() == 3,
+                             review=self.nb.currentIndex() == 2 and self.review_tabs.currentIndex() != 0)
         if self.guide is None:
             self.guide = Guide(self, i18n.get_language(), market)
         else:
@@ -1112,8 +1196,12 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.setWindowTitle("CopyDesk" if english else "CopyDesk（跟单台）")
         i18n.apply_widget(self)
         self.okx_page.localize()
+        self.trial_page.render()
         self._update_multiplier_hint()
         self._draw_checks()
+        jump_hint = i18n.translate("快速导航") + " · " + self.jump_key.toString(QKeySequence.NativeText)
+        self.jump_btn.setToolTip(jump_hint)
+        self.jump_btn.setAccessibleName(jump_hint)
         self.help_btn.setToolTip("Offline guide · F1" if english else "离线使用指南 · F1")
         self.help_btn.setAccessibleName(self.help_btn.toolTip())
         if self.guide is not None:
@@ -1138,7 +1226,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             return
         if self._config_writable:
             try:
-                saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8")) if CONFIG_FILE.exists() else {}
+                saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig")) if CONFIG_FILE.exists() else {}
                 if not isinstance(saved, dict):
                     raise ValueError("invalid profile")
                 saved["language"] = language
@@ -1158,6 +1246,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.setWindowIcon(logo)
         QApplication.setWindowIcon(logo)
         self.brand_mark.setPixmap(logo.pixmap(self.brand_mark.size(), self.devicePixelRatioF()))
+        self.jump_btn.setIcon(icon("search", CURRENT["MUTED"]))
         self.theme_btn.setIcon(icon("moon" if light else "sun", CURRENT["MUTED"]))
         self.theme_btn.setToolTip(i18n.translate("深色模式" if light else "浅色模式"))
         self.theme_btn.setAccessibleName(self.theme_btn.toolTip())
@@ -1182,8 +1271,10 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         if not self._config_writable or not CONFIG_FILE.exists():
             return
         try:
-            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
+            return
+        if not isinstance(data, dict):
             return
         data["theme"] = name
         tmp = CONFIG_FILE.with_suffix(".json.tmp")
@@ -1352,6 +1443,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             self._sync_max_button()
 
     def _recolor(self):
+        self.trial_page.render()
         for report in (self.okx_page.pnl, self.okx_page.feed, self.okx_page.fills):
             report.render()
         self._render_fills()
@@ -1475,7 +1567,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
     def _account_matches(self) -> bool:
         """The form may change before the next worker applies the selection."""
         mode = self.mode_box.currentData()
-        if self._shown_epoch != self._broker_epoch:
+        if mode == "watch" or self._shown_epoch != self._broker_epoch:
             return False
         if not self._broker_sig or self.executor.binance is not self.broker:
             return False
@@ -1511,8 +1603,9 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         except ValueError as e:
             self._log("ERROR", f"参数错误: {e}")
             return None
-        key, secret = self._account_credentials()
-        if self.mode_box.currentData() != "dry-run":
+        key, secret = "", ""
+        if self.mode_box.currentData() in ("testnet", "live"):
+            key, secret = self._account_credentials()
             if (not key or not secret or key != os.getenv("BINANCE_API_KEY")
                     or secret != os.getenv("BINANCE_API_SECRET")):
                 self._explain("请先保存并验证币安凭证。")
@@ -1713,6 +1806,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         # 开机那一刻本地代理常常还没就绪，首次拉昵称会失败，不重试就一直是
         # 「未连接」。确认只能来自接口返回，不能拿配置缓存顶。
         self._ensure_lead_name()
+        self._public_replay = snap.get("public_replay")
         self._last_fills = snap.get("fills") or []
         self._last_positions = snap.get("positions") or []
         self._comparison = snap.get("comparison")
@@ -1755,6 +1849,12 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         age = meta.get("balance_age_s", 0)
         age_txt = f" · 余额缓存 {age:.0f}s" if age else ""
 
+        if self._public_replay is not None:
+            i18n.set_text(self.status, "公开监控 · 余额暂不可用，已同步公开成交" if meta.get("balance_unavailable")
+                          else "公开监控 · 仅同步带单员数据")
+            self._announce(snap["signals"], meta, [])
+            return
+
         if snap["baseline"]:
             self._log("INFO", f"已建立基线：{snap['baseline_count']} 条历史事件，"
                               f"仅有效期内的未平批次可用于开仓")
@@ -1783,7 +1883,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         启动时也调用：engine 已从库恢复挂单，首轮快照前就能显示，
         不必等一轮轮询「重新对比」才出现。
         """
-        pend = self.engine.state()["pending"]
+        pend = [] if self.mode_box.currentData() == "watch" else self.engine.state()["pending"]
         self._pending_rows = [(tuple([p["symbol"], p["side"], p["qty"],
                                       p["limit"], f"{p['leverage']}x",
                                       p["age_s"],
@@ -1878,8 +1978,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self.monitor.changed.set()
         self._set_poll_button(True)
         try:
-            interval = max(5, int(float(self.edit_poll.text())))
-        except (ValueError, TypeError):
+            interval = _profile_count("poll_interval_s", self.edit_poll.text())
+        except (ValueError, TypeError, OverflowError):
             interval = int(DEFAULTS["poll_interval_s"])
         self._log("INFO", f"监控已启动，公开订单同步间隔 {interval} 秒 · "
                           f"{self.executor.price_mode_text()}")
@@ -2100,7 +2200,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         if not self._config_writable:
             return
         try:
-            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8")) if CONFIG_FILE.exists() else {}
+            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig")) if CONFIG_FILE.exists() else {}
             data.update(prefs)
             tmp = CONFIG_FILE.with_suffix(".json.tmp")
             tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -2272,6 +2372,10 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                 self._explain("带单数据正在同步，请稍后再切换。")
                 return False
             try:
+                if self.engine.pending and not self._account_matches():
+                    self._explain("请切到公开监控，停止监控后归档旧模拟挂单。" if self._has_old_simulation()
+                                  else "仍有入场挂单，请在原账户处理后再切换带单员。")
+                    return False
                 self.engine.begin_following(new_id)
                 self.engine.set_follow_enabled(False)
                 self._finish_lead_switch(new_id, old_id)
@@ -2298,6 +2402,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self._lead_perf = {}
         self._last_perf_fetch = None
         self._render_latency({})
+        self._public_replay = None
         self._update_reviews({})
         self._fills_rows = []
         self.engine._replay = None
@@ -2422,6 +2527,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             return
         self.monitor.lock.release()
         okx.shutdown()
+        self.trial_page.stop()
         self.stop_polling()
         set_keep_awake(False)
         self._timer.stop()
@@ -2621,6 +2727,24 @@ def _selftest_body(app: QApplication) -> dict:
     ui.resize(1360, 860)
     ui.show()
     app.processEvents()
+    # Inject the regression broker only into this isolated test window.
+    from tests.ui_check import verify_public_mode
+    verify_public_mode(ui, app)
+    ui._mode_choices = lambda: [("dry-run", "Test broker"), ("testnet", "测试网"), ("live", "实盘")]
+    ui._on_mode_change()
+    # 全仓锁定：即使切到 live 再保存，managed_capital 也不变（没有可改的入口）。
+    _cfg_saved = dict(ui.cfg)
+    _has_saved = ui._has_credentials
+    ui._has_credentials = lambda: True
+    ui._on_mode_change()
+    ui.mode_box.setCurrentIndex(ui.mode_box.findData("live"))
+    ui._save_config()
+    live_cap_kept = ui.cfg["managed_capital"] == _cfg_saved["managed_capital"]
+    ui.mode_box.setCurrentIndex(0)
+    ui._has_credentials = _has_saved
+    ui.cfg.clear()
+    ui.cfg.update(_cfg_saved)
+
     ui._set_follow(True, log=False)  # 演练开启后的模拟交易
     ui._mute_sound = True
     # 自检不依赖磁盘上的用户配置：固定 dry-run + 默认幅度
@@ -2851,18 +2975,6 @@ def _selftest_body(app: QApplication) -> dict:
     gate_ok = ui._setup_ready()[0]
     ui._has_credentials = _has_saved
     ui.cfg["portfolio_id"] = _pid_saved
-
-    # 全仓锁定：即使切到 live 再保存，managed_capital 也不变（没有可改的入口）。
-    _cfg_saved = dict(ui.cfg)
-    ui._has_credentials = lambda: True
-    ui._on_mode_change()
-    ui.mode_box.setCurrentIndex(ui.mode_box.findData("live"))
-    ui._save_config()
-    live_cap_kept = ui.cfg["managed_capital"] == _cfg_saved["managed_capital"]
-    ui.mode_box.setCurrentIndex(0)
-    ui._has_credentials = _has_saved
-    ui.cfg.clear()
-    ui.cfg.update(_cfg_saved)
 
     manual_probe = {
         "capital_locked": capital_locked,
@@ -3222,8 +3334,8 @@ def _focus_existing_window(title: str = "CopyDesk（跟单台）") -> bool:
         return False
 
 
-def ensure_local_files() -> None:
-    """首次运行生成个人配置文件；已存在则一个字节都不碰。
+def ensure_local_files() -> bool:
+    """仅在新建个人配置且没有旧账本时返回 True。已有文件保持原样。
 
     这两个文件都在 .gitignore 里，git pull 永远不会覆盖它们 —— 真正会
     「丢数据」的只有两种误操作：手动删除、或重新 clone 到一个空目录。
@@ -3248,6 +3360,9 @@ def ensure_local_files() -> None:
             tmp.replace(CONFIG_FILE)
         except OSError as e:
             print(f"生成 gui-config.json 失败（不影响启动）：{e}")
+        else:
+            return not any(CONFIG_FILE.parent.glob("state*.db"))
+    return False
 
 
 def main():
@@ -3467,8 +3582,12 @@ def main():
               "两个实例会各自下一遍单，仓位会翻倍。")
         raise SystemExit(4)
 
-    ensure_local_files()
-    ui = App()
+    first_run = ensure_local_files()
+    try:
+        ui = App()
+    except LedgerOwnerError as exc:
+        QMessageBox.critical(None, i18n.translate("CopyDesk"), i18n.translate(str(exc)))
+        raise SystemExit(6)
     if sys.platform != "win32":
         app.installEventFilter(ui)
     ui.show()
@@ -3479,7 +3598,13 @@ def main():
     if not ready:
         ui._prompt_setup(reason)
         ui._log("INFO", "币安支持榜单、昵称搜索、链接和 ID。公开查询无需 API Key。")
-    elif not args.no_auto_poll and (args.autostart or as_bool(ui.cfg.get("auto_poll"), True)):
+        if (first_run and not args.autostart and not args.offscreen
+                and app.platformName() not in ("offscreen", "minimal")):
+            from ui.welcome import Welcome
+            welcome = Welcome(ui)
+            welcome.setAttribute(Qt.WA_DeleteOnClose)
+            welcome.open()
+    elif ui._should_auto_monitor(args):
         # 开机那一刻网络和本地代理可能还没起来，_refresh_cfg() 会失败并
         # 直接返回，不重试就整夜不跟单。所以这里退避重试，最多 20 次。
         tries = {"n": 0}

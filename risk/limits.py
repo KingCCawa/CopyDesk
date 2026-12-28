@@ -17,8 +17,12 @@ class Limits:
             raise ValueError("名义金额上限需非负，杠杆上限需在 1 到 125 之间")
         return cls(*caps, lev)
 
-    def fit(self, engine, symbol, quantity, price, positions):
+    def fit(self, engine, symbol, quantity, price, positions, *, reasons=None):
+        # Diagnostics only. Reuse the exact prices and account reads used by the limit.
+        if reasons is None:
+            reasons = []
         if engine.rule.leverage > self.leverage or not isfinite(price) or price <= 0:
+            reasons.append("超过杠杆上限" if engine.rule.leverage > self.leverage else "价格待核实")
             return 0
         if not self.per_symbol and not self.total:
             return quantity
@@ -27,6 +31,7 @@ class Limits:
             positions = broker.get_positions()
         orders = broker.get_open_orders(strict=True)
         if orders is None:
+            reasons.append("挂单待核实")
             return 0
         used = {}
         for row in [*positions, *orders]:
@@ -35,10 +40,15 @@ class Limits:
             mark = float(row.get("mark_price") or row.get("price")
                          or row.get("entry_price") or row.get("stop_price") or 0)
             if not isfinite(mark) or mark <= 0:
+                reasons.append("价格待核实")
                 return 0
             used[name] = used.get(name, 0) + mark * size
-        room = min(self.total - sum(used.values()) if self.total else float("inf"),
-                   self.per_symbol - used.get(symbol, 0) if self.per_symbol else float("inf"))
+        total_room = self.total - sum(used.values()) if self.total else float("inf")
+        symbol_room = self.per_symbol - used.get(symbol, 0) if self.per_symbol else float("inf")
+        room = min(total_room, symbol_room)
         price = max(price, float(engine._live_marks.get(symbol, 0)))
         from core.sizing import entry_step, floor_step
-        return min(quantity, floor_step(max(0, room / price), entry_step(broker, symbol)))
+        fit = min(quantity, floor_step(max(0, room / price), entry_step(broker, symbol)))
+        if fit < quantity:
+            reasons.append("总敞口上限" if total_room <= symbol_room else "单品种上限")
+        return fit

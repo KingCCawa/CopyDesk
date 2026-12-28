@@ -75,7 +75,7 @@ def entry_leverage(engine, symbol, side, qty, price, requested):
     return effective, not held
 
 
-def fit_entry(engine, symbol, qty, price, positions, *, market=False, leverage=None):
+def fit_entry(engine, symbol, qty, price, positions, *, market=False, leverage=None, reasons=None):
     """Limit each new order to remaining margin, account availability and venue filters."""
     broker = engine.executor.binance
     leverage = _positive(engine.rule.leverage if leverage is None else leverage)
@@ -85,7 +85,9 @@ def fit_entry(engine, symbol, qty, price, positions, *, market=False, leverage=N
     mark = _positive((engine._live_marks.get(symbol) or price) if simulated
                      else broker.get_mark_price(symbol))
     cost_price = max(mark, price)
-    qty = engine.limits.fit(engine, symbol, _positive(qty), cost_price, positions)
+    if reasons is None:
+        reasons = []
+    qty = engine.limits.fit(engine, symbol, _positive(qty), cost_price, positions, reasons=reasons)
     if qty <= 0:
         return 0.0
     if simulated:
@@ -115,8 +117,17 @@ def fit_entry(engine, symbol, qty, price, positions, *, market=False, leverage=N
             raise ValueError("无法核实可用余额")
         room = min(room, free)
     room = max(0.0, room)
-    fit = floor_step(min(qty, maximum, room * leverage / cost_price), step)
+    margin_qty = room * leverage / cost_price
+    fit = floor_step(min(qty, maximum, margin_qty), step)
+    if fit + step * 1e-8 < qty:
+        if margin_qty < qty and margin_qty <= maximum:
+            reasons.append("可用保证金不足")
+        elif maximum < qty:
+            reasons.append("单笔数量上限")
+        else:
+            reasons.append("数量步进取整")
     if fit < minimum or fit * (mark if market else price) < min_value:
+        reasons.append("低于最小数量" if fit < minimum else "低于最小名义金额")
         engine.log.warning("%s 跟单 %g× · 杠杆 %g× · 剩余保证金 %.4f USDT，数量或名义不足，跳过",
                            symbol, multiple, leverage, room)
         return 0.0

@@ -150,7 +150,12 @@ class Terminal:
         pending_ids = engine.journal.active.copy()
         deferred = engine.journal.deferred.copy()
         count = len(pending_ids) + len(deferred) + len(residuals) + uncertain + len(errors)
-        values = ({"live": "实盘", "testnet": "测试网", "dry-run": "模拟盘"}.get(mode, "未连接"),
+        selected = app.mode_box.currentData()
+        if mode == "dry-run" or selected == "watch":
+            mode = "watch" if selected == "dry-run" else selected
+            if selected == "watch" and status == "账户未同步":
+                status = "仅监控" if app.running.is_set() else "已暂停"
+        values = ({"live": "实盘", "testnet": "测试网", "watch": "公开监控"}.get(mode, "未连接"),
                   "●   " + status, str(len(engine.pending)), str(count),
                   route.get(app.cfg.get("route_mode"), "自动"))
         age = f" · {int(time.monotonic()-monitor.last_check)} 秒前" if monitor.last_check else ""
@@ -189,7 +194,7 @@ class Terminal:
                 if widget in self.details:
                     widget.setToolTip(value)
                     i18n.apply_widget(widget)
-        warning = engine.risk_locked or count or not synced
+        warning = engine.risk_locked or count or (not synced and mode != "watch")
         severity = "danger" if warning else "ok" if app.running.is_set() else "idle"
         for field, key in ((self.values[0], mode), (self.values[1], severity), (self.values[3], "danger" if count else "idle")):
             if field.property("state") != key:

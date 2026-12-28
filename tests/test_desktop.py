@@ -14,6 +14,21 @@ from ui import sounds
 
 
 class DesktopTests(unittest.TestCase):
+    def test_first_run_only_when_creating_a_fresh_profile(self):
+        import gui
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = root / "gui-config.json"
+            with patch.object(gui, "CONFIG_FILE", config), patch.object(gui, "ENV_FILE", root / ".env"):
+                self.assertTrue(gui.ensure_local_files())
+                data = config.read_bytes()
+                self.assertFalse(gui.ensure_local_files())
+                self.assertEqual(config.read_bytes(), data)
+                config.unlink()
+                (root / "state-old.db").touch()
+                self.assertFalse(gui.ensure_local_files())
+                self.assertTrue(config.exists())
+
     def test_binance_link_or_id(self):
         pid = "9990001112223334447"
         base = "https://www.binance.com/zh-CN/copy-trading/lead-details"

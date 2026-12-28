@@ -75,7 +75,7 @@ class StopControls:
     def _stop_mode(self):
         mode = (self._broker_sig or ("",))[0]
         if mode not in ("live", "testnet"):
-            self.statusBar().showMessage(i18n.translate("交易所止损仅支持币安测试网和实盘。本地模拟不会发送委托。"), 6000)
+            self.statusBar().showMessage(i18n.translate("交易所止损仅支持币安测试网和实盘。公开监控不会发送委托。"), 6000)
         elif not self._account_matches():
             self.statusBar().showMessage(i18n.translate("请先同步当前执行账户与持仓"), 6000)
         else:

@@ -5,11 +5,17 @@ OKX_STEMS = ("okx-positions", "okx-history", "okx-settings", "okx-pnl", "okx-act
 
 PAGES = (
     ("binance-setup", "币安接入", "Binance",
-     "选择带单员 → 从榜单选择 → 应用带单员。首次使用请选择模拟盘，点「开始监控」后等待同步。监控不会自动开启跟单。",
-     "Select Trader → Browse Traders → Apply Trader. Choose Simulation, click Monitor and wait for the first sync. Copying requires a separate confirmation."),
+     "选择带单员 → 从榜单选择 → 应用带单员。点「开始监控」查看公开信号。用虚拟本金请打开「跟单盈亏 → 模拟跟单」。",
+     "Select Trader → Browse Traders → Apply Trader. Click Monitor for public signals. For virtual funds, open Copy P&L → Paper copy."),
+    ("trials", "模拟跟单", "Paper copy",
+     "跟单盈亏 → 模拟跟单。填写虚拟本金，选择交易员和起始时间，点「开始模拟跟单」。按公开成交均价回放，不含手续费、资金费和强平。可按昵称或 ID 搜索，点表头排序。选中交易员查看收益曲线或导出 CSV。暂停后可管理名单。",
+     "Copy P&L → Paper copy. Choose starting funds, traders and a time range. Fills use public average prices, excluding fees, funding and liquidation. Search by name or ID and click a column to sort. Select a trader for Balance or CSV export. Pause to manage the list."),
     ("binance-multiplier", "币安倍数", "Binance sizing",
      "币安跟单倍数放大等比仓位。图中资金 100 USDT，5 倍跟单在 2 倍杠杆下预计需要 225 USDT。实际下单会缩量或跳过。",
      "Binance scales the proportional target. Here, 5× copying at 2× leverage needs an estimated 225 USDT against 100 USDT of capital. Entries are reduced or skipped."),
+    ("entry-gaps", "漏单分析", "Entry gaps",
+     "模拟数据。成交事件 → 漏单分析，点分类按原因筛选，双击查看时间线。待补量是当时目标减账本已覆盖量，待核实的委托不计入零成交。",
+     "Sample data. Open Trade Events → Entry gaps, filter by category, then double-click for the timeline. Qty needed excludes units already on the ledger. Unverified orders are excluded from unfilled."),
     ("okx-positions", "当前带单", "OKX positions",
      "点击「获取榜单」选择带单员，或粘贴主页链接后查询仓位。公开查询无需密钥。退出 CopyDesk 不会停止 OKX 官方跟单。",
      "Click Load Traders or paste a trader link, then select Get Positions. Public data needs no key. Quitting CopyDesk does not stop copying on OKX."),
@@ -36,8 +42,12 @@ PAGES = (
 IMAGES = tuple(stem + suffix for stem, *_ in PAGES for suffix in (".png", "-en.png"))
 
 
-def guide_index(okx_index=None):
+def guide_index(okx_index=None, *, review=False, paper=False):
     stem = OKX_STEMS[okx_index] if okx_index is not None else "binance-setup"
+    if okx_index is None and paper:
+        stem = "trials"
+    elif okx_index is None and review:
+        stem = "entry-gaps"
     return next(i for i, page in enumerate(PAGES) if page[0] == stem)
 
 

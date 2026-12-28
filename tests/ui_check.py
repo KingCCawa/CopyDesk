@@ -105,6 +105,7 @@ def verify_language(ui, app):
             assert ui.tree_fills.horizontalHeaderItem(8).toolTip().startswith("Current position")
             assert ui.tree_quality.horizontalHeaderItem(5).text() == "Filled qty"
             assert ui.language_btn.text() == "ZH" and ui.navigation.items[6].text() == "Settings"
+            assert ui.navigation.items[0].caption() == "Copy P&L"
             assert json.loads(path.read_text()) == dict(before, language="en")
             assert ui.edit_pid.text() == "2222222222222222"
             assert ui._load_config()["language"] == "en"
@@ -143,6 +144,8 @@ def verify_help(ui, app):
     assert not guide.zoom.isChecked() and not guide.preview.image.isNull()
     assert ui.binance_button.isChecked()
     with patch("ui.guide.QDesktopServices.openUrl", return_value=True) as opening:
+        guide.star.click()
+        assert opening.call_args.args[0].toString() == "https://github.com/KingCCawa/CopyDesk"
         guide.releases.click()
         assert opening.call_args.args[0].toString() == "https://github.com/KingCCawa/CopyDesk/releases/latest"
         guide.folder_btn.click()
@@ -155,7 +158,7 @@ def verify_help(ui, app):
     app.processEvents()
     from core.guide_assets import OKX_STEMS, PAGES
     assert ui.guide is guide and guide.isVisible()
-    assert guide.tabs.count() == len(PAGES) == 9
+    assert guide.tabs.count() == len(PAGES) == 11
     for index, stem in enumerate(OKX_STEMS):
         ui.okx_page.pages.setCurrentIndex(index)
         ui.help_btn.click()
@@ -169,11 +172,636 @@ def verify_help(ui, app):
     app.processEvents()
 
 
+def verify_welcome_and_navigation(ui, app):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from ui.welcome import Welcome
+    from ui.jump import Jump
+
+    original = i18n.get_language()
+    with patch("ui.welcome.QDesktopServices.openUrl", return_value=False) as browser:
+        welcome = Welcome(ui)
+        welcome.open()
+        app.processEvents()
+        assert app.activeModalWidget() is welcome and welcome.enter.isDefault()
+        QTest.keyClick(welcome, Qt.Key_Escape)
+        assert not welcome.isVisible() and welcome.shade is None
+        welcome.open()
+        import json
+        import sys
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        module = sys.modules[type(ui).__module__]
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "gui-config.json"
+            with patch.object(module, "CONFIG_FILE", path), patch.object(module, "ENV_FILE", Path(folder) / ".env"), \
+                    patch.object(ui, "_config_writable", True):
+                assert module.ensure_local_files()
+                profile = json.loads(path.read_text(encoding="utf-8"))
+                assert profile["language"] == welcome.language.currentData() == original == "zh"
+                assert welcome.language_title.text() == "工作台语言"
+                zh, en = (welcome.language._group.button(i) for i in range(2))
+                assert (zh.text(), en.text()) == ("简体中文", "English")
+                before_width = welcome.language.width()
+                QTest.mouseClick(en, Qt.LeftButton)
+                assert welcome.language.width() == before_width
+                assert welcome.language.currentData() == i18n.get_language() == "en"
+                assert welcome.language_title.text() == "Workspace language"
+                assert welcome.enter.text() == "Open workspace"
+                assert ui.lang_box.currentData() == "en" and ui.nb.tabText(2) == "Trade Events"
+                assert (zh.text(), en.text()) == ("简体中文", "English")
+                QTest.keyClick(welcome.enter, Qt.Key_Return)
+                assert not welcome.isVisible()
+                assert json.loads(path.read_text(encoding="utf-8")) == dict(profile, language="en")
+                assert not module.ensure_local_files() and ui._load_config()["language"] == "en"
+                welcome.open()
+                with patch.object(Path, "replace", side_effect=OSError), \
+                        patch.object(module.QMessageBox, "warning") as warning:
+                    zh.click()
+                    warning.assert_called_once()
+                    assert welcome.language.currentData() == ui.lang_box.currentData() == "en"
+                zh.click()
+                assert welcome.language.currentData() == ui.lang_box.currentData() == "zh"
+                QTest.keyClick(welcome, Qt.Key_Escape)
+                assert ui._load_config()["language"] == "zh" and not welcome.isVisible()
+        browser.assert_not_called()
+        welcome.open()
+        welcome.star.click()
+        assert welcome.isVisible() and welcome.fallback.isVisible()
+        assert welcome.fallback.text() == "https://github.com/KingCCawa/CopyDesk"
+        browser.return_value = True
+        welcome.star.click()
+        assert not welcome.isVisible() and browser.call_count == 2
+        assert all(c.args[0].toString() == welcome.fallback.text() for c in browser.call_args_list)
+        welcome.deleteLater()
+    with patch.object(ui, "force_refresh") as refresh, patch.object(ui.okx_page, "refresh") as okx_refresh:
+        ui.activateWindow()
+        app.processEvents()
+        before = ui.nb.currentIndex()
+        QTest.keyClick(ui, Qt.Key_K, Qt.ControlModifier)
+        app.processEvents()
+        jump = app.activeModalWidget()
+        assert isinstance(jump, Jump)
+        jump.search.setText("zzzz-no-route")
+        QTest.keyClick(jump.search, Qt.Key_Return)
+        assert jump.isVisible() and not jump.results.count()
+        assert ui.nb.currentIndex() == before
+        jump.search.setText("okx")
+        assert jump.results.count() == ui.okx_page.pages.count()
+        QTest.keyClick(jump.search, Qt.Key_Down)
+        assert jump.results.currentRow() == 1
+        QTest.keyClick(jump.search, Qt.Key_Return)
+        assert ui.okx_button.isChecked() and ui.okx_page.pages.currentIndex() == 1
+        ui.jump_btn.click()
+        jump = app.activeModalWidget()
+        jump.search.setText("copy quality")
+        QTest.keyClick(jump.search, Qt.Key_Return)
+        assert ui.binance_button.isChecked() and ui.review_tabs.currentIndex() == 1
+        ui.review_tabs.setCurrentIndex(0)
+        ui.jump_btn.click()
+        jump = app.activeModalWidget()
+        jump.search.setText("风控限制")
+        QTest.keyClick(jump.search, Qt.Key_Return)
+        assert ui.nb.currentIndex() == 6 and ui.settings_pages.currentIndex() == 2
+        ui.settings_pages.setCurrentIndex(0)
+        ui.okx_page.pages.setCurrentIndex(0)
+        ui._binance_tab(before)
+        refresh.assert_not_called()
+        okx_refresh.assert_not_called()
+        assert not ui.following
+    app.processEvents()
+
+
+def verify_entry_review(ui, app):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QLabel, QPushButton
+    from core.review import EntryReview
+    from ui.execution_review import ReviewDialog, duration
+    from dataclasses import replace
+
+    previous = ui.nb.currentIndex()
+    language = i18n.get_language()
+    ui.jump_btn.click()
+    jump = app.activeModalWidget()
+    jump.search.setText("missed entries")
+    QTest.keyClick(jump.search, Qt.Key_Return)
+    assert ui.review_tabs.currentIndex() == 2
+    r = EntryReview("1", "BTCUSDT", "LONG", 100, "部分成交", 1800000001,
+                    order_id="234", requested=1, quantity=.6, executed=.3, seen_at=1800000000,
+                    sent=1800000000.25, returned=1800000000.50, terminal="入场超时撤单",
+                    constraints=("单品种上限",))
+    other = EntryReview("2", "ETHUSDT", "SHORT", 99, "回执待核实", 1800000001)
+    pending = replace(r, key="3", status="已提交", quantity=1, executed=None)
+    ui._update_reviews(dict(reviews={x.key: x for x in (r, other, pending)}))
+    panel = ui.issues
+    assert panel.table.rowCount() == 2
+    for tab, table in ((1, ui.tree_quality), (2, panel.table)):
+        ui.review_tabs.setCurrentIndex(tab)
+        ui._update_reviews(dict(reviews={r.key: r}))
+        table.setCurrentCell(0, 1)
+        ui._update_reviews(dict(reviews={x.key: x for x in (r, other, pending)}))
+        assert table.currentItem().text() == "BTCUSDT"
+    assert len(ui.quality_export.rows) == 3
+    assert panel.filters.button(0).text().startswith("2")
+    assert panel.filters.button(3).text().startswith("0")
+    panel.filters.button(5).click()
+    assert panel.rows == [r] and ui.chart_btn.isEnabled()
+    ui.trade_search.setText("eth")
+    assert not panel.rows and not ui.chart_btn.isEnabled()
+    ui.trade_search.setText("btc")
+    ui._apply_language("en")
+    app.processEvents()
+    ui._show_guide()
+    assert ui.guide.tabs.tabText(ui.guide.tabs.currentIndex()) == "Entry gaps"
+    assert not ui.guide.preview.image.isNull()
+    ui.guide.close()
+    assert panel.table.item(0, 4).text() == "Symbol cap"
+    assert panel.table.horizontalHeaderItem(5).text() == "Qty needed"
+    import csv
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from ui.review_export import review_csv
+    assert panel.export.text() == "Export CSV"
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "test.csv"
+        def choose(*args):
+            ui.trade_search.setText("eth")
+            return str(path), "CSV (*.csv)"
+        with patch("ui.review_export.QFileDialog.getSaveFileName", side_effect=choose):
+            panel.export.click()
+        assert not panel.export.isEnabled()
+        record, = csv.DictReader(path.read_text(encoding="utf-8-sig").splitlines())
+        assert record["Symbol"] == "BTCUSDT" and record["Primary reason"] == "Symbol cap"
+        assert record["Filled qty"] == "0.3"
+        ui.trade_search.setText("btc")
+    data = review_csv([replace(other, symbol="=1+1", client_id="secret-id")]).decode("utf-8-sig")
+    assert "secret-id" not in data and "'=1+1" in data
+    assert next(csv.DictReader(data.splitlines()))["Filled qty"] == ""
+    with patch.object(ui, "_view_symbol") as chart:
+        ui.chart_btn.click()
+        chart.assert_called_once_with("BTCUSDT")
+    panel.table.setCurrentCell(0, 1)
+    QTest.keyClick(panel.table, Qt.Key_Return)
+    app.processEvents()
+    dialog = app.activeModalWidget()
+    assert isinstance(dialog, ReviewDialog)
+    texts = [w.text() for w in dialog.findChildren(QLabel)]
+    assert not any("一" <= c <= "龥" for c in "".join(texts))
+    assert "Execution timeline" in texts and any("250 ms" in s for s in texts)
+    assert dialog.findChild(QPushButton).text() == "Close"
+    QTest.keyClick(dialog, Qt.Key_Escape)
+    assert not dialog.isVisible()
+    assert duration(15, 14) == duration(None, 14) == "—"
+    ui._apply_language("zh")
+    assert panel.table.item(0, 4).text() == "单品种上限"
+    ui._update_reviews(dict(generation=457))
+    assert panel.filters.checkedId() == 0 and not panel.rows and not ui.trade_search.text()
+    ui.review_tabs.setCurrentIndex(0)
+    ui._binance_tab(previous)
+    ui._apply_language(language)
+    app.processEvents()
+
+
+def verify_public_mode(ui, app):
+    import json
+    import sys
+    import time
+    from tempfile import TemporaryDirectory
+    from pathlib import Path
+    from core.timing import SignalClock
+    from copy_engine import _fill
+
+    module = sys.modules[type(ui).__module__]
+    with TemporaryDirectory() as d, patch.object(module, "CONFIG_FILE", Path(d) / "profile.json"):
+        with patch.object(ui, "_has_credentials", return_value=True):
+            for bad in (None, [], {"theme": []}, {"mode": "live", "improve_pct": None},
+                        {"log_max_rows": 1e100}, {"poll_interval_s": 1e100}, {"leverage": "inf"}):
+                original = json.dumps(bad).encode()
+                module.CONFIG_FILE.write_bytes(original)
+                cfg = ui._load_config()
+                assert ui._profile_recovered and cfg["mode"] == "watch" and not cfg["auto_poll"]
+                assert module.CONFIG_FILE.read_bytes() == original
+            pid = "12345678912345"
+            module.CONFIG_FILE.write_text(json.dumps(dict(portfolio_id=int(pid))), encoding="utf-8-sig")
+            assert ui._load_config()["portfolio_id"] == pid and not ui._profile_recovered
+            module.CONFIG_FILE.unlink()
+            from types import SimpleNamespace
+            from copy_engine import _make, PendingOrder
+            from state_store import StateStore
+            store = StateStore(Path(d) / "ledger.db")
+            try:
+                store.set_many({"lead_portfolio_id": pid, "filled_json": '{"ETHUSDT|LONG": 2}'})
+                store.upsert_pending(PendingOrder("BTCUSDT", 1, "LONG", 1, 100, 2, 0, "synthetic"))
+                profile = SimpleNamespace(cfg=ui._load_config(), store=store)
+                module.App._recover_ledger_owner(profile)
+                assert profile._profile_recovered and not profile.cfg["auto_poll"]
+                assert profile.cfg["mode"] == "watch" and profile.cfg["portfolio_id"] == pid
+                args = SimpleNamespace(autostart=True, no_auto_poll=False)
+                assert not module.App._should_auto_monitor(profile, args)
+                profile.cfg.update(portfolio_id="9999999999999999", mode="live", auto_poll=True)
+                profile._profile_recovered = False
+                assert module.App._should_auto_monitor(profile, args)
+                module.App._recover_ledger_owner(profile)
+                assert not module.App._should_auto_monitor(profile, args)
+                assert profile.cfg["portfolio_id"] == pid and profile.cfg["mode"] == "watch"
+                engine, _ = _make(False, store=store, portfolio_id=profile.cfg["portfolio_id"])
+                assert store.get("lead_portfolio_id") == pid and len(store.load_pending()) == 1
+                assert engine.filled_of("ETHUSDT", "LONG") == 2 and not module.CONFIG_FILE.exists()
+                store.set("lead_portfolio_id", "invalid")
+                try:
+                    module.App._recover_ledger_owner(profile)
+                except module.LedgerOwnerError:
+                    assert len(store.load_pending()) == 1
+                else:
+                    raise AssertionError("Unknown ledger owner accepted")
+            finally:
+                store.close()
+            for mode in ("dry-run", "bad-mode", "watch", "testnet", "live"):
+                module.CONFIG_FILE.write_text(json.dumps(dict(mode=mode)))
+                assert ui._load_config()["mode"] == (mode if mode in ("live", "testnet") else "watch")
+            ui._on_mode_change()
+            assert [ui.mode_box.itemData(i) for i in range(ui.mode_box.count())] == ["watch", "testnet", "live"]
+        ui._on_mode_change()
+    assert ui.mode_box.currentData() == "watch"
+    assert ui.pnl_tabs.tabText(3) == "模拟跟单"
+    from PySide6.QtWidgets import QMessageBox
+    assert ui.archive_btn.isHidden()
+    with patch.object(ui, "_has_old_simulation", return_value=True), \
+            patch.object(ui, "_archive_old_simulation", return_value=True) as archive, \
+            patch.object(QMessageBox, "question", return_value=QMessageBox.No) as confirm:
+        ui._on_mode_change()
+        assert not ui.archive_btn.isHidden()
+        ui.archive_btn.click()
+        archive.assert_not_called()
+        ui._set_poll_button(True)
+        assert not ui.archive_btn.isEnabled()
+        ui._set_poll_button(False)
+        confirm.return_value = QMessageBox.Yes
+        ui.archive_btn.click()
+        archive.assert_called_once()
+        assert ui.archive_btn.isHidden()
+    ui._set_poll_button(True)
+    assert ui.follow_btn.isHidden() and not ui.mode_box.isEnabled()
+    ui._set_poll_button(False)
+    assert ui.mode_box.isEnabled()
+    clock = SignalClock()
+    cfg = ui._collect_config()
+    assert cfg["mode"] == "watch" and not cfg["api_key"] and not cfg["api_secret"]
+    assert not ui._account_matches()
+    assert not ui._switch_broker("watch", cfg, ("watch", "", ""))
+    assert not ui._apply_runtime(cfg)
+    first = _fill("OPEN", "2026-12-21 01:00:00", 100, 10)
+    latest = _fill("CLOSE", "2026-12-21 01:05:00", 102, 2)
+    with patch.object(ui, "_apply_runtime", side_effect=AssertionError), \
+            patch.object(ui.engine, "process", side_effect=AssertionError), \
+            patch.object(ui.broker, "match_orders", side_effect=AssertionError), \
+            patch.object(ui, "_record_pnl", side_effect=AssertionError):
+        for batch, expected in (([first], []), ([first, latest], [latest.key]), ([first, latest], [])):
+            meta = dict(balance=10000, timing=clock.observe(batch, time.time()))
+            snap = ui._run_engine(batch, cfg, meta, marks={"BTCUSDT": 100})
+            assert [s["key"] for s in snap["signals"]] == expected
+            assert not snap["actions"] and snap["rows"][0][7:9] == ("—", "—")
+    ui._cfg = cfg
+    ui._render_snapshot(snap)
+    assert ui._public_replay is snap["public_replay"]
+    no_balance = ui._run_engine([first], cfg, dict(balance=0., balance_unavailable=True), marks={"BTCUSDT": 70})
+    ui._render_snapshot(no_balance)
+    assert ui.pnl_metrics["lead_bal"].text() == "—"
+    assert ui.tree_lead_pos.item(0, 5).text() == "—"
+    assert "余额暂不可用" in ui.status.text()
+    ui._render_snapshot(snap)
+    assert ui.tree_lead_pos.rowCount() == 1
+    assert ui.pnl_metrics["net"].text() == "—"
+    assert snap["public_replay"].totals[("BTCUSDT", "LONG")]["qty"] == 8
+    ui._apply_language("en")
+    assert ui.mode_box.currentText() == "Public monitor" and ui.pnl_tabs.tabText(3) == "Paper copy"
+    with patch.object(ui, "_has_credentials", return_value=True):
+        ui._on_mode_change()
+        ui.mode_box.setCurrentIndex(ui.mode_box.findData("testnet"))
+        assert not ui._cfg and not ui._snapshot_time and not ui._public_replay
+        assert not ui.tree_fills.rowCount()
+        ui.mode_box.setCurrentIndex(0)
+    ui._on_mode_change()
+    ui._apply_language("zh")
+
+
+def verify_trials(ui, app):
+    from PySide6.QtWidgets import QMessageBox
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    import time
+    from dataclasses import replace
+    from copy_engine import _fill
+    page = ui.trial_page
+    original = i18n.get_language()
+    before = ui.nb.currentIndex(), ui.pnl_tabs.currentIndex()
+    ui.paper_btn.click()
+    assert ui.nb.currentIndex() == 0 and ui.pnl_tabs.currentIndex() == 3
+    ui._show_guide()
+    from core.guide_assets import PAGES
+    assert PAGES[ui.guide.tabs.currentIndex()][0] == "trials" and not ui.guide.preview.image.isNull()
+    ui.guide.close()
+    current = ui.edit_pid.text(), ui.mode_box.currentData(), ui.following
+    pid = "99887766554433221"
+    with TemporaryDirectory() as folder, patch.object(page, "path", Path(folder)/"trial.json"), \
+            patch.object(ui, "_offline", False), patch.object(ui, "_net_allowed", True), \
+            patch.object(page, "poll") as poll, patch.object(ui, "force_refresh") as refresh:
+        page.inputs[0].setText(pid)
+        page.inputs[1].setText(pid)
+        page.toggle()
+        assert not page.running and not poll.called
+        page.inputs[1].clear()
+        page.mode.setCurrentIndex(1)
+        page.toggle()
+        assert page.running and poll.call_count == 1
+        now = int(time.time())
+        fill = replace(_fill("OPEN", "2026-11-05 12:00:01", 100, 10), order_ms=(now-10)*1000)
+        close = replace(fill, action="CLOSE", order_ms=(now-1)*1000, price=110, qty=5)
+        sample = {pid: ([fill, close], 10000, "Trial Name")}
+        page.batch = (pid,)
+        page.finish(page.epoch, sample, {"BTCUSDT": 115})
+        assert page.orders.rowCount() == 2 and page.summary.item(0, 2).text() == "+12.50"
+        assert page.timer.isActive() and page.report.isEnabled()
+        ui._apply_language("en")
+        page.tabs.setCurrentIndex(1)
+        assert page.holdings.item(0, 2).text() == "0.5"
+        assert page.summary.horizontalHeaderItem(2).text() == "Total P&L"
+        report = page.weekly()
+        import csv
+        destination = Path(folder)/"paper.csv"
+        with patch("ui.review_export.QFileDialog.getSaveFileName", return_value=(str(destination), "CSV")):
+            page.export.click()
+        raw = destination.read_text(encoding="utf-8-sig")
+        assert "Trial Name" not in raw and pid not in raw and not any("一" <= c <= "龥" for c in raw)
+        head, opened, closed = list(csv.reader(raw.splitlines()))
+        assert head[0] == "Public order time" and opened[7] == ""
+        assert list(map(float, closed[7:])) == [5., 1005., .005]
+        assert "Trial Name" not in report and pid not in report and "+0.50%" in report
+        assert not any("一" <= c <= "龥" for c in report)
+        page.tabs.setCurrentIndex(3)
+        assert page.curve.stepped and page.curve._pts[-1][1] == 1005
+        assert "1,005.00 USDT" in page.curve_title.text() and "100.0%" in page.curve_title.text()
+        page.tabs.setCurrentIndex(2)
+        assert page.attribution.item(0, 7).text() == "+0.50%"
+        page.batch = ("other",)
+        page.finish(page.epoch, {}, {"BTCUSDT": 140})
+        assert page.summary.item(0, 2).text() == "+12.50"
+        page.finish(page.epoch, {}, {})
+        assert page.summary.item(0, 2).text() == "+12.50"
+        page.batch = (pid,)
+        epoch = page.epoch
+        page.toggle()
+        page.finish(epoch, {}, {})
+        assert not page.running and not page.timer.isActive() and not page.errors
+        page.trials = []
+        page.restore()
+        assert len(page.trials) == 1 and not page.running and poll.call_count == 1
+        assert page.trials[0].replay({}).realized == 5
+        from ui.trial_access import ExtraTraders, VerifyStar
+        from ui.trials import TrialPage
+        from network import github_star
+        from simulation.trial import Trial
+        with patch.object(github_star, "client_id", return_value=""), \
+                patch.object(github_star, "cli_path", return_value=None) as cli_path, \
+                patch.object(github_star, "cli_verify") as cli_verify:
+            setup = VerifyStar(page)
+            assert not setup.install_cli.isHidden() and setup.action.isEnabled()
+            assert "GitHub CLI" in setup.note.text()
+            cli_path.return_value = "/mock/gh"
+            setup.action.click()
+            assert setup.install_cli.isHidden() and setup.cli
+            cli_verify.assert_not_called()
+            setup.reject()
+            setup.deleteLater()
+        with patch.object(github_star, "client_id", return_value="example"), \
+                patch.object(github_star, "cli_path", return_value="/mock/gh"):
+            check = VerifyStar(page)
+            check.set_deadline(time.monotonic() + 60)
+            check.show_code("DEMO-CODE")
+            assert check.action.isEnabled() and "Code expires" in check.remaining.text()
+            for status in ("missing", "network", "rate_limit", "invalid_token", "expired", "denied", "disabled"):
+                check.finish(status)
+                assert not check.code.text() and check.action.isEnabled()
+                assert not check.countdown.isActive() and not any("一" <= c <= "龥" for c in check.note.text())
+            assert check.cli and check.use_cli.isHidden() and "GitHub CLI" in check.action.text()
+            assert check.install_cli.isHidden()
+            check.finish("invalid_token")
+            assert check.cli and "gh auth login" in check.note.text()
+            check.reject()
+            assert check.cancel.is_set()
+            check.finish("verified")
+            assert not check.result()
+            check.deleteLater()
+        ids = [str(111111111111111+i) for i in range(7)]
+        # Deliver queued worker signals only after dismissal, as on a slow network.
+        with patch.object(github_star, "client_id", return_value="demo"), \
+                patch.object(github_star, "cli_path", return_value=None), \
+                patch("ui.trial_access.threading.Thread") as thread, \
+                patch.object(github_star, "verify", return_value="verified"):
+            fallback = VerifyStar(page)
+            fallback.finish("disabled")
+            fallback.action.click()
+            assert fallback.cli and not fallback.install_cli.isHidden()
+            thread.assert_not_called()
+            fallback.reject()
+            fallback.deleteLater()
+            late = VerifyStar(page)
+            late.start()
+            late.start()
+            assert thread.call_count == 1
+            late.issued.emit("DEMO-CODE")
+            thread.call_args.kwargs["target"]()
+            late.reject()
+            app.processEvents()
+            assert not late.result() and not late.code.text() and late.cancel.is_set()
+            late.deleteLater()
+        extra = ExtraTraders(page, [pid], [], True)
+        extra.editor.setPlainText(pid)
+        extra.submit()
+        assert extra.note.text().startswith("Remove duplicate")
+        extra.editor.setPlainText("\n".join(ids[1:]))
+        with patch.object(VerifyStar, "exec", return_value=0) as verify:
+            extra.submit()
+            assert verify.called and not extra.result() and not page.verified
+            assert extra.editor.toPlainText().splitlines() == ids[1:]
+        extra.deleteLater()
+
+        def add_free(dialog):
+            dialog.editor.setPlainText("\n".join(ids[1:3]))
+            dialog.submit()
+            return dialog.result()
+        with patch.object(VerifyStar, "exec", side_effect=AssertionError), \
+                patch.object(ExtraTraders, "exec", new=add_free):
+            page.manage()
+            assert not page.verified and [t.pid for t in page.trials] == [pid, *ids[1:3]]
+            assert not page.extras
+        with patch.object(VerifyStar, "exec", return_value=0):
+            page.manage()
+            assert not page.verified and len(page.trials) == 3
+        def append(dialog):
+            dialog.editor.setPlainText("\n".join(ids[3:]))
+            dialog.submit()
+            return dialog.result()
+        with patch.object(VerifyStar, "exec", return_value=1), \
+                patch.object(ExtraTraders, "exec", new=append):
+            page.manage()
+            assert page.verified and len(page.trials) == 7
+            assert page.trials[0].replay({}).realized == 5
+            assert "verified" not in page.path.read_text()
+            page.verified = False
+            page.restore()
+            page.render()
+            assert page.extras == ids[3:] and not page.verified
+            assert page.summary.item(3, 7).text() == "Verify Star"
+            page.manage()
+            assert page.verified and page.summary.item(3, 7).text() != "Verify Star"
+            assert page.cursor == 3 and not page.running
+        from ui.trial_access import OrganizeTraders
+        # Display order must not become the order for sync, removal or export.
+        page.trials[4].update([fill, replace(close, price=180)], 10000, "Paper Alpha", now+2)
+        page.render()
+        original_ids = [x.pid for x in page.trials]
+        page.summary.setCurrentCell(0, 0)
+        page.summary.horizontalHeader().sectionClicked.emit(3)
+        assert page.current_index() == 0 and page.summary.currentRow() == 1
+        assert page.summary.item(0, 3).text() == "+40.00"
+        page.summary.setCurrentCell(0, 0)
+        page.summary.horizontalHeader().sectionClicked.emit(3)
+        assert page.current_index() == 4 and page.summary.currentRow() == 1
+        assert page.summary.item(2, 3).text() == "—"
+        page.search.setText("alpha")
+        assert page.summary.rowCount() == 1 and page.current_index() == 4
+        page.tabs.setCurrentIndex(3)
+        assert "1,040.00 USDT" in page.curve_title.text()
+        with patch("ui.review_export.QFileDialog.getSaveFileName", return_value=(str(destination), "CSV")):
+            page.export.click()
+        assert float(list(csv.reader(destination.read_text(encoding="utf-8-sig").splitlines()))[-1][8]) == 1040
+        organizer = OrganizeTraders(page)
+        assert organizer.rows.currentRow() == 4
+        organizer.reject()
+        organizer.deleteLater()
+        page.search.setText("no match")
+        assert page.summary.rowCount() == 0 and not page.export.isEnabled() and not page.curve_title.text()
+        page.search.setText(pid)
+        assert page.current_index() == 0 and page.summary.rowCount() == 1
+        page.reset_view.click()
+        assert page.view_indices == list(range(7)) and [x.pid for x in page.trials] == original_ids
+        page.restore()
+        page.render()
+        page.summary.setCurrentCell(0, 0)
+        before_save = page.path.read_bytes()
+        with patch.object(page.trials[1], "encoded", side_effect=ValueError):
+            assert not page.save() and page.path.read_bytes() == before_save
+            assert not page.storage_warning.isHidden()
+        assert page.save() and page.storage_warning.isHidden()
+        def reorder(dialog):
+            dialog.down.click()
+            dialog.rows.setCurrentRow(3)
+            dialog.remove.click()
+            dialog.submit()
+            return dialog.result()
+        with patch.object(OrganizeTraders, "exec", new=reorder), \
+                patch("ui.trial_access.QMessageBox.question", return_value=QMessageBox.No):
+            page.organize_list()
+            assert page.path.read_bytes() == before_save and page.trials[0].pid == pid
+        with patch.object(OrganizeTraders, "exec", new=reorder), \
+                patch("ui.trial_access.QMessageBox.question", return_value=QMessageBox.Yes):
+            with patch.object(page, "save", return_value=False):
+                page.organize_list()
+                assert page.trials[0].pid == pid
+            page.organize_list()
+            assert page.summary.currentRow() == 1
+            assert [t.pid for t in page.trials] == [ids[1], pid, ids[2], *ids[4:]]
+            page.restore()
+            assert page.extras == ids[4:] and page.trials[1].replay({}).realized == 5
+        # One trader missing a quote must not alter another batch, even after reordering.
+        page.verified = False
+        page.running = True
+        page.render()
+        page.batch = (pid,)
+        page.finish(page.epoch, sample, {"BTCUSDT": 115})
+        assert page.summary.item(1, 2).text() == "+12.50"
+        keep = page.results[1]
+        page.batch = (ids[1],)
+        page.finish(page.epoch, {}, {"BTCUSDT": 900})
+        assert page.results[1] is keep and page.summary.item(1, 2).text() == "+12.50"
+        assert page.summary.item(3, 7).text() == "Verify Star"
+        page.stop()
+        page.trials = [Trial(x, 1000, now) for x in ids]
+        page.extras = ids[3:]
+        page.running = True
+        page.cursor = 0
+        with patch("ui.trials.threading.Thread"):
+            for verified, expected in ((False, ids[:3]), (False, ids[:3]), (True, ids[:3]),
+                                       (True, ids[3:6]), (True, ids[6:]), (True, ids[:3])):
+                page.verified = verified
+                page.busy = False
+                TrialPage.poll(page)
+                assert list(page.batch) == expected
+                if verified:
+                    assert f"{ids.index(expected[0])//3 + 1}/3" in page.status.text()
+                else:
+                    assert page.status.text() == "Syncing first 3"
+            interrupted = page.batch
+            old_epoch = page.epoch
+            page.stop()
+            page.running = True
+            page.busy = False
+            TrialPage.poll(page)
+            assert page.batch == interrupted and page.epoch != old_epoch
+        page.busy = page.verified = False
+        with patch("ui.trials.QMessageBox.question", return_value=QMessageBox.Yes):
+            page.reset()
+        assert not page.trials and not page.summary.rowCount()
+        assert page.path.read_text() == "[]"
+        # A damaged entry cannot discard good records or unlock the full list.
+        import json
+        ledger = page.path
+        damaged = json.dumps([Trial(x, 1000, now).dump() for x in ids] + [None]).encode()
+        ledger.write_bytes(damaged)
+        page.restore()
+        page.render()
+        assert page.path is None and not page.save() and not page.recover_btn.isHidden()
+        assert "session-only" in page.storage_warning.text() and ledger.read_bytes() == damaged
+        with patch("ui.trials.QMessageBox.question", return_value=QMessageBox.No):
+            page.recover_btn.click()
+        assert not list(ledger.parent.glob("*.bak"))
+        with patch("ui.trials.QMessageBox.question", return_value=QMessageBox.Yes):
+            ledger.write_bytes(b"[]")
+            page.recover_btn.click()
+            assert "Recovery failed" in page.storage_warning.text()
+            assert not list(ledger.parent.glob("*.bak")) and ledger.read_bytes() == b"[]"
+            ledger.write_bytes(damaged)
+            page.recover_btn.click()
+        backup, = ledger.parent.glob("*.bak")
+        assert backup.read_bytes() == damaged
+        assert not page.verified and not page.running and page.path == ledger
+        assert page.recover_btn.isHidden() and page.storage_warning.isHidden()
+        assert page.summary.item(3, 7).text() == "Verify Star"
+        assert [x["pid"] for x in json.loads(ledger.read_bytes())] == ids
+        with patch("ui.trials.QMessageBox.question", return_value=QMessageBox.Yes):
+            page.reset()
+        refresh.assert_not_called()
+        assert current == (ui.edit_pid.text(), ui.mode_box.currentData(), ui.following)
+    page.tabs.setCurrentIndex(0)
+    for edit in page.inputs:
+        edit.clear()
+    page.mode.setCurrentIndex(0)
+    ui._apply_language(original)
+    ui.pnl_tabs.setCurrentIndex(before[1])
+    ui._binance_tab(before[0])
+    app.processEvents()
+
+
 def verify_ui(ui, app):
     assert ui._offline and ui.store is None
     verify_markets(ui, app)
     verify_language(ui, app)
     verify_help(ui, app)
+    verify_welcome_and_navigation(ui, app)
+    verify_entry_review(ui, app)
+    verify_trials(ui, app)
     nav = ui.navigation.items
     assert len(nav) == ui.nb.count() == 7
     for width, height in ((980, 600), (1366, 768), (1440, 900)):
@@ -217,6 +845,15 @@ def verify_ui(ui, app):
         ui._apply_lead()
         switch.assert_called_once_with(ui.edit_pid.text(), saved)
     ui.edit_pid.setText(saved)
+
+    # A mode selected but not synchronized must never cancel restored orders.
+    with (patch.dict(ui.engine.pending, {"BTCUSDT": object()}),
+          patch.object(ui.mode_box, "currentData", return_value="testnet"),
+          patch.object(ui, "_account_matches", return_value=False),
+          patch.object(ui, "_explain") as blocked,
+          patch.object(ui.engine, "begin_following", side_effect=AssertionError)):
+        assert not ui._switch_lead("9990001112223334447", saved)
+        blocked.assert_called_once()
 
     # A testnet key must not be reused just because both selectors were changed.
     with (patch.dict("os.environ", BINANCE_API_KEY="key", BINANCE_API_SECRET="secret",

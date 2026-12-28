@@ -87,6 +87,33 @@ class ExecutionMixin:
                   f"不会被清零")
         self._refresh_sim()
 
+    def _has_old_simulation(self):
+        return bool(self.store and self._broker_sig and self._broker_sig[0] == "dry-run"
+                    and type(self.broker) is MemoryBroker and self.executor.binance is self.broker
+                    and self.engine.pending and self.store.get("broker_scope") == "dry-run:")
+
+    def _archive_old_simulation(self):
+        # The caller holds the monitor lock. Recheck everything after the user prompt.
+        if not self._has_old_simulation():
+            return False
+        engine = self.engine
+        if (engine.journal.active or engine.journal.deferred or engine.journal.protected
+                or engine.journal.residuals or engine.journal.proof_errors or engine.protective_stops
+                or engine._cancel_retry or engine.risk_locked):
+            return False
+        expected = {(p.symbol, str(p.order_id)) for p in engine.pending.values()}
+        orders = self.broker.open_orders
+        if (len(expected) != len(engine.pending) or len(orders) != len(expected)
+                or any(not isinstance(o, dict) for o in orders)
+                or expected != {(o.get("symbol"), str(o.get("order_id"))) for o in orders}):
+            return False
+        if not self.store.archive_old_simulation(expected):
+            return False
+        engine.pending.clear()
+        engine.filled.clear()
+        self.broker.restore({})
+        return True
+
     def _switch_broker(self, mode: str, cfg: dict, sig: tuple) -> bool:
         """切模式 / 换凭证时换掉下单端。返回 False 表示缺凭证、本轮跳过。
 
@@ -94,6 +121,10 @@ class ExecutionMixin:
         带单员平仓时 `_close()` 的 `cancel_all_orders` 会打到新 broker 上，
         旧账户那笔永远留在那里。
         """
+        if mode not in ("dry-run", "live", "testnet"):
+            return False
+        if mode != "dry-run" and not (cfg.get("api_key") and cfg.get("api_secret")):
+            return False
         prev = self._broker_sig or ("dry-run", "", "")
         # dry-run → dry-run 不算真正的账户切换：模拟仓不依赖 API Key，
         # key 变了也不该清空账本/持仓。启动首轮 sig 常因为「填了 key 但仍选
@@ -109,7 +140,8 @@ class ExecutionMixin:
         if (not getattr(self, "_scope_loaded", False) and saved_scope and saved_scope != scope
                 and (self.engine.journal.active or self.engine.journal.deferred or self.engine.journal.protected
                      or self.engine.pending or self.engine._cancel_retry)):
-            self.events.put(("error", "旧账户仍有在途订单，请切回原账户进行核对"))
+            self.events.put(("error", "请切到公开监控，停止监控后归档旧模拟挂单。"
+                             if self._has_old_simulation() else "旧账户仍有在途订单，请切回原账户进行核对"))
             return False
         if not same_sim and not restoring:
             if (self.engine.journal.active or self.engine.journal.deferred
@@ -165,11 +197,6 @@ class ExecutionMixin:
                              f"模拟期成绩已留档：本金 {st['principal']:.2f} U，"
                              f"盈亏 {st['carried'] + st['since']:+.2f} U"))
         key, secret = cfg.get("api_key"), cfg.get("api_secret")
-        if not key or not secret:
-            self.broker = MemoryBroker(unfilled=False, auto_fill=False)
-            self._restore_sim_broker()
-            self._broker_sig = None
-            return False
         from chatdsn.binance import BinanceService
         self.broker = BinanceService(key, secret, testnet=(mode == "testnet"))
         self._broker_sig = sig
@@ -180,6 +207,8 @@ class ExecutionMixin:
 
     def _apply_runtime(self, cfg: dict) -> bool:
         """只碰 Python 对象与网络，不碰任何 Qt 控件（可在后台线程跑）。"""
+        if cfg.get("mode") not in ("dry-run", "testnet", "live"):
+            return False
         try:
             self.engine.limits = Limits.parse(self.cfg)
         except (TypeError, ValueError, OverflowError):
@@ -311,9 +340,10 @@ class ExecutionMixin:
 
     def _run_engine(self, fills, cfg: dict, meta: dict, *, marks=None) -> dict | None:
         """纯逻辑 + 网络，可在后台线程跑；返回纯数据的 UI 快照。"""
-        if not self._apply_runtime(cfg):
+        watching = cfg.get("mode") == "watch"
+        if not watching and not self._apply_runtime(cfg):
             return {"error": "本轮未执行，请查看账户状态、订单核对和配置日志"}
-        if meta.get("balance", 0) > 0:
+        if not watching and meta.get("balance", 0) > 0:
             self.rule.lead_balance = meta["balance"]
         self.last_meta = meta
 
@@ -335,6 +365,8 @@ class ExecutionMixin:
         # 还能用 follow_start_wall 保证历史事件在 seen TTL 淘汰后不复活。
         if marks is None:
             marks = self._read_marks()
+        if watching:
+            return self._public_snapshot(fills, cfg, meta, marks, base)
         # 撮合必须在 process 之前：引擎 _open() 会读 get_positions() 算「还差
         # 多少」，先撮合才能把本轮成交算进已有仓位，否则会重复挂单。
         if isinstance(self.broker, MemoryBroker) and marks:
@@ -360,6 +392,7 @@ class ExecutionMixin:
                                      marks=marks,
                                      follow=self.following,
                                      entry_deadline=timing.get("entry_deadline"))
+        self.engine.review.attach_observations(timing.get("points") or {})
         # 撮合 + 下单都在 process 前后完成了，把模拟仓的持仓/挂单落盘 ——
         # 否则重启后 engine 的账本恢复了、broker 却空仓，撮合和对账全乱。
         self._save_sim_broker()
@@ -405,6 +438,29 @@ class ExecutionMixin:
                 "signals": result.get("signals", []),
                 "pending": pending, "pid": cfg.get("portfolio_id"),
                 "metrics": metrics, "meta": meta, "pnl": pnl}
+
+    def _public_snapshot(self, fills, cfg, meta, marks, base):
+        """Public signal monitoring never reconciles, switches or writes an account."""
+        from position_ledger import replay, wallet_state
+        timing = meta.get("timing") or {}
+        if "received" in timing:
+            timing["dispatch_ms"] = round(1000 * (time.monotonic() - timing["received"]))
+        points = timing.get("points", {})
+        new = {id(point) for point in timing.get("new", ())}
+        signals = [dict(key=f.key, ts=f.ts, action=f.action, side=f.side, symbol=f.symbol,
+                        price=f.price, qty=f.qty, notional=f.notional, realized_pnl=f.realized_pnl)
+                   for f in fills if id(points.get(f.key)) in new]
+        rep = replay(fills)
+        ws = wallet_state(rep, meta.get("balance", 0), marks)
+        wallet = ws.wallet if ws.margin_balance > 0 and not ws.missing else 0.
+        metrics = dict(wallet=wallet, balance=ws.margin_balance, unrealized=ws.unrealized,
+                       pending=0, mode="watch")
+        rows = [tuple(row[:7]) + ("—", "—", row[7])
+                for _, row in sorted(zip(fills, base), key=lambda pair: pair[0].ts, reverse=True)]
+        return dict(broker_epoch=self._broker_epoch, pid=cfg["portfolio_id"], public_replay=rep,
+                    meta=meta, metrics=metrics, captured=timing.get("received", time.monotonic()),
+                    signals=signals, actions=[], fills=fills, rows=rows, marks=marks, positions=[],
+                    pnl=dict(mode="watch", lead_wallet=wallet), pending=[], reviews={})
 
     def _record_pnl(self, cfg: dict, actions: list, positions: list,
                     marks: dict, ws: dict, fills: list) -> dict:

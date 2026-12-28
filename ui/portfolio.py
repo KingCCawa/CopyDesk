@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QTabWidget
 from PySide6.QtWidgets import QVBoxLayout
 from PySide6.QtWidgets import QWidget
 from datetime import datetime
+import i18n
 from pnl_tracker import curve_stats
 from ui.activity import ActivityMixin
 from ui.reconciliation import ReconciliationMixin
@@ -62,7 +63,8 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         """用引擎本轮重放结果刷新交易员仓位表。"""
         if not hasattr(self, "tree_lead_pos"):
             return
-        rep = getattr(self.engine, "_replay", None)
+        public = getattr(self, "_public_replay", None)
+        rep = public if self.mode_box.currentData() == "watch" else getattr(self.engine, "_replay", None)
         totals = getattr(rep, "totals", {}) or {} if rep is not None else {}
         rows = []
         for (symbol, side), t in totals.items():
@@ -75,7 +77,8 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
                          _qty(qty), _price(avg), f"{notional:,.2f}", symbol))
         # 名义大的排前面
         rows.sort(key=lambda r: -float(r[4].replace(",", "")))
-        wallet = (self.engine.lead_wallet or self.rule.lead_balance or 0.0)
+        wallet = ((self._last_pnl or {}).get("lead_wallet", 0) if public is not None else
+                  self.engine.lead_wallet or self.rule.lead_balance or 0.0)
         self.tree_lead_pos.setRowCount(len(rows))
         aligns = self.tree_lead_pos._aligns
         for r, row in enumerate(rows):
@@ -88,9 +91,10 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
                     r, c, self._mk_item(text, aligns[c], mono=c >= 2))
         total = sum(float(r[4].replace(",", "")) for r in rows)
         lev = f"{total / wallet:.2f}×" if wallet > 0 else "—"
-        self.lead_pos_summary.setText(
-            f"{len(rows)} 个在持仓位 · 总名义 {total:,.2f} U · "
-            f"余额 {wallet:,.2f} U · 总敞口 {lev}")
+        amount = f"{wallet:,.2f}" if wallet > 0 else "—"
+        summary = i18n.translate("{count} 个在持仓位 · 总名义 {total} U · 余额 {balance} U · 总敞口 {lev}")
+        self.lead_pos_summary.setText(summary.format(count=len(rows), total=f"{total:,.2f}",
+                                                      balance=amount, lev=lev))
 
     # ---------- 模拟仓 ----------
     def _note_capital_change(self, cap: float) -> None:
@@ -312,6 +316,9 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         self.pnl_tabs.addTab(overview, "概览")
         self.pnl_tabs.addTab(self._build_lead_pos_page(), "交易员仓位")
         self.pnl_tabs.addTab(self._build_sim_page(), "仓位对账")
+        from ui.trials import TrialPage
+        self.trial_page = TrialPage(self)
+        self.pnl_tabs.addTab(self.trial_page, "模拟跟单")
         outer = QWidget()
         ol = QVBoxLayout(outer)
         ol.setContentsMargins(0, 0, 0, 0)
@@ -361,7 +368,7 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         # 累计盈亏 = 区间净值变化。净值（钱包 + 浮盈）里已经含了已实现，
         # 再叠加一次 `realized` 就是双算 —— 之前那版就多算了一遍。
         total = st["pnl"] if st["n"] else 0.0
-        mode = pnl.get("mode") or "dry-run"
+        mode = pnl.get("mode") or self.mode_box.currentData()
 
         def put(key: str, text: str, val: float | None = None):
             lab = self.pnl_metrics[key]
@@ -388,6 +395,8 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         # 带单员：余额、盈亏、收益率三列，数值来自平台 performance 接口
         # （不自己算）；周期由右侧下拉选，7D/30D/90D/365D。
         lw = float(curve[-1].get("lead_wallet") or 0.0) if curve else 0.0
+        if mode == "watch":
+            lw = pnl.get("lead_wallet", 0.)
         put("lead_bal", f"{lw:,.0f}" if lw > 0 else "-")
         perf = getattr(self, "_lead_perf", {}) or {}
         if perf and perf.get("pnl") is not None:
@@ -420,10 +429,8 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
                 f"不重复叠加。"
                 + span_note + sim_clause)
         else:
-            self.pnl_note.setText(
-                "还没有快照。开始监控后按「成交 / 权益变化 / 15 分钟锚点」"
-                "记录；dry-run 与实盘分开存，切模式不会串数据。"
-                + span_note)
+            i18n.set_text(self.pnl_note, "公开监控仅显示带单员数据。模拟收益请查看「模拟跟单」。"
+                          if mode == "watch" else "同步账户后显示净值变化。")
 
         self.pnl_metrics["net"].setToolTip(self.pnl_note.text())
         self.pnl_curve.setAccessibleDescription(self.pnl_note.text())
@@ -447,7 +454,7 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         if hasattr(self, "pnl_pos_hint"):
             pend_n = len(getattr(self.engine, "pending", {}) or {}) \
                 if hasattr(self, "engine") else 0
-            if not rows and pend_n:
+            if mode != "watch" and not rows and pend_n:
                 self.pnl_pos_hint.setText(
                     f"（真实持仓为空：已挂 {pend_n} 笔限价单等成交，"
                     f"见「未成交挂单」页）")

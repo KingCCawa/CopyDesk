@@ -162,15 +162,29 @@ QPushButton[role="winclose"]:pressed { background-color: $WIN_CLOSE; padding: 0;
 
 /* ---------- 输入 ---------- */
 QFrame#dialogShade { background-color: rgba(5, 8, 12, 92); border-radius: 15px; }
-QFrame#adjustment { background-color: $PANEL; border: 1px solid $BORDER; border-radius: 18px; }
+QFrame#sheet { background-color: $PANEL; border: 1px solid $BORDER; border-radius: 18px; }
+QFrame#starInvite { background-color: $FIELD; border-radius: 13px; }
+QPushButton#starButton { background-color: $SEL_BG; color: $INK; font-weight: 600; border-color: $SEL_BG; }
+QPushButton#starButton:hover, QPushButton#starButton:focus { border-color: $INK; }
+QListWidget#jumpResults { background-color: $PANEL; border: none; }
+QListWidget#jumpResults::item { height: 40px; padding-left: 10px; border-radius: 8px; }
+QListWidget#jumpResults::item:hover { background-color: $FIELD; }
+QListWidget#jumpResults::item:selected { background-color: $SEL_BG; color: $INK; }
+QPushButton#issueFilter {
+    background-color: $PANEL; color: $MUTED; border: 1px solid $BORDER;
+    border-radius: 10px; font-size: 12px; padding: 0; min-height: 48px;
+}
+QPushButton#issueFilter:hover { background-color: $FIELD; color: $TEXT; }
+QPushButton#issueFilter:checked { color: $INK; background-color: $SEL_BG; font-weight: 600; }
+QPushButton#issueFilter:focus { border-color: $INK; }
 QFrame#sizeExample { background-color: $FIELD; border-radius: 11px; }
 QPushButton#sizeControl { font-size: 15px; font-weight: 600; padding: 4px 24px; }
 QPushButton#factorStep { font-size: 21px; padding: 0; border-radius: 11px; }
 QPushButton#factorPreset { font-size: 12px; padding: 4px 2px; border-radius: 7px; }
 QPushButton#factorPreset:checked { background-color: $SEL_BG; color: $INK; border-color: $INK; }
 QPushButton#sizeControl:hover, QPushButton#sizeControl:focus,
-QFrame#adjustment QPushButton:focus { border-color: $INK; }
-QFrame#adjustment QPushButton:pressed, QPushButton#sizeControl:pressed {
+QFrame#sheet QPushButton:focus { border-color: $INK; }
+QFrame#sheet QPushButton:pressed, QPushButton#sizeControl:pressed {
     border-color: $INK; background-color: $SEL_BG; color: $INK;
 }
 QLineEdit#factorInput { font-size: 22px; font-weight: 600; border-radius: 11px; padding: 3px; }
@@ -348,6 +362,8 @@ QFrame#segments QPushButton {
 QFrame#segments QPushButton:hover { background-color: $FIELD; color: $INK; }
 QFrame#segments QPushButton:pressed { background-color: $SEL_BG; color: $INK; }
 QFrame#segments QPushButton:checked { background-color: $HOVER; color: $TEXT; font-weight: 600; }
+QFrame#segments[trialNavigation="true"] QPushButton { padding: 4px 7px; }
+QFrame#segments[marketSwitch="true"] QPushButton { padding: 4px 7px; }
 QFrame#segments[marketSwitch="true"] QPushButton:checked {
     background-color: $SEL_BG; color: $INK; font-weight: 600;
 }
@@ -395,6 +411,12 @@ QFrame#rangePicker { border-radius: 8px; background-color: $SIDE; }
 QFrame#rangePicker QPushButton {
     background-color: transparent; color: $MUTED; border: 1px solid transparent;
     border-radius: 8px; min-width: 32px; padding: 3px 8px; font-size: 12px;
+}
+QFrame#rangePicker[paperTabs="true"] QPushButton { padding: 4px 6px; }
+QFrame#rangePicker[welcomeLanguage="true"] { background-color: $FIELD; border-radius: 11px; }
+QFrame#rangePicker[welcomeLanguage="true"] QPushButton { padding: 6px 10px; font-size: 13px; }
+QFrame#rangePicker[welcomeLanguage="true"] QPushButton:checked {
+    background-color: $PANEL; color: $INK; border-color: $BORDER; font-weight: 600;
 }
 QFrame#rangePicker QPushButton:hover { color: $INK; }
 QFrame#rangePicker QPushButton:checked { color: $TEXT; background-color: $HOVER; font-weight: 600; }

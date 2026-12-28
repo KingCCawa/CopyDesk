@@ -272,6 +272,7 @@ class OrderLifecycle(Protection):
                         or (pending and str(result.get("orderId")) != str(pending.order_id))):
                     continue
                 qty = terminal_qty(result, intent["qty"])
+                confirmed = qty
                 if qty:
                     prior = intent["book"] - self.journal.manual.get(f"{symbol}|{side}", 0.0)
                     self.remember_entry(symbol, side, result.get("orderId"), qty, prior)
@@ -295,10 +296,11 @@ class OrderLifecycle(Protection):
                     self.pending.pop(symbol, None)
                 self._set_filled(symbol, side, intent["book"] + qty)
                 self.journal.finish(symbol)
+                self.review.recover(symbol, intent["cid"], result, confirmed)
             except Exception as exc:
                 self.log.warning("%s 委托状态待核对 %s", symbol, type(exc).__name__)
 
-    def settle_entry(self, p):
+    def settle_entry(self, p, *, cause=""):
         """Return unexecuted quantity. None means the order remains locked."""
         broker = self.executor.binance
         symbol = p.symbol
@@ -307,16 +309,20 @@ class OrderLifecycle(Protection):
             return None  # recovery by client ID owns this reservation
         try:
             receipt = True
+            order = None
             average = None
             if hasattr(broker, "query_order"):
                 order = broker.query_order(symbol, order_id=p.order_id)
                 if (not order or str(order.get("orderId", p.order_id)) != str(p.order_id)
                         or order.get("symbol", symbol) != symbol or order.get("side", p.side) != p.side
                         or order.get("positionSide", "BOTH") not in ("BOTH", side)):
+                    self.review.unverified(p)
                     return None
                 executed = terminal_qty(order, p.qty)
                 average = order.get("avgPrice")
                 if executed is None:
+                    if order.get("status") not in ("NEW", "PARTIALLY_FILLED"):
+                        self.review.unverified(p)
                     return None
             elif str(p.order_id) in getattr(broker, "executions", {}):
                 executed = broker.executions.pop(str(p.order_id))
@@ -326,6 +332,7 @@ class OrderLifecycle(Protection):
                                 if x["symbol"] == symbol and x["side"] == side), 0.0)
                 executed = min(p.qty, max(0, current - self._pos_seen.get(symbol, 0)))
         except Exception as exc:
+            self.review.unverified(p)
             self.log.warning("%s 成交量未确认 %s", symbol, type(exc).__name__)
             return None
         if p.source_key and not p.source_key.endswith("rebuilt"):
@@ -337,5 +344,5 @@ class OrderLifecycle(Protection):
         self.pending.pop(symbol, None)
         self._set_filled(symbol, side, value)
         # Do not attribute a net position delta to a particular order.
-        self.review.settle(p, executed if receipt else None, average)
+        self.review.settle(p, executed if receipt else None, average, order=order, cause=cause)
         return remaining

@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#install"><strong>下载安装 v0.5.4</strong></a>　·
+  <a href="#install"><strong>下载安装 v1.0.0</strong></a>　·
   <a href="#start">首次使用</a>　·
   <a href="#sizing">跟单倍数与杠杆</a>　·
   <a href="#okx-gallery">OKX 界面</a>　·
@@ -25,11 +25,11 @@
 </p>
 
 <p align="center">
-  <a href="docs/copydesk.png"><img src="docs/copydesk.png" width="100%" alt="CopyDesk · 模拟账户净值与持仓"></a>
-  <br><sub>当前源码 · 币安模拟盘示例　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Screenshots.zip">下载 v0.5.4 截图包</a></sub>
+  <a href="docs/trials.png"><img src="docs/trials.png" width="100%" alt="CopyDesk · 多位交易员的模拟跟单对比"></a>
+  <br><sub>币安模拟跟单示例　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Screenshots.zip">下载 v1.0.0 截图包</a></sub>
 </p>
 
-查看带单员开平仓、核对自己的成交和仓位。无需密钥就能试用币安模拟盘、浏览 OKX 公开带单。按 **F1** 可离线查看对应的操作示例。
+查看带单员开平仓、核对自己的成交和仓位。无需密钥就能使用币安模拟跟单、浏览 OKX 公开带单。按 **F1** 可离线查看对应的操作示例。
 
 > [!IMPORTANT]
 > **币安由本机执行，OKX 官方跟单由交易所执行。** 关闭软件会中断本机监控，已经提交的委托仍可能成交。关闭窗口、停止刷新或清空凭证都不会终止 OKX 官方跟单。
@@ -38,20 +38,20 @@
 
 ## 安装与启动
 
-本页截图来自当前源码。要使用新的[跟单倍数与杠杆调节面板](#sizing)，请按[源码运行步骤](#dev)启动。下方链接提供 v0.5.4 安装包，界面可能有所不同。
+CopyDesk v1.0.0 首个正式版包含[模拟跟单](#币安)、[跟单倍数与杠杆调节面板](#sizing)和中英文离线指南。
 
-从 [GitHub Release](https://github.com/KingCCawa/CopyDesk/releases/tag/v0.5.4) 下载对应平台的安装包。已包含 Python 和 Qt，安装后直接打开 CopyDesk，**无需运行批处理文件**。
+从 [GitHub Release](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0) 下载对应平台的安装包。已包含 Python 和 Qt，安装后直接打开 CopyDesk，**无需运行批处理文件**。
 
 | 平台 | 下载 | 安装与启动 |
 | --- | --- | --- |
-| Windows x64 | [安装程序 EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Windows-x64-Setup.exe) | 双击安装程序，从开始菜单或桌面打开 CopyDesk |
-| Mac · Apple 芯片 | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-macOS-arm64.dmg) | 打开磁盘映像，将 CopyDesk 拖到「应用程序」 |
-| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-macOS-x86_64.dmg) | 同上。在「关于本机」查看芯片类型 |
-| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Linux-x86_64.tar.gz) | Debian / Ubuntu 用软件安装器打开 DEB。其他兼容桌面系统解压 tar.gz，运行文件夹中的 CopyDesk |
+| Windows x64 | [安装程序 EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-x64-Setup.exe) | 双击安装程序，从开始菜单或桌面打开 CopyDesk |
+| Mac · Apple 芯片 | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-arm64.dmg) | 打开磁盘映像，将 CopyDesk 拖到「应用程序」 |
+| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-x86_64.dmg) | 同上。在「关于本机」查看芯片类型 |
+| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-x86_64.tar.gz) | Debian / Ubuntu 用软件安装器打开 DEB。其他兼容桌面系统解压 tar.gz，运行文件夹中的 CopyDesk |
 
-用 [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/SHA256SUMS.txt) 核对下载文件。Windows 版未做发布者签名，Mac 版只有本地签名，未经过 Apple 公证。系统可能拦截首次启动。实盘尚未通过真实账户端到端验证，建议先用模拟盘或公开查询。
+用 [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/SHA256SUMS.txt) 核对下载文件。Windows 版未做发布者签名，Mac 版只有本地签名，未经过 Apple 公证。系统可能拦截首次启动。实盘尚未通过真实账户端到端验证，建议先用模拟跟单或公开查询。
 
-**原来双击 start-gui.bat 启动？** 安装版和源码版的配置目录相互独立。请先核对挂单与止损，关闭程序，将 [Windows 源码更新包](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Windows-Source-Update.zip) 解压到另一个文件夹，把原有 CopyDesk 文件夹拖到 `update-copydesk.bat` 上。需要 Python 3.12。干净的 Git 主分支会从 GitHub 快进更新，普通源码目录会先在同级目录备份被替换的文件。配置、密钥、日志和数据库保留在原处。更新后仍用 `start-gui.bat` 启动，鼠标悬停左上角图标可查看版本和路径。
+**原来双击 start-gui.bat 启动？** 安装版和源码版的配置目录相互独立。请先核对挂单与止损，关闭程序，将 [Windows 源码更新包](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-Source-Update.zip) 解压到另一个文件夹，把原有 CopyDesk 文件夹拖到 `update-copydesk.bat` 上。需要 Python 3.12。干净的 Git 主分支会从 GitHub 快进更新，普通源码目录会先在同级目录备份被替换的文件。配置、密钥、日志和数据库保留在原处。更新后仍用 `start-gui.bat` 启动，鼠标悬停左上角图标可查看版本和路径。
 
 <details>
 <summary><b>从旧版升级、迁移数据与卸载</b></summary>
@@ -64,7 +64,7 @@
 | macOS | `~/Library/Application Support/CopyDesk` |
 | Linux | `$XDG_DATA_HOME/copydesk`，默认 `~/.local/share/copydesk` |
 
-1. 离线备份原目录的 `.env`、`gui-config.json`、`state*.db*` 和需要的日志。数据库与同名的 WAL、SHM 文件要一起保留。
+1. 离线备份原目录的 `.env`、`gui-config.json`、`paper-trials.json`、模拟跟单恢复备份、`state*.db*` 和需要的日志。数据库与同名的 WAL、SHM 文件要一起保留。
 2. 安装版不会自动扫描旧目录。要迁移时，首次启动前把备份复制到空的数据目录。目标已经有记录时先分别备份，避免覆盖或混用不同账户的账本。
 3. 重新核对账户、带单员、模式、自动监控和仓位。源码版与安装版使用不同的锁，同一账户请只运行一份。卸载前关闭开机自启。卸载程序后个人数据仍保留。
 
@@ -74,28 +74,65 @@
 
 ## 第一次使用
 
+首次打开 CopyDesk 时，欢迎页默认显示简体中文。在「工作台语言」选择 **简体中文** 或 **English**，欢迎页和工作台会立即切换，重启后沿用所选语言。点 **进入工作台** 或按 **Esc** 即可跳过邀请。已有配置的用户升级后保留原语言，不再弹窗。
+
+如果 CopyDesk 对你有帮助，欢迎到 [GitHub 项目页](https://github.com/KingCCawa/CopyDesk) 点 **Star**。也可以按 **F1** 在指南中找到项目入口。点击链接只会打开浏览器，是否点 Star 由你决定。
+
+| 首次使用 | 快速导航 |
+| :---: | :---: |
+| [![首次打开 CopyDesk 的欢迎弹窗](docs/welcome.png)](docs/welcome.png) | [![快速导航中的币安页面](docs/quick-nav.png)](docs/quick-nav.png) |
+
+点标题栏的放大镜，或按 **Ctrl+K**（macOS 用 **⌘K**），输入“跟单质量”“杠杆”或“OKX”。用 **↑ / ↓** 选中页面，按 **Enter** 打开。导航只切换页面或定位设置项，不会下单。
+
 点击标题栏右侧的 **EN / ZH** 即时切换软件语言，也可以按 **Ctrl+7** 进入 **偏好设置 → 界面语言**。切换后自动记住选择。部分日志和交易所返回的消息仍保留原文。
 
 点标题栏的太阳或月亮图标切换[浅色主题](docs/adjust-light.png)和[深色主题](docs/binance-setup.png)。左上角的 Logo 会随主题切换，浅色主题使用[白底双色图标](desktop/icon-light.svg)。
 
-无需 API Key 就能试用两条路径。币安选择 **模拟盘**，OKX 选择 **获取榜单**。点左上角的平台名称即可切换，黄色按钮标出当前平台。截图使用离线示例数据。
+无需 API Key 即可使用币安的 **公开监控** 或 **模拟跟单**。OKX 选择 **获取榜单**。点左上角的平台名称即可切换，黄色按钮标出当前平台。截图使用离线示例数据。
 
 ## 币安
 
-### 选带单员并跑一次模拟
+### 公开监控与交易账户
 
 1. 点标题栏 **选择带单员**，或按 **Ctrl+7** 后进入「交易接入」。
 2. 点 **从榜单选择**，留空浏览公开榜单，或输入昵称搜索。双击目标行，或选中后点「填入 ID」。也可以直接粘贴币安合约带单员主页链接或数字 ID。链接一般包含 `/copy-trading/lead-details/`。
-3. 核对数字 ID 后点 **应用带单员**。填入候选值和保存其他设置都不会切换带单员。更换已使用的带单员前请先核实挂单、仓位和账本，切换时程序会尝试撤销入场挂单并重建跟单记录。
-4. 右侧「执行模式」选 **模拟盘**，点 **开始监控**。等首次同步成功，在「跟单盈亏 → 仓位对账」查看目标、账本、实际和差额。只监控时不会启动自动跟单。
-5. 需要调整模拟本金时，先在「仓位对账」试算。试算不会改写历史，停止监控后才能点「应用模拟本金」。重新开始监控并等数据同步。
-6. 在右侧核对[跟单倍数和下单杠杆](#sizing)，再到「运行配置 → 风控限制」检查限额。保存变更，待同步后点 **检查并跟单**。确认窗口显示模拟盘、正确的带单员和金额后再点「确认启动」。在「操作播报」「成交事件」「未成交挂单」和「事件日志」查看结果。
+3. 核对数字 ID 后点 **应用带单员**。填入候选值和保存其他设置都不会切换带单员。切换带单员会重建跟单记录。请先核对仓位和账本，并处理原账户的入场挂单。
+4. 右侧「执行模式」选 **公开监控**，点 **开始监控**。可查看带单员仓位、成交事件和操作播报，不会产生本地成交或提交委托。余额暂不可用时，公开成交仍会更新，仓位占比和总敞口显示横线。要比较虚拟收益，请打开 **跟单盈亏 → 模拟跟单**。
+5. 需要交易时先停止监控，连接账户并明确选择测试网或实盘。核对[跟单倍数和下单杠杆](#sizing)及风控限制，保存配置并重新同步后，才可点 **检查并跟单**。实盘会提交真实委托。
+
+旧版 `dry-run` 配置升级后进入公开监控，不会自动转到测试网或实盘。旧账本不会自动导入模拟跟单。
+
+如果旧模拟挂单阻止切换账户，先停止监控，选 **公开监控**，核对账本后在右侧参数面板点 **归档旧模拟挂单** 并确认。程序在本地保留快照和盈亏历史，归档期间不向交易所发送请求。配置丢失或带单员 ID 与账本冲突时，使用账本中的原 ID，暂停自动监控，开机自启也一样。核对 ID 和参数后再启动。
 
 公开流水可能延迟或缺失。启动监控时会建立历史基线。自动开仓只考虑有效期内仍未平的批次，默认有效期 240 秒，可设置 30 至 900 秒。仓位对账使用的历史范围更大，看到差额不意味着下一轮一定下单。
 
 | [币安 · 交易接入](docs/binance-setup.png) | [币安 · 倍数跟单](docs/binance-multiplier.png) |
 | :---: | :---: |
 | <a href="docs/binance-setup.png"><img src="docs/binance-setup.png" width="100%" alt="币安 · 交易接入"></a> | <a href="docs/binance-multiplier.png"><img src="docs/binance-multiplier.png" width="100%" alt="币安 · 倍数跟单"></a> |
+
+### 零滑点模拟跟单
+
+打开 **跟单盈亏 → 模拟跟单**，设置每位交易员独立使用的虚拟本金。粘贴币安主页链接、数字 ID，或点 **榜单** 选择。选「从现在开始」只处理模拟跟单启动后创建的公开订单，选「含近期订单」会回放当前可见的历史。点击 **开始模拟跟单** 即可，无需 API Key，不下单，也不切换主工作台带单员。
+
+**前三位免登录**，先跟一位也能随时补到三位。点 **添加更多**，每行粘贴一位交易员的 ID 或链接。从第四位起，已给 [CopyDesk](https://github.com/KingCCawa/CopyDesk) 点 Star 的用户验证本人账号后，名单不设固定人数上限。取消验证可继续编辑。每批最多同步三位，结束约一分钟后再处理下一批。名单越长，更新间隔越长，可能遗漏更多信号。
+
+- **设备授权**。已配置 GitHub App 的版本会显示[设备码和倒计时](docs/paper-star.png)。只在 [GitHub 官方设备页](https://github.com/login/device) 输入当前窗口生成的代码，截图中的示例无效。
+- **本机验证**。未配置 GitHub App 时可使用 [GitHub CLI](https://cli.github.com/)。首次使用请在终端运行 `gh auth login --hostname github.com`。回到弹窗检测安装情况，再点 **使用本机 GitHub CLI 验证**。CopyDesk 只[查询当前账号的 Star 状态](https://docs.github.com/en/rest/activity/starring#check-if-a-repository-is-starred-by-the-authenticated-user)，不会代点或保存令牌。
+- **重启与调整名单**。验证仅在本次启动有效。重启默认暂停，全部历史仍可查看。未重新验证时可以同步名单前三位。暂停后点 [管理名单](docs/paper-list.png) 调整顺序或移除单个交易员。确认移除会删除该交易员的本地模拟记录，其余记录保留。
+
+模拟数量按「虚拟本金 ÷ 首次取得的交易员权益」固定等比换算。开平仓直接使用公开成交均价，模拟滑点为零。未计手续费、资金费、交易精度、保证金限制和强平。缺价时总盈亏显示横线，回撤仅按已实现盈亏计算。
+
+有两位及以上交易员时，可搜索昵称或 ID。点表头排序，再点一次反向排序，缺失值始终排在末尾。筛选和排序只改变表格显示，前三位同步名单和周报编号保持不变。选中交易员可查看以下内容。
+
+- **收益曲线** 按公开订单时间显示虚拟本金加累计已实现盈亏。悬停或用左右键逐笔查看，不含浮盈亏。平仓胜率按已匹配的平仓笔数计算。
+- **七日归因** 按合约和方向列出已匹配平仓的盈亏与收益贡献。浮盈使用每位交易员自己同步时的行情。
+- **导出 CSV** 保存选中交易员全部留存的模拟成交，含本地时区、数量、均价、金额和累计收益率。`0.05` 表示 5%。文件不含昵称与 ID，仍应妥善保存。**复制七日周报** 则隐藏身份及金额。
+
+公开订单可能不完整，恢复时可能补入暂停期间的订单。每位交易员按首次同步到的权益换算仓位，此后只需读取公开订单和行情。
+
+**恢复本地记录**。若 `paper-trials.json` 内部分记录损坏，开始前可点 **备份并恢复**。核对人数并确认，程序会在同一目录备份原文件为 `paper-trials.json.*.bak`，再按原顺序恢复记录完整的交易员。名单冲突或文件整体无法解析时，原文件保持不变，新记录仅本次运行有效。
+
+[查看模拟跟单对比示例](docs/trials.png)（模拟数据）
 
 <a name="币安倍数跟单"></a>
 <a name="sizing"></a>
@@ -128,7 +165,7 @@
 
 #### 交易对不支持设定的杠杆时
 
-**模拟盘**使用设定值做本地试算。**测试网和实盘**会按账户、交易对和预计持仓名义价值查询杠杆档位。自己在「风控限制」里设置的杠杆上限仍然有效，超过上限会阻止启动跟单。
+**测试网和实盘**会按账户、交易对和预计持仓名义价值查询杠杆档位。自己在「风控限制」里设置的杠杆上限仍然有效，超过上限会阻止启动跟单。
 
 | 情况 | CopyDesk 的处理 |
 | --- | --- |
@@ -136,7 +173,7 @@
 | 已有同向仓位 | 沿用符合要求的当前杠杆。杠杆不兼容、仍有同品种挂单、无法核实档位或设置结果时，跳过本次入场。 |
 | 保证金不足 | 按可用额度缩量。低于最小数量或最小名义金额时跳过。市价追单也不会超过原单杠杆。 |
 
-到 **成交事件 → 跟单质量** 双击直接开仓记录，查看已提交委托的「实际下单杠杆」。降档、缩量或跳过的原因可在 **事件日志** 核对。
+到 **成交事件 → 跟单质量** 双击直接开仓记录，对照「设置杠杆」和「提交杠杆」。在 **漏单分析** 查看缩量和跳过原因，或在 **事件日志** 核对。
 
 <a name="源码版新增的复盘功能"></a>
 
@@ -145,6 +182,13 @@
 [英文跟单质量页（模拟示例）](docs/copy-quality-en.png) · [行情窗口（公开行情示例）](docs/market-chart-en.png)
 
 - 在 **成交事件 → 跟单质量** 按合约筛选，双击记录查看处理原因、委托和可核实的本笔成交。当前持仓含手动仓，不能用来判断某笔委托是否成交。仅在内存保留当前账户和带单员最近 500 条直接开仓判断，重启后清空。历史仓和补差单单独处理。
+- **成交事件 → 漏单分析** 可按合约、未提交、提交失败、零成交、部分成交、缩量或待核实筛选。点「全部」按信号去重。仅监控、已覆盖、已合并或已平的信号不计入。正常挂单不会被当成零成交，回执不明的订单单列待核实。
+- 双击记录或选中后按 **Enter** 查看执行时间线。查看本机首见、发起下单、调用返回和本机核实终态。交易所更新时间不能用作成交时间。重新打开可查看新快照。按 **F1** 查看示例。
+- 例如目标 1.2 张，账本已覆盖 0.2 张，待补量为 1 张。如果受保证金限制只委托 0.6 张，撤单时确认成交 0.35 张，这条记录同时属于缩量和部分成交。后续追单和补差另算。
+
+[漏单分析示例](docs/entry-gaps.png) · [执行时间线示例](docs/entry-timeline.png)（模拟数据）
+
+- 在 **跟单质量** 或 **漏单分析** 中点 **导出 CSV**，保存点击时筛选出的全部记录。文件按当前界面语言生成，时间带本机时区偏移。空白表示没有数据，成交量为 0 表示已核实零成交。文件不含账户、带单员或订单编号，仍包含交易品种、时间、价格和数量，请妥善保管。
 - **影子对比** 在有效期结束后计入有标记价样本的新信号。四档数字表示标记价触及各改善幅度的次数。采样可能错过盘中触价，不能据此认定成交或推算收益。
 - 双击当前持仓，或在成交事件里点 **行情与信号**，可查看币安公开 K 线与带单员的开平仓信号。通过 **刷新行情** 更新 K 线。点 **查看成交事件** 可按合约筛选。
 - 概览默认显示近 30 天。选择固定区间会联动带单员周期。快照数量旁显示本机实际覆盖天数。选择「全部」时带单员仍使用上次选择的固定周期。
@@ -153,7 +197,7 @@
 ### 测试网与实盘
 
 1. 停止币安监控。在「运行配置 → 交易接入」选验证环境，填写该环境的 API Key 和 Secret，点 **保存并连接**。验证成功后程序会将凭证写入本机 `.env`。连接成功不会启动跟单。
-2. 在右侧选择与验证环境一致的执行模式，保存配置。模拟盘在本机撮合，测试网使用测试账户，**实盘会提交真实委托**。更换账户前先处理旧账户的未决委托和持仓。
+2. 在右侧选择与验证环境一致的执行模式，保存配置。测试网使用测试账户，**实盘会提交真实委托**。更换账户前先处理旧账户的未决委托和持仓。
 3. 开始监控，等待账户与带单员数据同步。核对管理额度、杠杆、每个品种和总敞口上限、止损线，再决定是否确认跟单。**管理额度填 0 表示按全部可用管理基准计算**，需要限额时应填写正数并核对确认页。
 4. 「停止监控」会一起停止币安本地跟单。**停止跟单不会自动撤单或平仓**，已发出的请求仍可能成交。「一键全平」也会处理只有手动仓的品种。同方向有跟单仓和手动仓时，只平已确认的托管份额。请在操作后核对剩余数量。
 
@@ -165,7 +209,7 @@
 
 ### 币安交易所止损与平仓余量
 
-1. 先按[测试网验收教程](docs/TESTNET.md)检查连接。只读检查不会下单。交易所止损需要手动设置，本地模拟盘和 OKX 不使用此入口。
+1. 先按[测试网验收教程](docs/TESTNET.md)检查连接。只读检查不会下单。交易所止损需要手动设置，模拟跟单和 OKX 不使用此入口。
 2. 在「跟单盈亏 → 概览 → 当前持仓」选中一行，点 **交易所止损…**。多仓输入低于当前标记价的触发价，空仓输入高于标记价的触发价。核对方向和已成交的托管数量后确认。
 3. 在「未成交挂单 → 管理交易所止损」查询或撤销。**待核实期间不能假定已有保护**，请到交易所核对客户单号。已挂单的止损在程序退出后仍可能触发，市价成交可能有滑点或剩余量。
 4. 设置止损后，该品种暂停加仓。程序主动减仓前会先撤销止损。**减仓后或撤销成功但平仓失败时，需要为余仓重新设置止损。** 止损意外失效时，程序会持续提示，重启后仍暂停该合约加仓。可在「当前持仓」重新设置，或在「管理交易所止损」核实后明确解除限制。
@@ -239,6 +283,7 @@
 | Ctrl+1 至 Ctrl+7 | 切回币安并打开对应的左侧页面，Ctrl+2 打开操作播报，Ctrl+7 打开运行配置 |
 | Ctrl+8 | 切到 OKX，保留上次查看的页面 |
 | Ctrl+B | 在币安页面展开或收起参数栏 |
+| Ctrl+K | 搜索页面与设置，Esc 退出搜索 |
 | Enter / Esc | 在倍数或杠杆弹窗中应用 / 取消本次调整。应用后仍需保存配置 |
 | F1 | 打开离线指南，查看版本、打开数据目录或访问最新发布页。复制版本信息只包含程序版本、系统、处理器架构、Qt 版本和安装类型 |
 | F5 | 刷新当前平台。币安跟单期间受同步限制 |
@@ -266,11 +311,13 @@ python -B offline_check.py
 python gui.py
 ```
 
-要打包本文所示的界面，请使用当前源码。复现 v0.5.4 安装包时使用 [v0.5.4 源码](https://github.com/KingCCawa/CopyDesk/tree/v0.5.4)。在目标系统安装 `desktop/requirements.txt` 后执行 `python desktop/build.py`。Windows 需要 Inno Setup 6，macOS 需要系统签名和磁盘映像工具，Linux 需要 dpkg。产物和 SHA-256 校验表位于 `dist/installers/`。
+要打包本文所示的界面，请使用当前源码。复现 v1.0.0 安装包时使用 [v1.0.0 源码](https://github.com/KingCCawa/CopyDesk/tree/v1.0.0)。在目标系统安装 `desktop/requirements.txt` 后执行 `python desktop/build.py`。Windows 需要 Inno Setup 6，macOS 需要系统签名和磁盘映像工具，Linux 需要 dpkg。产物和 SHA-256 校验表位于 `dist/installers/`。
+
+如需启用 GitHub 设备授权，请为 GitHub App 开启 Device Flow，使用只读 Starring 和 Metadata 权限。启动或打包前将环境变量 `COPYDESK_GITHUB_CLIENT_ID` 设为**公开 Client ID**。桌面构建工作流会读取同名仓库变量。打包值对外可见，切勿填写密钥或令牌。未配置时仍可使用 GitHub CLI 验证。
 
 ### 数据、测试和许可
 
-关闭程序后再备份 `.env`、`gui-config.json`、`state*.db*` 和需要保留的 `logs/`。这些文件包含个人配置、凭证或交易记录，请勿分享或提交到仓库。更新程序时保留原文件。示例截图使用离线数据。
+关闭程序后再备份 `.env`、`gui-config.json`、`paper-trials.json`、恢复备份、`state*.db*` 和需要保留的 `logs/`。这些文件包含个人配置、凭证或交易记录，请勿分享或提交到仓库。更新程序时保留原文件。示例截图使用离线数据。
 
 运行 `python -B offline_check.py` 可在临时目录检查引擎、账本、接口模拟和 Qt 界面。该检查隔离本机账户配置并禁用外部网络。`run_all.py` 包含联网及账户探测，不能作为离线检查的替代。
 

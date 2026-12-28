@@ -14,7 +14,8 @@ from ui.widgets import label
 
 
 IMAGES = Path(__file__).resolve().parents[1] / "docs"
-RELEASES = "https://github.com/KingCCawa/CopyDesk/releases/latest"
+REPOSITORY = "https://github.com/KingCCawa/CopyDesk"
+RELEASES = REPOSITORY + "/releases/latest"
 
 
 def system_info():
@@ -51,6 +52,12 @@ class Guide(QDialog):
         self.title = label("", "h1")
         header.addWidget(self.title)
         header.addStretch()
+        self.star = QPushButton()
+        self.star.setAutoDefault(False)
+        self.star.setCursor(Qt.PointingHandCursor)
+        self.star.setToolTip(REPOSITORY)
+        self.star.clicked.connect(lambda: self._open(QUrl(REPOSITORY)))
+        header.addWidget(self.star)
         header.addWidget(label("CopyDesk   v" + VERSION, "caption"))
         layout.addLayout(header)
         tools = QHBoxLayout()
@@ -100,6 +107,7 @@ class Guide(QDialog):
         for i, (_, zh, en, *_) in enumerate(PAGES):
             self.tabs.setTabText(i, self._text(zh, en))
         self.title.setText(self._text("离线使用指南", "Offline guide"))
+        self.star.setText(self._text("去 GitHub 点 Star ↗", "Star on GitHub ↗"))
         self.folder_btn.setText(self._text("打开数据目录", "Data folder"))
         self.copy.setText(self._text("复制版本信息", "Copy system info"))
         self.copy.setToolTip(system_info())

@@ -6,7 +6,9 @@ from core.review import PriceStudy, OFFSETS
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QGridLayout, QVBoxLayout, QWidget, QHBoxLayout, QLineEdit,
-                               QPushButton, QStackedWidget, QDialog)
+                               QPushButton, QStackedWidget)
+from ui.execution_review import IssuePanel, ReviewDialog, selected_key, restore_selection
+from ui.review_export import ExportButton
 from ui.segments import Segments
 
 from core.timing import describe_observation
@@ -45,11 +47,12 @@ class ActivityMixin:
         layout.addWidget(panel)
         self._render_latency({})
         controls = QHBoxLayout()
-        self.review_tabs = Segments([("成交事件", 0), ("跟单质量", 1)])
+        self.review_tabs = Segments([("成交事件", 0), ("跟单质量", 1), ("漏单分析", 2)])
         controls.addWidget(self.review_tabs)
         controls.addStretch()
         self.trade_search = QLineEdit()
-        self.trade_search.setMaximumWidth(180)
+        self.trade_search.setMinimumWidth(65)
+        self.trade_search.setMaximumWidth(155)
         self.trade_search.setClearButtonEnabled(True)
         self.trade_search.setPlaceholderText("筛选合约")
         self.trade_search.textChanged.connect(self._filter_events)
@@ -59,7 +62,12 @@ class ActivityMixin:
         controls.addWidget(self.chart_btn)
         layout.addLayout(controls)
         self.fills_summary = label("暂无成交事件 · 点击「同步一次」取数", "caption")
-        layout.addWidget(self.fills_summary)
+        info = QHBoxLayout()
+        self.fills_summary.setWordWrap(True)
+        info.addWidget(self.fills_summary, 1)
+        self.quality_export = ExportButton()
+        info.addWidget(self.quality_export)
+        layout.addLayout(info)
         self.tree_fills = self._table(
             ("时间", "开/平", "方向", "品种", "均价", "数量", "名义 USDT",
              "累计目标 U", "当前持仓 U", "首见延迟"),
@@ -71,7 +79,7 @@ class ActivityMixin:
         self.tree_fills.horizontalHeaderItem(9).setToolTip("从订单创建到本机首见，悬停查看详情。")
         self.tree_fills.horizontalHeaderItem(7).setToolTip("按当前资金与参数重算的累计开仓目标，单位 USDT。")
         self.tree_fills.horizontalHeaderItem(8).setToolTip("当前同方向持仓按开仓均价折算，含手动仓。单笔结果见跟单质量。")
-        self.tree_fills.cellDoubleClicked.connect(lambda r, c: self._show_review(r, False))
+        self.tree_fills.cellActivated.connect(lambda r, c: self._show_review(r, False))
         self.review_stack = QStackedWidget()
         self.review_stack.addWidget(self.tree_fills)
         self.tree_quality = self._table(
@@ -80,8 +88,10 @@ class ActivityMixin:
             (Qt.AlignLeft, Qt.AlignLeft, Qt.AlignCenter, Qt.AlignLeft,
              Qt.AlignRight, Qt.AlignRight, Qt.AlignRight), stretch_last=False)
         self.tree_quality.setEmptyHint("尚无直接开仓记录")
-        self.tree_quality.cellDoubleClicked.connect(lambda r, c: self._show_review(r, True))
+        self.tree_quality.cellActivated.connect(lambda r, c: self._show_review(r, True))
         self.review_stack.addWidget(self.tree_quality)
+        self.issues = IssuePanel(self)
+        self.review_stack.addWidget(self.issues)
         layout.addWidget(self.review_stack, 1)
         self.study_hint = label("", "help")
         self.study_hint.setWordWrap(True)
@@ -151,6 +161,11 @@ class ActivityMixin:
                 self._chart_dialog.close()
             self._study_scope = scope
             self._study = PriceStudy()
+            self.tree_quality.setCurrentCell(-1, -1)
+            self.issues.filters.button(0).setChecked(True)
+            self.issues.refresh([], "")
+            for dialog in self.findChildren(ReviewDialog):
+                dialog.close()
             self.trade_search.clear()
         if getattr(self, "_chart_dialog", None) is not None:
             self._chart_dialog.update_signals(self._event_fills)
@@ -159,6 +174,7 @@ class ActivityMixin:
                                 self.rule.signal_max_age_s, time.time())
         reviews = snap.get("reviews", {})
         if reviews != getattr(self, "_reviews", None):
+            key = selected_key(self.tree_quality, getattr(self, "_quality_rows", []))
             self._reviews = reviews
             self._quality_rows = list(reversed(reviews.values()))
             table = self.tree_quality
@@ -171,6 +187,7 @@ class ActivityMixin:
                          f"{row.limit:g}" if row.order_id else "—")
                 for c, text in enumerate(cells):
                     table.setItem(r, c, self._mk_item(text, table._aligns[c], mono=c >= 4))
+            restore_selection(table, self._quality_rows, key)
             i18n.apply_widget(table)
         self._filter_events()
 
@@ -178,6 +195,13 @@ class ActivityMixin:
         query = self.trade_search.text().strip().upper()
         index = self.review_tabs.currentIndex()
         self.review_stack.setCurrentIndex(index)
+        self.quality_export.setVisible(index == 1)
+        self.study_hint.setVisible(index == 1)
+        self.fills_summary.setVisible(index != 2)
+        if index == 2:
+            self.issues.refresh(self._quality_rows, query)
+            self.chart_btn.setEnabled(bool(self.issues.rows))
+            return
         table = self.review_stack.currentWidget()
         visible = []
         for r in range(table.rowCount()):
@@ -187,9 +211,9 @@ class ActivityMixin:
             if match:
                 visible.append(r)
         self.chart_btn.setEnabled(bool(visible))
-        self.study_hint.setVisible(bool(index))
         if index:
             rows = [self._quality_rows[r] for r in visible]
+            self.quality_export.set_rows(rows)
             done = [r for r in rows if r.executed is not None]
             count = sum(r.executed > 0 for r in done)
             self.fills_summary.setText(
@@ -205,58 +229,22 @@ class ActivityMixin:
             i18n.apply_widget(widget)
 
     def _show_review(self, index, quality):
-        t = i18n.translate
-        row = self._quality_rows[index] if quality else self._event_fills[index]
-        review = self._reviews.get(row.key)
-        point = self._points.get(row.key)
-        dialog = QDialog(self)
-        dialog.setWindowTitle(t("信号详情"))
-        dialog.setMinimumWidth(435)
-        body = QVBoxLayout(dialog)
-        body.addWidget(label(row.symbol + "  ·  " + row.side, "pageTitle"))
-        def add(name, value):
-            line = QHBoxLayout()
-            line.addWidget(label(t(name), "caption"))
-            line.addStretch()
-            line.addWidget(label(str(value), "section"))
-            body.addLayout(line)
-        def stamp(ts):
-            return datetime.fromtimestamp(ts).strftime("%m-%d %H:%M:%S.%f")[:-3]
-        add("公开事件时间", row.key.split("|")[-1])
-        add("带单员均价", f"{row.price:g}")
-        add("本机首见", stamp(point.seen_at) if point else "—")
-        if review:
-            add("本机处理时间", stamp(review.decided))
-            add("执行结果", t(review.status))
-            if review.order_id:
-                add("订单号", review.order_id)
-                add("委托限价", f"{review.limit:g}")
-                add("委托量", f"{review.quantity:g}")
-                if review.leverage:
-                    add("实际下单杠杆", f"{review.leverage}×")
-                add("本笔成交量", f"{review.executed:g}" if review.executed is not None else "—")
-                add("本笔成交均价", f"{review.average:.10g}" if review.average else "—")
-                if review.average and review.price > 0:
-                    edge = (1 - review.average/review.price) * (1 if review.side == "LONG" else -1)
-                    add("相对带单员改善", f"{edge:+.3%}")
-                add("本机核实时间", stamp(review.settled) if review.settled else "—")
-        else:
-            add("执行结果", t("无直接开仓记录"))
-        note = label(t("仅记录当前账户和带单员最近 500 条直接开仓判断。历史补仓与自动补差不归入单笔。核实时间为本机时间。"), "help")
-        note.setWordWrap(True)
-        body.addWidget(note)
-        close = QPushButton(t("关闭"))
-        close.clicked.connect(dialog.accept)
-        body.addWidget(close)
-        dialog.exec()
+        self._open_review(self._quality_rows[index] if quality else self._event_fills[index])
+
+    def _open_review(self, row):
+        dialog = ReviewDialog(self, row, self._reviews.get(row.key), self._points.get(row.key))
+        dialog.setAttribute(Qt.WA_DeleteOnClose)
+        dialog.open()
 
     def _open_market_chart(self, *_):
         table = self.review_stack.currentWidget()
+        if table is self.issues:
+            table = self.issues.table
         row = table.currentRow()
         if row < 0 or table.isRowHidden(row):
             row = next((i for i in range(table.rowCount()) if not table.isRowHidden(i)), -1)
         if row >= 0:
-            self._view_symbol(table.item(row, 1 if table is self.tree_quality else 3).text())
+            self._view_symbol(table.item(row, 3 if table is self.tree_fills else 1).text())
 
     def _view_symbol(self, symbol):
         from ui.market import MarketDialog

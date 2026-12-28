@@ -167,11 +167,15 @@ class ReconciliationMixin:
         if not self.edit_sim_equity.hasFocus() or not dry:
             value = equity if pinned or preview is not None else state["principal"]
             self.edit_sim_equity.setText(f"{value:.12g}")
+        if self.mode_box.currentData() == "watch":
+            self.edit_sim_equity.setText("—")
         self._set_sim_trade_rows()
         self._update_check_help()
         data = self._comparison
         self._checks_rows = []
-        if not self._account_matches():
+        if self.mode_box.currentData() == "watch":
+            i18n.set_text(self.sim_summary, "公开监控不连接交易账户。模拟仓位请查看「模拟跟单」。")
+        elif not self._account_matches():
             i18n.set_text(self.sim_summary, "执行账户未同步，请先核对账户并刷新。")
         elif not data:
             i18n.set_text(self.sim_summary, "等待首次同步。获取带单员流水和账户持仓后可逐项核对。")

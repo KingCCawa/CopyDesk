@@ -143,8 +143,10 @@ class SessionMixin:
         i18n.set_text(self.poll_btn, "停止监控" if running else "开始监控")
         self.poll_btn.setProperty("role", "secondary" if running else "accent")
         repolish(self.poll_btn)
-        self.follow_btn.setVisible(running or self.following)
+        self.follow_btn.setVisible(self.following or (running and self.mode_box.currentData() != "watch"))
         self.refresh_btn.setVisible(not self.following)
+        self.mode_box.setEnabled(not (running or self.following))
+        self.archive_btn.setEnabled(not (running or self.following))
 
     def _set_follow(self, on, reason="", *, log=True):
         self.following = bool(on)
@@ -155,7 +157,7 @@ class SessionMixin:
         self.follow_btn.setProperty("role", "danger" if on else "accent")
         repolish(self.follow_btn)
         self._set_poll_button(self.running.is_set())
-        for name in ("mode_box", "edit_key", "edit_secret", "edit_pid", "apply_lead_btn", "pick_lead_btn", "probe_env",
+        for name in ("edit_key", "edit_secret", "edit_pid", "apply_lead_btn", "pick_lead_btn", "probe_env",
                      "connect_btn", "cb_better", "edit_improve", "edit_slip",
                      "edit_leverage", "multiplier_box", "edit_liq_guard", "cb_rebalance"):
             control = getattr(self, name, None)
@@ -175,6 +177,8 @@ class SessionMixin:
     def _preflight_issue(self, cfg):
         if not self.running.is_set():
             return "请先开始监控。"
+        if cfg and cfg.get("mode") == "watch":
+            return "公开监控不能下单，请先选择交易账户。"
         if self._sync_failed:
             return "最近一次同步失败，请先恢复连接。"
         if self._engine_busy or self._fetch_busy:

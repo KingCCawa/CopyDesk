@@ -16,6 +16,7 @@ pending 用挂钟时间存，因为 monotonic 跨进程没有意义，恢复时�
 from __future__ import annotations
 
 import argparse
+import json
 import sqlite3
 import threading
 import time
@@ -134,14 +135,16 @@ class StateStore:
             self.db.commit()
 
     # ---- pending ----
+    def _read_pending(self):
+        cursor = self.db.execute(
+            'SELECT symbol, order_id, side, qty, lim AS "limit", leverage, '
+            'created_wall, source_key, historical FROM pending')
+        columns = [item[0] for item in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor]
+
     def load_pending(self) -> list[dict]:
-        cols = ("symbol", "order_id", "side", "qty", "limit", "leverage",
-                "created_wall", "source_key", "historical")
         with self._lock:
-            rows = self.db.execute(
-                "SELECT symbol, order_id, side, qty, lim, leverage, "
-                "created_wall, source_key, historical FROM pending").fetchall()
-        return [dict(zip(cols, r)) for r in rows]
+            return self._read_pending()
 
     def upsert_pending(self, p) -> None:
         with self._lock:
@@ -153,6 +156,37 @@ class StateStore:
                  float(p.limit), int(p.leverage), time.time(), p.source_key,
                  int(bool(getattr(p, "historical", False)))))
             self.db.commit()
+
+    def archive_old_simulation(self, expected):
+        """Archive only an exact, local dry-run ledger. Never touch account orders."""
+        if not expected or any(
+                not isinstance(symbol, str) or not symbol.strip()
+                or not oid.isascii() or not oid.isdecimal() or oid.startswith("0")
+                for symbol, oid in expected):
+            return False
+        with self._lock, self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            meta = dict(self.db.execute(
+                "SELECT k,v FROM meta WHERE k IN ('broker_scope','sim_broker_json',"
+                "'filled_json','lead_portfolio_id','archived_dry_run_v1')"))
+            if meta.get("broker_scope") != "dry-run:" or "archived_dry_run_v1" in meta:
+                return False
+            snapshot = json.loads(meta.get("sim_broker_json") or "{}")
+            if not isinstance(snapshot, dict) or not isinstance(snapshot.get("open_orders"), list):
+                return False
+            stored = snapshot["open_orders"]
+            pending = self._read_pending()
+            for records in (stored, pending):
+                if len(records) != len(expected) or any(
+                        not isinstance(row, dict) or not isinstance(row.get("symbol"), str)
+                        or (row["symbol"], str(row.get("order_id"))) not in expected
+                        for row in records) or len({row["symbol"] for row in records}) != len(expected):
+                    return False
+            archive = json.dumps(dict(at=time.time(), meta=meta, pending=pending), allow_nan=False)
+            self.db.execute("INSERT INTO meta(k,v) VALUES('archived_dry_run_v1',?)", (archive,))
+            self.db.execute("DELETE FROM pending")
+            self.db.execute("DELETE FROM meta WHERE k IN ('sim_broker_json','filled_json')")
+            return True
 
     def clear_pending(self) -> None:
         """换账户 / 换模式时清空挂单表：那些单属于旧账户，新账户认不到。"""

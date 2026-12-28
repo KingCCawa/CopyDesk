@@ -18,7 +18,7 @@ class SourceUpdate(unittest.TestCase):
         self.zip = self.root.parent / "source.zip"
         with ZipFile(self.zip, "w") as z:
             z.comment = b"a" * 40
-            z.writestr("core/version.py", 'VERSION = "0.5.4"')
+            z.writestr("core/version.py", 'VERSION = "1.0.0"')
             for name in ("gui.py", "theme_qss.py", "copy_engine.py", "start-gui.bat"):
                 z.writestr(name, "new")
                 (self.root / name).write_bytes(b"old")
@@ -28,7 +28,8 @@ class SourceUpdate(unittest.TestCase):
         source_update.update(self.root, self.zip)
 
     def test_keeps_state_and_backs_up_only_replaced_files(self):
-        kept = [".env", "state.db", "state-x.db-wal", "gui-config.json", "logs/app.log"]
+        kept = [".env", "state.db", "state-x.db-wal", "gui-config.json", "paper-trials.json",
+                "paper-trials.json.sample.bak", "logs/app.log"]
         for name in kept:
             dest = self.root / name
             dest.parent.mkdir(exist_ok=True)
@@ -47,7 +48,7 @@ class SourceUpdate(unittest.TestCase):
         with desktop.lock(self.root / "gui.lock"), self.assertRaises(OSError):
             self.run_update()
         (self.root / "core").mkdir()
-        (self.root / "core/version.py").write_bytes(b'VERSION = "0.6.0"')
+        (self.root / "core/version.py").write_bytes(b'VERSION = "1.0.1"')
         with self.assertRaises(ValueError):
             self.run_update()
         self.assertEqual((self.root / "gui.py").read_bytes(), b"old")

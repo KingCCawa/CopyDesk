@@ -4,11 +4,29 @@
 
 离线回归请运行 `python -B offline_check.py`。启动与操作以 [使用教程](README.md) 和 [终端说明](docs/TERMINAL.md) 为准。下文保留旧版币安引擎的设计和历史测试记录。
 
+## 模拟跟单与 GitHub 验证
+
+公开监控通过 _public_snapshot 读取带单员数据，跳过账户执行引擎。余额失败时仅 watch 可继续展示公开成交，不续期旧余额，不估算仓位占比。测试网和实盘仍拒绝无效余额。旧 dry-run 配置按 watch 加载，内存撮合器保留供离线测试和历史账本兼容使用。
+
+simulation/trial.py 只读取公开数据，独立于下单引擎。ui/trials.py 按轮次编号丢弃暂停前的迟到响应。名单和模拟跟单流水保存到个人目录的 paper-trials.json，打包时排除此文件。验证状态仅在内存中保存。
+
+保存时使用 QSaveFile 逐个写入交易员的 JSON，每位交易员成功更新后使其序列化缓存失效。不要在 update 之外修改已保存的成交历史。普通批次仅重算该批次的盈亏，名单、验证状态或语言变化会重建整个视图。相同订单时间、方向、合约及动作的累计回报若出现更旧的更新时间或更小的成交量，保留原值并标记数据可能有缺口。
+
+`simulation/paper_store.py` 按交易员读取记录，无法确认共同起点、模式或名单唯一性时不做合并。部分记录可用时，用户确认后才校验原文件、创建私有备份、回读比对并原子替换。私有备份匹配 `paper-trials.json.*.bak`，构建产物不得包含它。首次同步固定本金比例，后续批次只拉公开订单和独立标记价。
+
+启动时先将配置的目标 ID 与账本所属 ID 核对，异常时保留账本中的有效 ID，暂停自动监控。旧模拟挂单须经显式确认，在 `dry-run:` 范围内按合约和订单号核对数据库、内存和快照，写入 `archived_dry_run_v1` 后移出活动列表。归档和清理使用同一个 SQLite 事务。
+
+发布者可为 CopyDesk 注册 GitHub App，开启 [Device Flow](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app#using-the-device-flow-to-generate-a-user-access-token)，仅启用 [Starring 和 Metadata 只读权限](https://docs.github.com/en/rest/activity/starring#check-if-a-repository-is-starred-by-the-authenticated-user)。将公开 Client ID 设为构建环境变量 `COPYDESK_GITHUB_CLIENT_ID` 或同名的 Actions 仓库变量。`desktop/build.py` 仅在指定时打包公开标识文件。运行时同名环境变量优先，安装版再读打包资源。切勿填写 App ID、私钥、令牌或 Client Secret。未配置或设备授权不可用时，弹窗可引导用户检测并选择 GitHub CLI，只在用户操作后查询。
+
+GET /user/starred/KingCCawa/CopyDesk 仅在 HTTP 204 时放行。设备码、令牌和响应正文不写入日志或模拟跟单文件。未验证或请求失败时保留前三位同步和其他记录查看。源码客户端内的验证仅用于产品体验，无法防止修改本地代码。发布前请对照 [GitHub 可接受使用政策第 4 节](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies#4-spam-and-inauthentic-activity-on-github) 评估激励设计。
+
 ## 源码版的界面与复盘
 
 英文界面词条与动态消息位于 `ui/english.py`，`i18n.py` 负责渲染和语言切换。动态状态使用 `i18n.set_text` 保留中文原文。表格中保留原文的昵称使用 `Qt.UserRole + 102`。
 
-`core/review.py` 仅在内存中跟踪直接开仓判断。记录用 `Fill.key` 关联，结算还要匹配委托号。没有可核实回执时不使用仓位增量代替本笔成交。影子统计只使用已收到的标记价。行情窗口 `ui/market.py` 独立请求公开 K 线，不调用执行账户。`core/reconciliation.py` 在快照中保存有效批次，供对账与启动预览共用。
+`core/review.py` 仅在内存中跟踪直接开仓判断。记录用 `Fill.key` 关联，结算还要匹配委托号。没有可核实回执时不使用仓位增量代替本笔成交。丢失回执时仅在同一会话中按交易对和客户端委托号认回。引擎记录已执行检查的限制原因，界面不重新计算委托量。订单更新时间只取终态回执的 updateTime。漏单分类由 core/review.py 的 EntryReview.issues 生成，ui/execution_review.py 按筛选结果汇总，分类计数允许重叠。
+
+影子统计只使用已收到的标记价。行情窗口 `ui/market.py` 独立请求公开 K 线，不调用执行账户。`core/reconciliation.py` 在快照中保存有效批次，供对账与启动预览共用。
 
 ## 币安账户成交核对
 

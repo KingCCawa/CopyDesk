@@ -457,7 +457,7 @@ class CopyEngine(OrderLifecycle):
         before = self.exit_basis.before.get(fill.key, replay.close_before.get(fill.key, 0.0))
         return min(float(fill.qty) / before, 1.0) if before > 1e-9 else 1.0
 
-    def drain(self, fills: list[Fill], *, queue_closes=False) -> list[Fill]:
+    def drain(self, fills: list[Fill], *, queue_closes=False, monitoring=False) -> list[Fill]:
         ordered = sorted({f.key: f for f in fills}.values(), key=lambda f: (f.ts, f.action != "OPEN"))
         now = time.monotonic()
         # 运行中也要挡超龄 OPEN：接口偶发延迟时，一条几小时前的开仓会带着
@@ -504,7 +504,7 @@ class CopyEngine(OrderLifecycle):
                 swallowed.append(f.key)
                 self.seen[f.key] = now
                 self._seen_order.append(f.key)
-                self.review.note(f, "信号过期")
+                self.review.note(f, "信号过期", monitoring=monitoring)
                 # 必须留痕：静默吞掉信号的话，用户只会看到「他没跟单」，
                 # 事后翻日志也查不出是取数晚了还是引擎判断不跟。
                 self.log.warning(
@@ -521,7 +521,7 @@ class CopyEngine(OrderLifecycle):
                 swallowed.append(f.key)
                 self.seen[f.key] = now
                 self._seen_order.append(f.key)
-                self.review.note(f, "超出恢复窗口")
+                self.review.note(f, "超出恢复窗口", monitoring=monitoring)
                 self.log.warning(
                     "重启补单窗口外的开仓信号 %s %s（%s），只记水位不补开",
                     f.symbol, f.side, f.ts)
@@ -591,9 +591,12 @@ class CopyEngine(OrderLifecycle):
     def _open(self, f: Fill, lead_notional: float | None = None,
               lead_avg_price: float | None = None,
               historical: bool = False, tag: str = "") -> bool:
+        facts = dict(started=time.time(), requested_leverage=self.rule.leverage)
+        reasons = []
+
         def note(status, pending=None):
             if not historical and not tag:
-                self.review.note(f, status, pending)
+                self.review.note(f, status, pending, constraints=tuple(dict.fromkeys(reasons)), **facts)
 
         symbol = f.symbol
         if (symbol, f.side) in self._incomplete_history:
@@ -614,9 +617,14 @@ class CopyEngine(OrderLifecycle):
                 oldest = min(oldest, self._stamp(group["ts"]))
                 lead_notional = group["notional"]
                 lead_avg_price = lead_notional / group["qty"]
-        if (not self._may_enter() or self.risk_locked or not self.orders_ready
-                or self.journal.active or symbol in self._cancel_retry
-                or symbol in self.protective_stops or self.journal.awaiting_close(symbol)):
+        blocked = ("入场暂停" if not self._may_enter() else
+                   "风控锁定" if self.risk_locked else
+                   "委托待核实" if not self.orders_ready or self.journal.active else
+                   "撤单待核实" if symbol in self._cancel_retry else
+                   "止损保护中" if symbol in self.protective_stops else
+                   "平仓待处理" if self.journal.awaiting_close(symbol) else "")
+        if blocked:
+            reasons.append(blocked)
             self._unsee(f.key)
             note("保护或委托限制")
             return False
@@ -639,7 +647,7 @@ class CopyEngine(OrderLifecycle):
             note("反向持仓")
             return False
         if symbol in self.pending:
-            ok, msg = self.cancel_entry(symbol)
+            ok, msg = self.cancel_entry(symbol, cause="新信号撤旧单")
             if not ok:
                 self.log.warning("%s", msg)
                 self._unsee(f.key)
@@ -698,10 +706,14 @@ class CopyEngine(OrderLifecycle):
         self._pos_seen[symbol] = have
         # 先按逐仓预算裁剪，再按交易所步进格式化：
         # 顺序反了的话，format_quantity 取整后的量可能又超出预算一点。
-        gap_qty = self._fit_to_budget(symbol, f.side,
-                                      max(0.0, target_qty - book), limit,
-                                      positions)
+        gap = max(0.0, target_qty - book)
+        facts.update(target=target_qty, booked=book, requested=gap, limit=limit)
+        if not target_qty:
+            reasons.append("目标数量为零")
+        gap_qty = self._fit_to_budget(symbol, f.side, gap, limit, positions, reasons=reasons)
         qty = self.executor.binance.format_quantity(symbol, gap_qty)
+        if qty < gap_qty:
+            reasons.append("数量步进取整")
         if qty > gap_qty or not isfinite(qty):
             self.log.warning("%s 委托数量精度异常，本笔不开", symbol)
             note("精度待核实")
@@ -727,7 +739,7 @@ class CopyEngine(OrderLifecycle):
             note("无法确认杠杆")
             return False
         if leverage != self.rule.leverage:
-            qty = self._fit_to_budget(symbol, f.side, qty, limit, leverage=leverage)
+            qty = self._fit_to_budget(symbol, f.side, qty, limit, leverage=leverage, reasons=reasons)
             if qty <= 0:
                 note("低于限额或步进")
                 return False
@@ -757,7 +769,7 @@ class CopyEngine(OrderLifecycle):
             return False
         # Recheck the available balance after any collateral change.
         if (have or not change) and not isinstance(self.executor.binance, MemoryBroker):
-            qty = self._fit_to_budget(symbol, f.side, qty, limit, leverage=leverage)
+            qty = self._fit_to_budget(symbol, f.side, qty, limit, leverage=leverage, reasons=reasons)
             if qty <= 0:
                 note("低于限额或步进")
                 return False
@@ -772,6 +784,7 @@ class CopyEngine(OrderLifecycle):
             note("信号过期")
             return False
         self.journal.begin(symbol, f.side, client_id, qty, book, limit, historical, leverage=leverage)
+        facts.update(sent=time.time(), client_id=client_id, quantity=qty, leverage=leverage)
         try:
             order = self.executor.binance.place_limit_order(
                 symbol, self._entry_side(f.side), qty, limit,
@@ -781,8 +794,11 @@ class CopyEngine(OrderLifecycle):
             # 同批的 CLOSE 会一起丢掉，变成裸仓。这里必须自己接住。
             order = None
             self.log.error("%s 下单异常：%s", symbol, e)
+        facts["returned"] = time.time()
         if not order:
             code = (getattr(self.executor.binance, "last_error", None) or {}).get("code")
+            if type(code) is int:
+                facts["error_code"] = code
             if code in (-1013, -1111, -1121, -2019, -4014, -4164):
                 self.journal.finish(symbol)
                 self.orders_ready = False
@@ -880,15 +896,18 @@ class CopyEngine(OrderLifecycle):
         return total
 
     def _fit_to_budget(self, symbol: str, side: str, qty: float,
-                       price: float, positions: list | None = None, *, market=False, leverage=None) -> float:
+                       price: float, positions: list | None = None, *, market=False, leverage=None, reasons=None) -> float:
         """Check new entries only. Never cap a risk-reducing exit."""
         if qty <= 0:
             return 0.0
         try:
             if positions is None:
                 positions = self.executor.binance.get_positions()
-            return fit_entry(self, symbol, qty, price, positions, market=market, leverage=leverage)
+            return fit_entry(self, symbol, qty, price, positions, market=market, leverage=leverage,
+                             reasons=reasons)
         except Exception as exc:
+            if reasons is not None:
+                reasons.append("保证金或规则待核实")
             self.log.error("%s 无法核实保证金或交易规则，本笔不开 (%s)", symbol, type(exc).__name__)
             return 0.0
 
@@ -1079,7 +1098,7 @@ class CopyEngine(OrderLifecycle):
 
     def cancel_risk_orders(self):
         for symbol in list(self.pending):
-            ok, msg = self.cancel_entry(symbol)
+            ok, msg = self.cancel_entry(symbol, cause="风控撤单")
             if not ok:
                 self.log.error("风控撤单待重试 %s", msg)
 
@@ -1158,7 +1177,7 @@ class CopyEngine(OrderLifecycle):
                 self.store.set("cancel_retry_v1", json.dumps(sorted(self._cancel_retry)))
         had_pending = symbol in self.pending
         if (symbol in self.journal.active or symbol in self.journal.residuals or (had_pending and
-                (not cancelled or self.settle_entry(self.pending[symbol]) is None))):
+                (not cancelled or self.settle_entry(self.pending[symbol], cause="平仓前撤单") is None))):
             # A reserved entry quantity is not proof of a filled position. Wait for
             # the exchange, even when there is an unrelated manual holding.
             self.journal.defer(f, ratio)
@@ -1350,7 +1369,7 @@ class CopyEngine(OrderLifecycle):
         return done
 
     # ---------- 手动干预（界面按钮调用） ----------
-    def cancel_entry(self, symbol: str) -> tuple[bool, str]:
+    def cancel_entry(self, symbol: str, *, cause="委托已撤销") -> tuple[bool, str]:
         """撤销某品种的入场挂单。
 
         改「更优幅度」不会影响已经挂出去的限价单 —— 交易所不会替你改价，
@@ -1369,7 +1388,7 @@ class CopyEngine(OrderLifecycle):
             return False, f"{symbol} 撤单异常：{type(e).__name__}: {e}"
         if not ok:
             return False, f"{symbol} 撤单未被交易所确认"
-        if self.settle_entry(p) is None:
+        if self.settle_entry(p, cause=cause) is None:
             return False, f"{symbol} 撤单成交量未确认"
         side = self._sym_side(p.side)
         # 不再用「账户持仓」抬底：账户里可能是用户自己开的同品种仓位，
@@ -1404,7 +1423,7 @@ class CopyEngine(OrderLifecycle):
             return False, f"{symbol} 撤单异常：{type(e).__name__}: {e}"
         if not ok:
             return False, f"{symbol} 撤单未确认，不追单（避免两张单叠加）"
-        remaining = self.settle_entry(p)
+        remaining = self.settle_entry(p, cause="追单前撤单")
         if remaining is None or remaining <= 0:
             return False, "没有已确认可追的剩余数量"
         side = self._sym_side(p.side)
@@ -1674,7 +1693,7 @@ class CopyEngine(OrderLifecycle):
                     self.log.warning(
                         "%s 超时撤单未被确认，保留挂单，下一轮重试", symbol)
                     continue
-                remaining = self.settle_entry(p)
+                remaining = self.settle_entry(p, cause="入场超时撤单")
                 if remaining is None:
                     continue
                 self._record({"type": "ENTRY_TIMEOUT", "symbol": symbol,
@@ -1797,7 +1816,7 @@ class CopyEngine(OrderLifecycle):
 
         # With fresh-lot sizing, OPEN already uses final surviving quantities.
         # Queue reductions before entries but leave UI signals chronological.
-        events = self.drain(fills, queue_closes=follow and self._entry_limit() > 0)
+        events = self.drain(fills, queue_closes=follow and self._entry_limit() > 0, monitoring=not follow)
         # 已实现盈亏本身就会让钱包余额变化，那是交易结果不是出入金；
         # 扣掉它才能把「他动了保证金」分离出来。按 key 去重，
         # _unsee 重试的同一笔 CLOSE 不会重复计入。
@@ -1814,7 +1833,7 @@ class CopyEngine(OrderLifecycle):
         if not follow:
             for event in events:
                 if event.action == "OPEN":
-                    self.review.note(event, "仅监控")
+                    self.review.note(event, "仅监控", monitoring=True)
         opened = closed = cancel_only = skipped = 0
         # follow=False（只监控）时跳过整个执行层：不开平仓、不止损、不对账
         # 补单。但上面的 drain/replay/账本/钱包/基线照常做，下面的 signals

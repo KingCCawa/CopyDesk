@@ -52,7 +52,8 @@ def main():
         for name in IMAGES:
             shutil.copyfile(ROOT / "docs" / name, target / "docs" / name)
         env = {k: v for k, v in os.environ.items()
-               if not k.upper().startswith(("BINANCE_", "OKX_")) and k.upper() != "PYTHONPATH"}
+               if not k.upper().startswith(("BINANCE_", "OKX_", "GH_", "GITHUB_", "COPYDESK_"))
+               and k.upper() != "PYTHONPATH"}
         env.update(TEMP=tmp, TMP=tmp, TMPDIR=tmp, QT_QPA_PLATFORM="offscreen",
                    PYTHONIOENCODING="utf-8")
         for args in cases:

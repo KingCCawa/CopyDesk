@@ -2,10 +2,10 @@
 import re
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout,
+from ui.sheet import Sheet
+from PySide6.QtWidgets import (QHBoxLayout,
     QLineEdit, QPushButton, QSizePolicy, QSlider, QStyle, QStyleOptionButton,
-    QStylePainter, QVBoxLayout)
+    QStylePainter)
 
 import i18n
 from core.sizing import COPY_MULTIPLIERS, parse_multiplier
@@ -89,28 +89,16 @@ class Track(QSlider):
         event.ignore()
 
 
-class Adjustment(QDialog):
+class Adjustment(Sheet):
     def __init__(self, parent, kind, multiple, leverage):
-        super().__init__(parent, Qt.Dialog | Qt.FramelessWindowHint)
+        super().__init__(parent, 464)
         t = i18n.translate
         self.kind, self.multiple, self.leverage = kind, multiple, leverage
         lev = kind == "leverage"
         self.scale = 1 if lev else 10
         title = t({"copy": "调整跟单倍数", "leverage": "调整下单杠杆", "okx": "调整每单倍数"}[kind])
         self.setWindowTitle(title)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setFixedWidth(464)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(18, 18, 18, 22)
-        box, body = card(22)
-        box.setObjectName("adjustment")
-        shadow = QGraphicsDropShadowEffect(box)
-        shadow.setBlurRadius(28)
-        shadow.setOffset(0, 5)
-        shadow.setColor(QColor(0, 0, 0, 85))
-        box.setGraphicsEffect(shadow)
-        outer.addWidget(box)
-        body.setSpacing(12)
+        body = self.body
 
         def button(text, slot):
             b = QPushButton(text)
@@ -206,18 +194,6 @@ class Adjustment(QDialog):
         self.field.setText(str(leverage if lev else multiple))
         self.field.setFocus()
         self.field.selectAll()
-
-    def exec(self):
-        shade = QFrame(self.parentWidget())
-        shade.setObjectName("dialogShade")
-        shade.setGeometry(self.parentWidget().rect())
-        shade.show()
-        shade.raise_()
-        try:
-            return super().exec()
-        finally:
-            shade.hide()
-            shade.deleteLater()
 
     def accept(self):
         if self._value:

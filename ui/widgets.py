@@ -25,18 +25,18 @@ import time
 MONO_FAMILY = "Consolas"
 NUM_FONT = QFont(MONO_FAMILY, 10)
 
-MODES = ("dry-run", "testnet", "live")
+MODES = ("watch", "testnet", "live")
 PCT_TEXT = {
     True: ("更优幅度", "仅当价格优于带单员成交价时挂单。"),
     False: ("可接受滑点", "允许更差的进场价，超出容差则漏单。"),
 }
 MODE_TEXT = {
-    "dry-run": "本地模拟，不下单。",
+    "watch": "只读公开信号，不下单。",
     "testnet": "测试网 Key 与实盘不通用，实盘 Key 会报 -2015。",
     "live": "走币安合约实盘，真实下单。",
 }
 # 状态栏用的短标签：不能直接拿 MODE_TEXT，那是整句说明
-MODE_SHORT = {"dry-run": "本地模拟", "testnet": "测试网", "live": "实盘"}
+MODE_SHORT = {"dry-run": "本地模拟", "watch": "公开监控", "testnet": "测试网", "live": "实盘"}
 
 
 def as_bool(value, default: bool = True) -> bool:

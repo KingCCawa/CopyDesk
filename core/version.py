@@ -1,2 +1,2 @@
 """Version displayed by the desktop app and its native installer."""
-VERSION = "0.5.4"
+VERSION = "1.0.0"

@@ -10,8 +10,10 @@ from theme_qss import CURRENT
 
 
 class EquityCurve(QWidget):
-    def __init__(self):
+    def __init__(self, *, stepped=False, empty_hint="设置带单员并开始监控后，这里将显示账户净值变化。"):
         super().__init__()
+        self.stepped = stepped
+        self.empty_hint = empty_hint
         self._pts = []
         self._times = []
         self._hover = None
@@ -109,7 +111,7 @@ class EquityCurve(QWidget):
             p.drawText(QRectF(0, y, self.width(), 20), Qt.AlignCenter, i18n.translate("暂无净值记录"))
             p.setPen(faint)
             p.drawText(QRectF(0, y+24, self.width(), 20), Qt.AlignCenter,
-                       i18n.translate("设置带单员并开始监控后，这里将显示账户净值变化。"))
+                       i18n.translate(self.empty_hint))
             return
         lo, hi = self._range
         n = len(self._pts)
@@ -147,7 +149,10 @@ class EquityCurve(QWidget):
                            time.strftime(fmt, time.localtime(stamp)))
         path = QPainterPath(point(0))
         for i in range(1, n):
-            path.lineTo(point(i))
+            pt = point(i)
+            if self.stepped:
+                path.lineTo(pt.x(), path.currentPosition().y())
+            path.lineTo(pt)
         if n>1:
             fill = QPainterPath(path)
             fill.lineTo(rect.bottomRight())

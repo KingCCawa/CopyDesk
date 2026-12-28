@@ -106,6 +106,37 @@ class FeedTests(TestCase):
         self.lead.api.detail.assert_called_once()
         self.assertEqual(self.lead.api.fills.call_count, 2)
 
+    def test_public_monitor_retains_fills_on_detail_failure(self):
+        cfg = dict(self.cfg, mode="watch")
+        self.lead.fetch_events(cfg)
+        old = self.lead._detail_ts = monotonic() - 90
+        first = Fill("2026-01-01 00:00:00", "OPEN", "LONG", "ETHUSDT", 3000, 1, 3000)
+        self.lead.api.fills.return_value = [first]
+        self.lead.api.detail.side_effect = TimeoutError()
+        fills, meta = self.lead.fetch_events(cfg)
+        self.assertEqual(fills, [first])
+        self.assertTrue(meta["balance_unavailable"])
+        self.assertEqual(meta["balance"], 0.)
+        self.assertEqual(len(meta["timing"]["new"]), 1)
+        self.assertEqual(self.lead._detail_ts, old)
+        for mode in ("live", "testnet"):
+            with self.assertRaises(TimeoutError):
+                self.lead.fetch_events(dict(cfg, mode=mode))
+        self.lead.api.detail.side_effect = None
+        _, meta = self.lead.fetch_events(cfg)
+        self.assertFalse(meta["timing"]["new"])
+        self.assertEqual(meta["balance"], 1234)
+
+    def test_rejected_detail_does_not_consume_observation(self):
+        self.lead.fetch_events(self.cfg)
+        self.lead._invalidate_cache()
+        self.lead.api.fills.return_value = [Fill("2026-01-01 00:00:00", "OPEN", "LONG", "ETHUSDT", 3000, 1, 3000)]
+        self.lead.api.detail.return_value = {"marginBalance": "NaN"}
+        with self.assertRaises(ValueError):
+            self.lead.fetch_events(self.cfg)
+        self.lead.api.detail.return_value = {"marginBalance": 500}
+        self.assertEqual(len(self.lead.fetch_events(self.cfg)[1]["timing"]["new"]), 1)
+
     def test_slow_response_is_discarded(self):
         with patch("core.lead.time.monotonic", side_effect=[1, 2, 65, 66, 67]):
             with self.assertRaises(ValueError):
@@ -163,7 +194,7 @@ class TimingTests(TestCase):
         owner = SimpleNamespace(engine=engine, broker=broker, executor=engine.executor,
                                 _broker_sig=("live", "", ""), cfg={"user_stream": True},
                                 following=False, running=Mock(), events=Queue(), _generation=3,
-                                _cfg={}, _broker_epoch=4, _last_marks={}, rule=engine.rule,
+                                _cfg={"mode": "live"}, _broker_epoch=4, _last_marks={}, rule=engine.rule,
                                 _sim_ticks={})
         owner.running.is_set.return_value = True
         monitor = Monitor(owner)
@@ -176,6 +207,11 @@ class TimingTests(TestCase):
             self.assertEqual(event[2], [])
             process.assert_not_called()
             reconcile.assert_not_called()
+            owner._cfg = {"mode": "watch"}
+            monitor.check(True)
+            update.assert_called_with(None)
+            self.assertTrue(owner.events.empty())
+            owner._cfg = {"mode": "live"}
             owner.running.is_set.return_value = False
             monitor.check(True)
             update.assert_called_with(None)

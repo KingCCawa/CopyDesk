@@ -79,7 +79,7 @@ TEXT: dict[str, str] = {
     "允许的最高杠杆": "Maximum leverage",
     "入场方式": "Entry method",
     "公开仓位可能隐藏或延迟。币数和名义金额仅换算标准 USDT 线性永续。": "Positions may be delayed or hidden. Asset amounts and notional values are estimates for standard linear USDT perpetuals only.",
-    "切换带单员会尝试撤销原入场挂单并重建跟单记录。切换前请先核对当前持仓。": "Switching traders attempts to cancel entry orders and rebuilds your copy ledger. Review positions first.",
+    "切换带单员会重建跟单记录。请先核对持仓，处理原账户的入场挂单。": "Switching traders rebuilds the copy ledger. Review positions and resolve entry orders on the original account first.",
     "切换平台保留输入，退出程序清空凭证。模拟环境是否支持跟单以 OKX 返回为准。": "Switching tabs keeps credentials in memory. Exiting clears them. OKX determines demo availability.",
     "单品种上限": "Per-symbol limit",
     "单品种金额上限": "Per-symbol cap",
@@ -255,8 +255,8 @@ TEXT: dict[str, str] = {
     "事件日志": "Event Log",
     "运行配置": "Settings",
     "概览": "Overview",
-    "交易员仓位": "Trader Positions",
-    "仓位对账": "Position Recon",
+    "交易员仓位": "Positions",
+    "仓位对账": "Reconcile",
     "CopyDesk": "CopyDesk",
     "币安": "Binance",
     "币安带单员": "Binance Lead Trader",
@@ -516,7 +516,7 @@ TEXT: dict[str, str] = {
     "近 1 年": "1Y",
 
     # ---- 状态 ----
-    "未连接": "Not Connected",
+    "未连接": "Disconnected",
     "未运行 · dry-run 本地模拟": "Idle · dry-run (local sim)",
     "已连接": "Connected",
     "连接中": "Connecting",
@@ -620,13 +620,13 @@ TEXT: dict[str, str] = {
     "启动或换人后主动拉一次 detail，立刻显示名字，不等 30 秒轮询。":
         "Pull detail once at startup or after switching traders to show the name immediately, without waiting for the 30s poll.",
     "换人即作废：标题必须先回到「未连接」，等新带单员的接口返回再显示，否则旧名字会挂在新人头上。":
-        "Invalidated on trader switch: the title must reset to Not Connected until the new trader's API responds, otherwise the old name sticks to the new one.",
+        "Invalidated on trader switch: the title must reset to Disconnected until the new trader's API responds, otherwise the old name sticks to the new one.",
     "只显示**本次会话确认过**的带单员。":
         "Only show traders confirmed in this session.",
     "配置里的 `lead_nickname` 是上次运行留下的缓存，可能是别人的、也可能早被改名；拿它填标题等于把旧数据当事实。确认的唯一来源是一次成功的接口返回。":
         "lead_nickname in config is a cache from the last run; it may belong to someone else or be outdated. The only valid source is a successful API response.",
     "未确认时写「未连接」；确认后写成「昵称 · portfolioId 尾 6 位」。":
-        "Show Not Connected until confirmed; after confirmation show Nickname · last 6 digits of portfolioId.",
+        "Show Disconnected until confirmed; after confirmation show Nickname · last 6 digits of portfolioId.",
     "跟单目标 portfolioId=": "Follow target portfolioId=",
     "币安带单本链接里的纯数字 portfolioId。": "The numeric portfolioId from the Binance copy-trade link.",
     "portfolioId 应是带单本链接里的纯数字 ID": "portfolioId should be the numeric ID from the copy-trade link",

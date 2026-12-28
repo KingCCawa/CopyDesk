@@ -22,6 +22,7 @@ APP = DIST / "CopyDesk"
 sys.path.insert(0, str(ROOT))
 from core.version import VERSION
 from core.guide_assets import IMAGES
+from core.github_app import add_client_metadata
 
 
 def run(*args, **kw):
@@ -127,6 +128,7 @@ def main():
             "--hidden-import", "socks", "--exclude-module", "tests", "--exclude-module", "numpy",
             "--exclude-module", "PIL", "--icon", icon(), "--add-data", f"{WORK / 'icon.png'}:.",
             "--add-data", f"{ROOT / 'desktop/icon-light.svg'}:."]
+    add_client_metadata(args, WORK)
     for name in IMAGES:
         image = ROOT / "docs" / name
         args.extend(["--add-data", f"{image}:docs"])
@@ -136,7 +138,8 @@ def main():
         args.extend(["--osx-bundle-identifier", "io.github.kingccawa.copydesk"])
     run(*args, "desktop/entry.py")
     for path in APP.rglob("*"):
-        if path.name in {".env", "gui-config.json", "gui.lock"} or path.match("state*.db*"):
+        if (path.name in {".env", "gui-config.json", "gui.lock"}
+                or path.match("paper-trials.json*") or path.match("state*.db*")):
             raise ValueError(f"Private file in build: {path.name}")
     {"darwin": mac, "win32": windows, "linux": linux}[sys.platform]()
     with (OUT / "SHA256SUMS.txt").open("w", encoding="ascii", newline="\n") as sums:

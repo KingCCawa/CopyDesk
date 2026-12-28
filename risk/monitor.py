@@ -94,7 +94,10 @@ class Monitor:
         if active and engine.protective_stops:
             engine.sync_stops()
         watch = active and (app.following or engine.risk_locked or engine.journal.active or engine._cancel_retry)
-        listen = live and app.cfg.get("user_stream") is True and (watch or app.running.is_set())
+        # Public polling must not reopen a previous account stream. Existing
+        # risk recovery keeps its own subscription independently of polling.
+        account_poll = app.running.is_set() and app._cfg.get("mode") == "live" if live else False
+        listen = live and app.cfg.get("user_stream") is True and (watch or account_poll)
         self.update_stream(app.broker if listen else None)
         session = (app._broker_epoch, app._generation, app._cfg) if listen else None
         if not watch:
@@ -104,7 +107,7 @@ class Monitor:
                 self.audit_one(positions, notified)
                 if listen and notified:
                     self.publish_positions(positions, session)
-            self.status = "模拟盘" if not active else "未启用"
+            self.status = "未启用"
             return
         if engine.journal.active:
             engine.recover_entries()

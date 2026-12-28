@@ -57,6 +57,15 @@ def draw_symbol(p, name, color):
             line(3, y, x-2.3, y)
             line(x+2.3, y, 21, y)
             p.drawEllipse(QPointF(x, y), 2.2, 2.2)
+    elif name == "search":
+        p.drawEllipse(QPointF(10.5, 10.5), 7, 7)
+        line(15.6, 15.6, 21, 21)
+    elif name == "verified":
+        p.drawEllipse(QPointF(12, 12), 9.5, 9.5)
+        line(7, 12, 10.5, 15.5, 17, 8.5)
+    elif name == "star":
+        line(12, 2, 15.1, 8.5, 22, 9.4, 17, 14.3, 18.2, 21.4,
+             12, 18, 5.8, 21.4, 7, 14.3, 2, 9.4, 8.9, 8.5, 12, 2)
     elif name == "panel":
         rect(2.5, 4, 19, 16)
         line(14, 5, 14, 19)
@@ -96,7 +105,11 @@ class NavButton(QPushButton):
         self.setFixedHeight(43)
         self.setCursor(Qt.PointingHandCursor)
         self.clicked.connect(lambda: tabs.setCurrentIndex(index))
-        self.setToolTip(self.text())
+        self.setToolTip(self.caption())
+
+    def caption(self):
+        # Qt escapes button mnemonics. Our custom QPainter draws literal text.
+        return self.text().replace("&&", "&")
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -123,7 +136,7 @@ class NavButton(QPushButton):
             font = p.font()
             font.setBold(selected)
             p.setFont(font)
-            p.drawText(rect.adjusted(42, 0, -2, 0), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+            p.drawText(rect.adjusted(42, 0, -2, 0), Qt.AlignVCenter | Qt.AlignLeft, self.caption())
         p.end()
 
 
@@ -163,4 +176,4 @@ class Navigation(QFrame):
         for heading in self.headings:
             heading.setVisible(not compact)
         for item in self.items:
-            item.setToolTip(item.text())
+            item.setToolTip(item.caption())

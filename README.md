@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#install"><strong>Download v0.5.4</strong></a>　·
+  <a href="#install"><strong>Download v1.0.0</strong></a>　·
   <a href="#start">Quick start</a>　·
   <a href="#sizing">Sizing & leverage</a>　·
   <a href="#okx-gallery">OKX gallery</a>　·
@@ -25,8 +25,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/copydesk-en.png"><img src="docs/copydesk-en.png" width="100%" alt="CopyDesk · Simulated account equity and positions"></a>
-  <br><sub>Current source · Binance simulation　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Screenshots.zip">Download v0.5.4 screenshots</a></sub>
+  <a href="docs/trials-en.png"><img src="docs/trials-en.png" width="100%" alt="CopyDesk · Paper copy comparison"></a>
+  <br><sub>Binance paper copy　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Screenshots.zip">Download v1.0.0 screenshots</a></sub>
 </p>
 
 Track a trader’s entries and exits, check your own fills and compare position sizes. Try Binance with simulated funds or browse public OKX positions without a key. **F1** opens the offline guide.
@@ -38,22 +38,22 @@ Track a trader’s entries and exits, check your own fills and compare position 
 
 ## Install CopyDesk
 
-The screenshots show the current source build. To use the new [sizing and leverage controls](#sizing), [run from source](#dev). The v0.5.4 installers below may look different.
+CopyDesk v1.0.0 includes [paper copy](#binance), [sizing and leverage controls](#sizing) and bilingual offline guides.
 
-Choose a platform below or see the [v0.5.4 release](https://github.com/KingCCawa/CopyDesk/releases/tag/v0.5.4). Python and Qt are bundled. Open CopyDesk directly after installation.
+Choose a platform below or see the [v1.0.0 release](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0). Python and Qt are bundled. Open CopyDesk directly after installation.
 
 | Platform | Download | Launch |
 | --- | --- | --- |
-| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Windows-x64-Setup.exe) | Run Setup, then open CopyDesk from Start or the desktop |
-| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-macOS-arm64.dmg) | Open the disk image and drag CopyDesk to Applications |
-| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-macOS-x86_64.dmg) | Same steps. Check About This Mac to identify your processor |
-| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Linux-x86_64.tar.gz) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
+| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-x64-Setup.exe) | Run Setup, then open CopyDesk from Start or the desktop |
+| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-arm64.dmg) | Open the disk image and drag CopyDesk to Applications |
+| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-x86_64.dmg) | Same steps. Check About This Mac to identify your processor |
+| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-x86_64.tar.gz) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
 
-Check downloads against [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/SHA256SUMS.txt). Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch.
+Check downloads against [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/SHA256SUMS.txt). Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch.
 
-**Start with Simulation or public data.** Live execution has not been verified end to end with live accounts.
+**Start with Paper copy or public data.** Live execution has not been verified end to end with live accounts.
 
-**Launching with start-gui.bat?** The EXE uses a separate profile. To update your source folder, review open orders and stops, close CopyDesk and extract the [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/download/v0.5.4/CopyDesk-Windows-Source-Update.zip) to a separate folder. Drag your existing CopyDesk folder onto `update-copydesk.bat`. Requires Python 3.12. Clean Git checkouts on main use a fast-forward from GitHub. Other source folders get a backup of replaced files alongside the project. Your settings, credentials, logs and databases stay in place. Run `start-gui.bat` afterwards. Hover over the logo to check the version and path.
+**Launching with start-gui.bat?** The EXE uses a separate profile. To update your source folder, review open orders and stops, close CopyDesk and extract the [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-Source-Update.zip) to a separate folder. Drag your existing CopyDesk folder onto `update-copydesk.bat`. Requires Python 3.12. Clean Git checkouts on main use a fast-forward from GitHub. Other source folders get a backup of replaced files alongside the project. Your settings, credentials, logs and databases stay in place. Run `start-gui.bat` afterwards. Hover over the logo to check the version and path.
 
 <details>
 <summary><b>Upgrading from a source checkout or moving to another computer</b></summary>
@@ -66,7 +66,7 @@ Review open orders, positions and protective stops before interrupting monitorin
 | macOS | `~/Library/Application Support/CopyDesk` |
 | Linux | `$XDG_DATA_HOME/copydesk`, defaulting to `~/.local/share/copydesk` |
 
-1. Back up `.env`, `gui-config.json`, all `state*.db*` files including matching WAL and SHM files, and any logs you need. Treat all copies as private.
+1. Back up `.env`, `gui-config.json`, `paper-trials.json`, any paper recovery backups, all `state*.db*` files including matching WAL and SHM files, and any logs you need. Treat all copies as private.
 2. Before first launch, copy the backup into an empty profile folder. The app does not scan your machine for previous installations. Keep existing profiles separate to avoid mixing accounts.
 3. Check the account, lead trader, mode, monitoring preferences and positions. Run only one copy per account. Source and installed versions have separate locks. Disable auto-start before uninstalling. Your profile remains on disk.
 
@@ -76,24 +76,61 @@ Review open orders, positions and protective stops before interrupting monitorin
 
 ## Quick start
 
-Click **EN** in the top bar to switch CopyDesk to English, or choose **运行配置 → 偏好设置 → 界面语言 → English**. Click **ZH** to switch back in the source build. Your choice is saved immediately. Some diagnostics and exchange messages may stay in their original language. Screenshots use offline examples.
+A new profile opens the welcome screen in Simplified Chinese. Choose **简体中文** or **English** to set the workspace language. The welcome screen and workspace switch immediately, and CopyDesk remembers your choice on restart. Press **Esc** to skip the invitation. Existing profiles keep their language and skip the welcome screen.
+
+If CopyDesk helps you, you can [star the project on GitHub](https://github.com/KingCCawa/CopyDesk). The same link is available in the **F1** guide. It opens the project in your browser, where you can choose **Star**.
+
+| Welcome | Quick navigation |
+| :---: | :---: |
+| [![Welcome screen with an optional GitHub link](docs/welcome-en.png)](docs/welcome-en.png) | [![Quick navigation filtered to OKX pages](docs/quick-nav-en.png)](docs/quick-nav-en.png) |
+
+Click the magnifying glass in the title bar or press **Ctrl+K** (**⌘K** on macOS). Try “copy quality”, “leverage” or “OKX”. Use **↑ / ↓** to select a result and **Enter** to open it. Navigation only opens pages or focuses settings. It never places orders.
+
+Click **EN** in the top bar to switch CopyDesk to English, or choose **运行配置 → 偏好设置 → 界面语言 → English**. Click **ZH** to switch back. Your choice is saved immediately. Some diagnostics and exchange messages may stay in their original language. Screenshots use offline examples.
 
 Click the sun or moon in the title bar to switch between the [light](docs/adjust-light-en.png) and [dark](docs/binance-setup-en.png) themes. The logo switches with the theme. The [light icon](desktop/icon-light.svg) has a white background.
 
 ## Binance
 
-### Try Binance with simulated funds
+### Monitor a Binance trader
 
 1. Select **Binance → Select Trader → Browse Traders**. Search by nickname, double-click a result, or paste a Binance Futures profile URL or numeric portfolio ID. Confirm the ID and click **Apply Trader**.
-2. Choose **Simulation** and click **Monitor**. No API key is required. The first sync establishes a baseline. Monitoring alone does not start order execution.
-3. Open **Copy P&L → Position Recon** to compare target, ledger and simulated positions. To change simulated capital, preview the result, stop monitoring, apply the change and sync again.
-4. Check the [copy multiplier and order leverage](#sizing) in the side panel and review **Settings → Limits**. Save any changes and wait for a fresh sync. Click **Review & start** and confirm the mode, trader and amount before starting. Use the event log and pending orders to see what happened.
+2. Choose **Public monitor** and click **Monitor**. View public positions, trade events and alerts without an API key. Public fills still update if the balance is unavailable. Exposure then shows a dash. This mode does not simulate fills or submit orders. For virtual funds, open **Copy P&L → Paper copy**.
+3. To trade, stop monitoring, connect an account and explicitly select Testnet or Live. Check the [copy multiplier and order leverage](#sizing) and **Settings → Limits**. Save changes, start monitoring and wait for a fresh sync before using **Review & start**. Live submits real orders.
+
+Older `dry-run` profiles open in Public monitor. They never switch automatically to Testnet or Live. Old ledgers are not imported into Paper copy.
+
+If old paper orders block an account change, stop monitoring, select **Public monitor** and review the ledger before choosing **Archive old paper orders** in the parameters panel. Archiving keeps a local snapshot and P&L history without contacting the exchange. If your profile is missing or identifies a different trader, CopyDesk keeps the ledger’s trader ID and pauses automatic monitoring, including at system startup. Review the ID and settings before resuming.
 
 Public records can arrive late or have gaps. Entries must still be open and within the configured time window, which defaults to 240 seconds. A reconciliation difference alone does not trigger a trade.
 
 | [Binance · Account setup](docs/binance-setup-en.png) | [Binance · Copy multiplier](docs/binance-multiplier-en.png) |
 | :---: | :---: |
 | <a href="docs/binance-setup-en.png"><img src="docs/binance-setup-en.png" width="100%" alt="Binance · Account setup"></a> | <a href="docs/binance-multiplier-en.png"><img src="docs/binance-multiplier-en.png" width="100%" alt="Binance · Copy multiplier"></a> |
+
+### Paper copy with zero slippage
+
+Go to **Copy P&L → Paper copy**. Set the same starting USDT for each trader. Paste Binance links or IDs, or use **Browse**. Choose **From now** for orders created after tracking starts, or **Recent orders** to include whatever history is visible. Click **Start paper copy**. Paper copy reads public data independently of your main trader. No API keys or real orders are involved.
+
+**No login is needed for the first three traders**, even if you start with one. Select **Add more** and enter one Binance link or ID per line. For a fourth trader or more, verify your existing [CopyDesk](https://github.com/KingCCawa/CopyDesk) Star to remove the fixed headcount limit. Cancel verification to keep editing. Batches cover up to three traders, with a one-minute wait after each batch. Longer lists update less often and may miss signals.
+
+- **Device login**. Configured builds show a [device code and countdown](docs/paper-star-en.png). Enter only the code from your own window at [GitHub's device page](https://github.com/login/device). The example code is invalid.
+- **Local verification**. If the build has no configured GitHub App, install [GitHub CLI](https://cli.github.com/) and run `gh auth login --hostname github.com` in a terminal. Check again in the dialog, then choose **Verify with GitHub CLI**. CopyDesk only [checks your Star status](https://docs.github.com/en/rest/activity/starring#check-if-a-repository-is-starred-by-the-authenticated-user). It never stars for you or saves a GitHub token.
+- **Restart and reorder**. Verification lasts until exit. Paper copy restarts paused with all history available. You can sync the first three traders again without verification. Pause and open [Manage list](docs/paper-list-en.png) to change their order or remove a trader. Confirming removal deletes that trader’s local paper history and keeps everyone else’s records.
+
+Paper copy scales quantities by starting capital divided by the trader’s first observed equity. Simulated entries and exits use the published average price. Price slippage is zero by construction. Fees, funding, lot sizes, margin limits and liquidations are excluded. A blank total indicates missing data. Drawdown only tracks realized P&L.
+
+With two or more traders, search by name or ID and click a column to sort. Click again to reverse the order. Missing values stay at the bottom. Filtering and sorting leave the sync list and weekly report unchanged. Select a trader to review their results.
+
+- **Balance** plots starting capital plus realized P&L by public order time. Hover or use the arrow keys to inspect individual exits. This excludes open P&L. Win rate counts profitable exits as a share of matched exits.
+- **7D P&L** groups matched exits by contract and side. Each trader's unrealized P&L uses prices from their own sync.
+- **Export CSV** saves all retained paper fills for the selected trader, including local time offsets, quantities, prices, amounts and cumulative returns. A return of `0.05` means 5%. The file omits names and IDs but contains amounts. Keep it private. **Copy weekly report** hides both identities and amounts.
+
+Public records can have gaps. Resuming may include orders from a pause. After the initial sync, each trader keeps the original equity used to size paper fills. Later updates only need public orders and prices.
+
+**Recovering local history**. If some entries in `paper-trials.json` are damaged, choose **Back up and recover** before starting. Check the counts and confirm to save a copy of the original as `paper-trials.json.*.bak` and restore intact traders in order. If the list is ambiguous or unreadable, the original stays untouched. New data in that case lasts only for this session.
+
+[Paper copy comparison with sample data](docs/trials-en.png)
 
 <a name="binance-copy-multiplier"></a>
 <a name="sizing"></a>
@@ -126,7 +163,7 @@ Both dialogs use a fixed example. Suppose the trader has a 1,000 USDT wallet and
 
 #### When a contract has a lower leverage cap
 
-**Simulation** uses the selected leverage locally. **Testnet and Live** check the account’s tier for the contract and projected position value. Your own leverage limit under **Settings → Limits** still applies. A setting above that limit prevents copying from starting.
+**Testnet and Live** check the account’s tier for the contract and projected position value. Your own leverage limit under **Settings → Limits** still applies. A setting above that limit prevents copying from starting.
 
 | Situation | What CopyDesk does |
 | --- | --- |
@@ -134,7 +171,7 @@ Both dialogs use a fixed example. Suppose the trader has a 1,000 USDT wallet and
 | Existing position in the same direction | Keeps its current leverage if compatible. Incompatible positions, outstanding orders on the symbol or unverified tiers or settings block entry. |
 | Insufficient margin | Reduces the order to fit, or skips it below the minimum quantity or notional. A market chase cannot exceed the original order’s leverage. |
 
-In **Trade Events → Copy quality**, double-click a direct entry to see **Effective leverage** for a submitted order. Check **Event Log** for the reason an order was capped, reduced or skipped.
+In **Trade Events → Copy quality**, double-click a direct entry to compare **Configured leverage** with **Submitted leverage**. Check **Event Log** for the reason an order was capped, reduced or skipped.
 
 <a name="review-binance-entries-in-the-source-build"></a>
 
@@ -142,7 +179,19 @@ In **Trade Events → Copy quality**, double-click a direct entry to see **Effec
 
 [Copy quality (simulation)](docs/copy-quality-en.png) · [Chart (public data)](docs/market-chart-en.png)
 
-In **Trade Events → Copy quality**, double-click a row to inspect the decision, order and available fill details. The app keeps up to 500 direct entry decisions in memory for the current account and trader. Closing the app clears these records. Synthetic top-ups and historical entries are excluded. A dash indicates missing confirmation. The price study counts sampled mark-price touches during each signal window. It cannot estimate fills or returns.
+In **Trade Events → Copy quality**, double-click a row to inspect the decision, order and available fill details. The app keeps up to 500 direct entry decisions in memory for the current account and trader. Closing the app clears these records. Synthetic top-ups and historical entries are excluded. A dash indicates missing confirmation.
+
+Open **Trade Events → Entry gaps** to filter by contract and category. **All** counts each signal once. Monitoring, covered targets and grouped or closed signals are excluded. Pending orders do not count as unfilled. Missing receipts stay unverified.
+
+Double-click a row or press **Enter** to see the execution timeline. Compare first observation, order request, local return and final verification. An exchange update timestamp does not establish fill time. Reopen the snapshot to refresh it. Press **F1** on either review tab for an example.
+
+For example, a target of 1.2 with 0.2 on the ledger leaves 1.0 to order. If margin limits the order to 0.6 and 0.35 fills before cancellation, the entry appears under both **Reduced** and **Partial**. Later chases and top-ups are separate.
+
+[Entry gaps simulation](docs/entry-gaps-en.png) · [Execution timeline simulation](docs/entry-timeline-en.png)
+
+Click **Export CSV** in **Copy quality** or **Entry gaps** to save the filtered rows as they were when you clicked. Headers use the interface language. Timestamps include the local UTC offset. A blank fill quantity means unknown and zero means verified unfilled. The file omits account, trader and order IDs but contains times, symbols, prices and quantities. Keep it private.
+
+The price study counts sampled mark-price touches during each signal window. It cannot estimate fills or returns.
 
 Double-click an open position or select **Chart & signals** to open public Binance candles. Select **View trade events** to filter the table by contract. The chart shows the trader’s public entries and exits. Use **Refresh chart** for new candles.
 
@@ -233,6 +282,7 @@ Choose from six locally generated tones in Binance activity or the OKX header. B
 | Ctrl + 1–7 | Open a Binance page, including activity on 2 and settings on 7 |
 | Ctrl + 8 | Return to the last OKX page |
 | Ctrl + B | Toggle the Binance parameters panel |
+| Ctrl + K | Find pages and settings. Press Esc to dismiss. |
 | Enter / Esc | Apply or cancel a slider edit. Save the configuration separately after applying it. |
 | F1 | Open the offline guide, data folder or latest release. Copy system info includes only app version, OS, CPU architecture, Qt version and install type |
 | F5 | Refresh the current exchange when available |
@@ -263,6 +313,8 @@ python gui.py
 
 The offline suite isolates account files and disables external connections. Add `--stress` to replay 10,000 simulated polls with 48 restarts across long and short positions. The separate `run_all.py` tool includes network and account probes.
 
-Build from the current checkout to include the controls shown here. To reproduce the v0.5.4 installers, use the [v0.5.4 source](https://github.com/KingCCawa/CopyDesk/tree/v0.5.4). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
+Build from the current checkout to include the controls shown here. To reproduce the v1.0.0 installers, use the [v1.0.0 source](https://github.com/KingCCawa/CopyDesk/tree/v1.0.0). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
+
+For optional GitHub device sign-in, enable Device Flow for a GitHub App with read-only Starring and Metadata permissions. Set `COPYDESK_GITHUB_CLIENT_ID` to its **public client ID** at runtime or before building. The desktop workflow reads the same repository variable. The packaged value is public. Never supply a secret or token. Without a client ID, verification via GitHub CLI remains available.
 
 [Operations guide (中文)](docs/TERMINAL.md) · [Maintenance](MAINTENANCE.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY.md) · [MIT license](LICENSE)

@@ -5,7 +5,8 @@ from unittest.mock import Mock, patch
 from dataclasses import replace
 
 from core.reconciliation import compare_positions
-from core.review import PriceStudy
+from core.review import PriceStudy, venue_time
+from risk.limits import Limits
 from core.timing import Observation
 from copy_engine import _fill, _make
 from feed import Rule
@@ -46,6 +47,117 @@ class ReviewTests(TestCase):
         self.engine.process([self.fill], follow=False)
         self.assertEqual(self.engine.review.rows[self.fill.key].status, "仅监控")
         self.assertFalse(self.broker.calls)
+        self.assertFalse(self.engine.review.rows[self.fill.key].issues)
+
+    def test_quantity_gap_excludes_prior_reservations(self):
+        f = self.fill
+        self.engine._set_filled(f.symbol, f.side, .3)
+        self.engine.process([f])
+        row = self.engine.review.rows[f.key]
+        self.assertEqual((row.target, row.booked), (1, .3))
+        self.assertAlmostEqual(row.requested, .7)
+        self.assertAlmostEqual(row.quantity, .7)
+        self.assertFalse(row.issues)
+        self.assertLessEqual(row.started, row.sent)
+        self.assertLessEqual(row.sent, row.returned)
+        self.assertLessEqual(row.returned, row.decided)
+
+    def test_reduced_and_partial_are_independent(self):
+        f = self.fill
+        self.engine.limits = Limits(per_symbol=50)
+        self.engine.process([f], marks={f.symbol: 100})
+        pending = self.engine.pending[f.symbol]
+        row = self.engine.review.rows[f.key]
+        self.assertEqual((row.requested, row.quantity, row.reason), (1, .5, "单品种上限"))
+        self.assertEqual(row.issues, ("缩量",))
+        self.broker.query_order = Mock(return_value=dict(status="CANCELED", executedQty=".25",
+                                                         updateTime=1800000000123))
+        self.engine.settle_entry(pending, cause="入场超时撤单")
+        row = self.engine.review.rows[f.key]
+        self.assertEqual(row.issues, ("部分成交", "缩量"))
+        self.assertEqual(row.venue_updated, 1800000000.123)
+        self.assertEqual(row.reason, "入场超时撤单")
+        self.assertEqual(row.constraints, ("单品种上限",))
+
+    def test_margin_and_blocked_entry(self):
+        f = self.fill
+        self.engine.margin_budget = 1
+        self.engine.process([f], marks={f.symbol: 100})
+        row = self.engine.review.rows[f.key]
+        self.assertEqual((row.quantity, row.reason), (.2, "可用保证金不足"))
+        self.engine.entry_permitted = lambda: False
+        other = replace(f, symbol="ETHUSDT")
+        self.engine.process([f, other])
+        blocked = self.engine.review.rows[other.key]
+        self.assertEqual((blocked.issues, blocked.reason), (("未提交",), "入场暂停"))
+        self.assertIsNone(blocked.sent)
+
+    def test_timeout_requires_terminal_receipt(self):
+        f = self.fill
+        self.engine.rule.entry_timeout_s = 1
+        self.engine.process([f])
+        self.engine.pending[f.symbol].created_at -= 1000
+        self.engine.reconcile()
+        row = self.engine.review.rows[f.key]
+        self.assertEqual(row.issues, ("零成交",))
+        self.assertEqual(row.reason, "入场超时撤单")
+        self.assertIsNone(row.venue_updated)
+
+    def test_lost_ack_can_recover_without_false_miss(self):
+        f = self.fill
+        self.broker.place_limit_order = Mock(return_value=None)
+        self.engine.process([f])
+        book = self.engine.review
+        row = book.rows[f.key]
+        self.assertEqual(row.issues, ("待核实",))
+        self.assertIsNone(row.executed)
+        result = dict(clientOrderId="wrong", orderId=55, symbol=f.symbol, side="BUY",
+                      status="FILLED", executedQty="1", avgPrice="99.5")
+        self.broker.query_order = Mock(return_value=result)
+        self.engine.recover_entries()
+        self.assertEqual(book.rows[f.key], row)
+        result["clientOrderId"] = row.client_id
+        self.engine.recover_entries()
+        recovered = book.rows[f.key]
+        self.assertEqual((recovered.order_id, recovered.executed, recovered.average), ("55", 1, 99.5))
+        self.assertFalse(recovered.issues)
+        self.assertEqual(recovered.sent, row.sent)
+        self.broker.place_limit_order.assert_called_once()
+
+    def test_recovered_pending_then_bad_receipt_then_settled(self):
+        f = self.fill
+        self.broker.place_limit_order = Mock(return_value=None)
+        self.engine.process([f])
+        book = self.engine.review
+        result = dict(clientOrderId=book.rows[f.key].client_id, orderId=55, status="NEW")
+        self.broker.query_order = Mock(return_value=result)
+        self.engine.recover_entries()
+        self.assertFalse(book.rows[f.key].issues)
+        p = self.engine.pending[f.symbol]
+        result.update(status="CANCELED", executedQty="NaN")
+        self.engine.settle_entry(p)
+        self.assertEqual(book.rows[f.key].issues, ("待核实",))
+        result.update(executedQty="0")
+        self.engine.settle_entry(p)
+        self.assertEqual(book.rows[f.key].issues, ("零成交",))
+
+    def test_first_observation_survives_retry(self):
+        f = self.fill
+        book = self.engine.review
+        book.note(f, "信号过期", monitoring=True)
+        self.assertFalse(book.rows[f.key].issues)
+        book.attach_observations({f.key: Observation(15, 3, 1, True)})
+        self.assertIsNone(book.rows[f.key].seen_at)
+        book.attach_observations({f.key: Observation(17, 3, 1, False)})
+        book.note(f, "提交失败")
+        book.attach_observations({f.key: Observation(20, 3, 1, False)})
+        row = book.rows[f.key]
+        self.assertEqual((row.attempts, row.seen_at, row.issues), (2, 17, ("提交失败",)))
+        for status in ("目标已覆盖", "批次已合并或已平"):
+            self.assertFalse(replace(row, status=status).issues)
+        for stamp in (None, "not a date", 1, float("inf"), -500):
+            self.assertIsNone(venue_time(dict(updateTime=stamp)))
+
 
     def test_price_study_excludes_baseline_and_missing_quotes(self):
         study = PriceStudy()
@@ -83,6 +195,20 @@ class EnglishTests(TestCase):
         self.addCleanup(i18n.set_language, i18n.get_language())
         i18n.set_language("en")
         self.translate = i18n.translate
+
+    def test_paper_csv_retains_full_history_and_literal_symbols(self):
+        import csv
+        from simulation.trial import Trade
+        from ui.review_export import paper_csv
+        opened = Trade(1800000000, "  =1+2", "LONG", "OPEN", .5, 100, None)
+        closed = replace(opened, action="CLOSE", pnl=-1, price=98)
+        rows = [opened, closed] * 2500
+        text = paper_csv(rows, 10000).decode("utf-8-sig")
+        self.assertNotRegex(text, "[一-龥]")
+        data = list(csv.reader(text.splitlines()))
+        self.assertEqual(len(data), 5001)
+        self.assertEqual(data[1][1], "'  =1+2")
+        self.assertEqual(list(map(float, data[-1][7:])), [-1., 7500., -.25])
 
     def test_catalog_keeps_parameters(self):
         from ui.english import TEMPLATES
