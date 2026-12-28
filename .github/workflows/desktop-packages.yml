@@ -26,6 +26,10 @@ jobs:
             target: macOS-x86_64
           - os: ubuntu-22.04
             target: Linux-x86_64
+    # Queue the two Mac builds separately within this run.
+    concurrency:
+      group: desktop-${{ github.run_id }}-${{ startsWith(matrix.os, 'macos-') && 'mac' || matrix.target }}
+      cancel-in-progress: false
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -43,6 +47,8 @@ jobs:
       - run: python -B -m unittest discover -s tests -p test_desktop.py
       - if: runner.os == 'Linux'
         run: python -B offline_check.py --stress
+      - if: runner.os == 'Linux'
+        run: node --test site/model.test.cjs
       - if: runner.os == 'Windows'
         shell: cmd
         run: |
@@ -68,7 +74,7 @@ jobs:
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'KingCCawa/CopyDesk' &&
-      github.event.head_commit.message == 'Release CopyDesk v1.0.0'
+      github.event.head_commit.message == 'Release CopyDesk v1.1.0'
     needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -85,6 +91,7 @@ jobs:
       - name: Verify all packages and bundle offline screenshots
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mkdir release
           for platform in Windows-x64 macOS-arm64 macOS-x86_64 Linux-x86_64; do
             (cd "packages/CopyDesk-$platform" && sha256sum --check SHA256SUMS.txt)
@@ -99,18 +106,18 @@ jobs:
           zip -j release/CopyDesk-Windows-Source-Update.zip desktop/update-copydesk.bat core/source_update.py source.zip
           unzip -t release/CopyDesk-Windows-Source-Update.zip
           (cd release && sha256sum CopyDesk-* > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
-      - name: Publish v1.0.0 and check its tag and attachments
+      - name: Publish v1.1.0 and check its tag and attachments
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v1.0.0" --jq length)" = 0
-          test "$(python3 -c 'from core.version import VERSION; print(VERSION)')" = 1.0.0
-          gh release create v1.0.0 release/* --latest --target "$GITHUB_SHA" --title "CopyDesk v1.0.0" --notes-file desktop/release-notes.md
-          gh release view v1.0.0 --json url,isDraft,assets --jq '{url, isDraft, files: [.assets[].name]}'
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.0.0" --jq .sha)" = "$GITHUB_SHA"
-          test "$(gh release view v1.0.0 --json assets --jq '.assets | length')" = 8
-          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v1.0.0
-          gh release download v1.0.0 --dir downloaded
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v1.1.0" --jq length)" = 0
+          test "$(python3 -c 'from core.version import VERSION; print(VERSION)')" = 1.1.0
+          gh release create v1.1.0 release/* --latest --target "$GITHUB_SHA" --title "CopyDesk v1.1.0" --notes-file desktop/release-notes.md
+          gh release view v1.1.0 --json url,isDraft,assets --jq '{url, isDraft, files: [.assets[].name]}'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.1.0" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh release view v1.1.0 --json assets --jq '.assets | length')" = 8
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v1.1.0
+          gh release download v1.1.0 --dir downloaded
           (cd downloaded && sha256sum --check ../release/SHA256SUMS.txt)
           cmp release/SHA256SUMS.txt downloaded/SHA256SUMS.txt

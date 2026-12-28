@@ -7,17 +7,17 @@
 
 # CopyDesk
 
-### Review fills and track changes in equity.
+### Follow traders, check fills and get alerts.
 
-**A desktop copy trading workspace for Binance Futures and OKX perpetuals.**<br>View public positions and compare Binance traders with paper funds. No API key required.
+**A desktop copy trading workspace for Binance Futures and OKX perpetuals.**<br>Compare Binance traders with paper funds, review OKX fills and receive alerts on your phone. Public data and paper copy need no API key.
 
-[![CopyDesk v1.0.0](https://img.shields.io/badge/release-v1.0.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
+[![CopyDesk v1.1.0](https://img.shields.io/badge/release-v1.1.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
 
-**[Website & demo](https://kingccawa.github.io/CopyDesk/)**　·　[Download](#install)　·　[Quick start](#start)　·　[User guide](docs/GUIDE.md)　·　[Issues](https://github.com/KingCCawa/CopyDesk/issues)　·　[简体中文](README.zh-CN.md)
+**[Website & demo](https://kingccawa.github.io/CopyDesk/)**　·　[Download](#install)　·　[Alerts](#notifications)　·　[Quick start](#start)　·　[User guide](docs/GUIDE.md)　·　[Issues](https://github.com/KingCCawa/CopyDesk/issues)　·　[简体中文](README.zh-CN.md)
 
 <a href="docs/live-poster-en.png"><img src="docs/live-poster-en.png" width="840" alt="Binance live copy equity poster with illustrative data"></a>
 
-<sub>Live copy poster · Illustrative data · Source build only　·　<a href="docs/GUIDE.md#live-share">How to export</a>　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Screenshots.zip">Offline screenshots</a></sub>
+<sub>Live copy poster · Illustrative data · v1.1.0　·　<a href="docs/GUIDE.md#live-share">How to export</a>　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Screenshots.zip">Offline screenshots</a></sub>
 
 </div>
 
@@ -37,11 +37,11 @@ Select a trader and open **Balance** to see when each exit changed the realized 
 
 | Windows | macOS | Linux |
 | :---: | :---: | :---: |
-| [x64 installer](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-x64-Setup.exe) | [Apple silicon](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-arm64.dmg) · [Intel](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-x86_64.dmg) | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-x86_64.tar.gz) |
+| [x64 installer](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-x64-Setup.exe) | [Apple silicon](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-arm64.dmg) · [Intel](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-x86_64.dmg) | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-x86_64.tar.gz) |
 
 Python and Qt are bundled. Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your system may block the first launch.
 
-[Release notes](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0) · [SHA-256 checksums](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/SHA256SUMS.txt) · [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-Source-Update.zip) · [Upgrade guide](docs/GUIDE.md#upgrade)
+[Release notes](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0) · [SHA-256 checksums](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/SHA256SUMS.txt) · [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-Source-Update.zip) · [Upgrade guide](docs/GUIDE.md#upgrade)
 
 <a name="start"></a>
 
@@ -51,9 +51,9 @@ Python and Qt are bundled. Windows builds are unsigned. Mac builds are ad hoc si
 2. Set the starting balance per trader. Select **Browse** or paste a Binance trader link. The first three traders need no login.
 3. Choose **Recent orders** to replay visible fills or **From now** to follow new orders. Select **Start paper copy**.
 
-**In the current source build** select a trader with paper fills and open [Analyze and share](docs/GUIDE.md#insights). Review nine metrics, compare three traders over the same period or save an [anonymous poster](docs/paper-poster-en.png). These tools are not in the v1.0.0 installers.
+Select a trader with paper fills and open [Analyze and share](docs/GUIDE.md#insights). Review nine metrics, compare three traders over the same period or save an [anonymous poster](docs/paper-poster-en.png).
 
-**Run paper copy alongside a live session** in the current source build. Live and testnet show **Status** in the main panel while paper sync continues. Use **Settings → General → Background paper copy** to pause, resume or open its own window. [How the two sessions work](docs/GUIDE.md#background)
+**Run paper copy alongside a live session**. Live and testnet show **Status** in the main panel while paper sync continues. Use **Settings → General → Background paper copy** to pause, resume or open its own window. [How the two sessions work](docs/GUIDE.md#background)
 
 Paper copy reads public data and sends no orders. It uses the trader’s reported average fill prices, so simulated slippage is zero. Public fills can arrive late or be missing. Fees, funding and liquidation are excluded.
 
@@ -96,7 +96,7 @@ Open **Trade Events → Entry gaps**, select a signal and press `Enter`. Say the
 
 ## OKX
 
-**Source build**　Track [copy P&L by trader](docs/okx-pnl-en.png), [group executions by order](docs/okx-fills-en.png) and export filtered rows. See the [review guide](docs/GUIDE.md#okx-review).
+Track [copy P&L by trader](docs/okx-pnl-en.png), [group executions by order](docs/okx-fills-en.png) and export filtered rows. See the [review guide](docs/GUIDE.md#okx-review).
 
 Press `Ctrl+8` and choose **Load Traders** to browse public positions and recent exits without an API key. Connect your account to compare the trader’s activity with your own fills.
 
@@ -109,9 +109,15 @@ Press `Ctrl+8` and choose **Load Traders** to browse public positions and recent
 
 <a name="dev"></a>
 
-## Operation alerts
+<a name="notifications"></a>
 
-The current source build can send **lead activity, account activity, risk and copy status** alerts to QQ, WeChat, DingTalk, WeCom and email. All channels start off. [Set up notifications and send a test](docs/GUIDE.md#notifications).
+## Which alerts can I receive?
+
+**QQ and WeChat** use PushPlus. **DingTalk and WeCom** use group robots. **Email** connects to your SMTP server over TLS. All channels start off.
+
+Open **Settings → General → Configure notifications**. Choose lead activity, account activity, risk or copy status, send a test and enable your destinations. A public lead signal is separate from your own fill. OKX fill alerts require auto-refresh on the Account Fills page.
+
+[Preview sample alerts](https://kingccawa.github.io/CopyDesk/#notifications) · [Setup and privacy](docs/GUIDE.md#notifications)
 
 ## Documentation
 

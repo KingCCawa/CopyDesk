@@ -43,6 +43,33 @@ class ReviewTests(TestCase):
         self.engine.settle_entry(pending)
         self.assertIsNone(self.engine.review.rows[f.key].executed)
 
+    def test_notify_terminal_fill_only_once_and_never_infer_a_fill(self):
+        for ratio, outcome in [(None, "ENTRY_UNVERIFIED"), (0, "ENTRY_UNFILLED"),
+                               (.5, "ENTRY_PARTIAL"), (1, "ENTRY_FILLED")]:
+            with self.subTest(outcome=outcome):
+                engine, broker = _make(True)
+                engine.needs_baseline = False
+                engine.process([self.fill])
+                p = engine.pending[self.fill.symbol]
+                engine.action_sink = Mock()
+                if ratio is None:
+                    broker.positions[p.symbol] = p.qty
+                else:
+                    broker.query_order = Mock(return_value={"orderId": p.order_id,
+                        "status": "FILLED" if ratio == 1 else "CANCELED", "executedQty": p.qty * ratio})
+                engine.settle_entry(p)
+                engine._record(dict(type="ENTRY_SETTLED", symbol=p.symbol))
+                engine.action_sink.assert_called_once_with(
+                    dict(type=outcome, symbol=p.symbol, side=self.fill.side))
+
+    def test_no_notification_on_uncertain_receipt(self):
+        self.engine.process([self.fill])
+        p = self.engine.pending[self.fill.symbol]
+        self.engine.action_sink = Mock()
+        self.broker.query_order = Mock(return_value={"status": "NEW"})
+        self.assertIsNone(self.engine.settle_entry(p))
+        self.engine.action_sink.assert_not_called()
+
     def test_monitoring_is_not_a_submission(self):
         self.engine.process([self.fill], follow=False)
         self.assertEqual(self.engine.review.rows[self.fill.key].status, "仅监控")

@@ -1,29 +1,21 @@
-## CopyDesk 1.0 · 首个正式版
+## 消息通知与跟单复盘
 
-第一次使用，建议先在「跟单盈亏 → 模拟跟单」里比较交易员。无需交易所密钥，程序不会提交真实订单。
+- **操作提醒**　打开「运行配置 → 偏好设置 → 配置消息通知」。QQ 和个人微信通过 PushPlus 转发，钉钉与企业微信用群机器人，邮箱走加密 SMTP。默认全部关闭，支持单独测试。
+- **币安**　区分带单员信号与账户委托结果。实盘和测试网运行时可继续后台模拟跟单。新增模拟组合对比、回撤分析、匿名海报和实盘净值分享图。
+- **OKX**　查看带单员跟单盈亏曲线，按订单合并分笔成交并导出筛选结果。账户成交提醒需留在该页并开启自动刷新。
 
-- **零滑点模拟跟单** 按公开成交均价回放，支持搜索、排序、已实现余额曲线、七日归因和完整流水 CSV。前三位无需登录，已点 Star 的用户可主动验证 GitHub 身份后添加更多交易员。验证仅本次有效。未配置设备授权时可使用 GitHub CLI。
-- **币安与 OKX 工作台** 支持币安公开监控、独立设置跟单倍数与下单杠杆、跟单质量复盘，以及查看 OKX 官方跟单与账户成交。
-- **中英文界面** 首次启动可选语言。按 Ctrl+K 快速导航，按 F1 查看离线指南。
-- **旧版升级** 先备份个人数据并核对持仓、挂单和止损。旧模拟盘配置进入公开监控。原来从源码启动的用户可使用 [Windows 源码更新包](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-Source-Update.zip)，安装版和源码版使用不同的数据目录。
+[中文指南](https://github.com/KingCCawa/CopyDesk/blob/v1.1.0/docs/GUIDE.zh-CN.md#notifications) · [升级与迁移](https://github.com/KingCCawa/CopyDesk/blob/v1.1.0/docs/GUIDE.zh-CN.md#upgrade) · [官网演示](https://kingccawa.github.io/CopyDesk/)
 
-Windows x64 下载 Setup.exe，Mac 按芯片选择 arm64 或 x86_64 的 DMG，Linux x86_64 选择 DEB 或 tar.gz。请用 SHA256SUMS.txt 核对文件。Windows 安装包未签名，Mac 版未经过 Apple 公证。
+升级前核对持仓、挂单和止损，备份本机配置和数据。安装版与源码版使用不同目录。通知可能延迟或丢失，成交请以交易所记录为准。
 
-公开记录可能延迟或不完整。模拟结果不含手续费、资金费和强平，无法代表实盘表现。本版未进行实盘端到端验证。关闭工作台不会停止 OKX 官方跟单。
+## Notifications and execution review
 
-[中文使用指南](https://github.com/KingCCawa/CopyDesk/blob/v1.0.0/README.zh-CN.md)
+- **Alerts**　Open Settings → General → Configure notifications. Connect QQ or WeChat via PushPlus, DingTalk or WeCom via group robots, or email via encrypted SMTP. All channels are off by default.
+- **Binance**　Separate lead signals from account order outcomes. Keep paper portfolios running alongside live or testnet sessions, compare traders, review drawdown and export anonymous charts.
+- **OKX**　Review copy P&L by trader, group fills by order and export filtered rows. Stay on Account Fills with auto-refresh enabled to receive fill alerts.
 
-## First stable release
+[User guide](https://github.com/KingCCawa/CopyDesk/blob/v1.1.0/docs/GUIDE.md#notifications) · [Upgrade notes](https://github.com/KingCCawa/CopyDesk/blob/v1.1.0/docs/GUIDE.md#upgrade)
 
-Open **Copy P&L → Paper copy** to compare traders using public fills. No exchange credentials or real orders are involved.
+Check positions, open orders and stops before upgrading. Back up local data. Installers and source checkouts use separate profiles. Confirm trades at the exchange since notifications can be delayed or missed.
 
-- **Paper copy** replays published average prices with zero simulated slippage. Search and sort traders, inspect realized balances, review seven-day P&L and export fills. The first three traders need no login. Users who have starred the project can verify their GitHub account to add more for this session. GitHub CLI works without a configured device login.
-- **Binance and OKX** include public monitoring on Binance, separate controls for copy size and order leverage, execution reviews and OKX native copy activity.
-- **Languages and navigation** select English or Chinese at first launch. Use Ctrl+K for quick navigation and F1 for offline guides.
-- **Upgrading** back up your profile and check open orders, positions and stops. Old simulation profiles open in Public monitor. Installed builds use a separate data folder from source checkouts.
-
-Choose Setup.exe for Windows x64, the arm64 or x86_64 DMG for your Mac, or DEB or tar.gz for Linux x86_64. Check downloads against SHA256SUMS.txt. Windows packages are unsigned. Mac builds are ad hoc signed without notarization.
-
-Public fills can be delayed or incomplete. Paper results exclude fees, funding and liquidation. Live trading has not been tested end to end. Closing CopyDesk does not stop OKX native copying.
-
-[English guide](https://github.com/KingCCawa/CopyDesk/blob/v1.0.0/README.md)
+**Downloads**　Windows x64 EXE (unsigned) · macOS arm64 or Intel DMG (ad hoc signed, unnotarized) · Linux amd64 DEB or tar.gz. The Windows source update ZIP is for existing source users. Verify downloads with SHA256SUMS.txt.

@@ -345,4 +345,16 @@ class OrderLifecycle(Protection):
         self._set_filled(symbol, side, value)
         # Do not attribute a net position delta to a particular order.
         self.review.settle(p, executed if receipt else None, average, order=order, cause=cause)
+        # A net change in position is insufficient evidence of an individual fill.
+        # A cancellation with no fills already has its own action notification.
+        if not receipt:
+            outcome = "ENTRY_UNVERIFIED"
+        elif executed >= p.qty:
+            outcome = "ENTRY_FILLED"
+        elif executed > 0:
+            outcome = "ENTRY_PARTIAL"
+        else:
+            outcome = "ENTRY_UNFILLED"
+        if not cause or outcome != "ENTRY_UNFILLED":
+            self._observe_action({"type": outcome, "symbol": symbol, "side": side})
         return remaining

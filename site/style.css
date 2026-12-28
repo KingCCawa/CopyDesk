@@ -76,6 +76,26 @@ h3{font-size:23px}
 #get .notice{font-size:13px;margin:24px auto 65px;max-width:740px}
 footer{border-top:1px solid var(--line);padding:26px 0 40px;gap:22px;font-size:14px}
 footer button{margin-left:auto}
+#notifications{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;scroll-margin-top:100px;margin:68px 0}
+.alertIntro h2{line-height:1.2;margin:12px 0}
+.alertIntro p{font-size:16px;color:var(--soft);line-height:1.8;margin-bottom:18px}
+.alertIntro a{font-weight:600;color:var(--accent)}
+.alertSamples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;min-width:0;margin:0;padding:18px;border:1px solid var(--line);border-radius:22px;background:var(--panel)}
+.alertSamples legend,.alertSamples input{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.alertSamples label{padding:9px 0;cursor:pointer;color:var(--soft);font-size:14px;text-align:center;border-radius:10px}
+.alertSamples label:hover{color:var(--ink)}
+.alertSamples input:checked+label{background:var(--glow);color:var(--ink);font-weight:650}
+.alertSamples input:focus-visible+label{outline:2px solid var(--accent)}
+.alertBody{grid-column:1/-1;margin:12px 0 8px;padding:22px 24px;border-radius:15px;background:linear-gradient(120deg,#262a31,#15171b);color:#faf9f5;min-height:158px}
+.alertBrand{display:flex;gap:9px;align-items:center;color:#edcb91;font-weight:650;margin-bottom:16px}
+.alertBrand small{margin-left:auto}
+.alertBody small{color:#c3c8d1;font-weight:400;font-size:13px}
+.alertBody strong{display:block;margin-top:5px;font-size:clamp(16px,1.5vw,20px)}
+.alertBody>div:not(.alertBrand){display:none}
+#alertLead:checked~.alertBody .leadExample,#alertOrder:checked~.alertBody .orderExample,
+#alertRisk:checked~.alertBody .riskExample,#alertStatus:checked~.alertBody .statusExample{display:block}
+.alertSamples p{grid-column:1/-1;text-align:center;font-size:13px;color:var(--soft)}
+@media(max-width:850px){#notifications{grid-template-columns:1fr;gap:24px;margin:40px 0}.alertSamples{padding:10px}.alertBody{padding:18px}.alertSamples label{font-size:13px}}
 #faq{display:grid;grid-template-columns:40% 1fr;gap:24px;margin:65px 0;padding-top:35px;border-top:1px solid var(--line)}
 #faq h2{font-size:clamp(25px,3vw,36px);margin:6px 0 16px}
 #faq a{color:var(--accent);font-size:14px}

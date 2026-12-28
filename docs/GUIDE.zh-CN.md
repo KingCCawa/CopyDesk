@@ -11,22 +11,22 @@
 
 ## 安装与启动
 
-CopyDesk v1.0.0 首个正式版包含[模拟跟单](#paper)、[跟单倍数与杠杆调节面板](#sizing)和中英文离线指南。
+CopyDesk v1.1.0 新增[消息通知](#notifications)、[后台模拟跟单](#background)和 [OKX 复盘](#okx-review)，支持[模拟跟单](#paper)、[跟单倍数与杠杆调节面板](#sizing)和中英文离线指南。
 
-从 [GitHub Release](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0) 下载对应平台的安装包。已包含 Python 和 Qt，安装后直接打开 CopyDesk，**无需运行批处理文件**。
+从 [GitHub Release](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0) 下载对应平台的安装包。已包含 Python 和 Qt，安装后直接打开 CopyDesk，**无需运行批处理文件**。
 
 | 平台 | 下载 | 安装与启动 |
 | --- | --- | --- |
-| Windows x64 | [安装程序 EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-x64-Setup.exe) | 双击安装程序，从开始菜单或桌面打开 CopyDesk |
-| Mac · Apple 芯片 | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-arm64.dmg) | 打开磁盘映像，将 CopyDesk 拖到「应用程序」 |
-| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-x86_64.dmg) | 同上。在「关于本机」查看芯片类型 |
-| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-x86_64.tar.gz) | Debian / Ubuntu 用软件安装器打开 DEB。其他兼容桌面系统解压 tar.gz，运行文件夹中的 CopyDesk |
+| Windows x64 | [安装程序 EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-x64-Setup.exe) | 双击安装程序，从开始菜单或桌面打开 CopyDesk |
+| Mac · Apple 芯片 | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-arm64.dmg) | 打开磁盘映像，将 CopyDesk 拖到「应用程序」 |
+| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-x86_64.dmg) | 同上。在「关于本机」查看芯片类型 |
+| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-x86_64.tar.gz) | Debian / Ubuntu 用软件安装器打开 DEB。其他兼容桌面系统解压 tar.gz，运行文件夹中的 CopyDesk |
 
-用 [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/SHA256SUMS.txt) 核对下载文件。Windows 版未做发布者签名，Mac 版只有本地签名，未经过 Apple 公证。系统可能拦截首次启动。实盘尚未通过真实账户端到端验证，建议先用模拟跟单或公开查询。
+用 [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/SHA256SUMS.txt) 核对下载文件。Windows 版未做发布者签名，Mac 版只有本地签名，未经过 Apple 公证。系统可能拦截首次启动。实盘尚未通过真实账户端到端验证，建议先用模拟跟单或公开查询。
 
 <a name="upgrade"></a>
 
-**原来双击 start-gui.bat 启动？** 安装版和源码版的配置目录相互独立。请先核对挂单与止损，关闭程序，将 [Windows 源码更新包](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-Source-Update.zip) 解压到另一个文件夹，把原有 CopyDesk 文件夹拖到 `update-copydesk.bat` 上。需要 Python 3.12。干净的 Git 主分支会从 GitHub 快进更新，普通源码目录会先在同级目录备份被替换的文件。配置、密钥、日志和数据库保留在原处。更新后仍用 `start-gui.bat` 启动，鼠标悬停左上角图标可查看版本和路径。
+**原来双击 start-gui.bat 启动？** 安装版和源码版的配置目录相互独立。请先核对挂单与止损，关闭程序，将 [Windows 源码更新包](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-Source-Update.zip) 解压到另一个文件夹，把原有 CopyDesk 文件夹拖到 `update-copydesk.bat` 上。需要 Python 3.12。干净的 Git 主分支会从 GitHub 快进更新，普通源码目录会先在同级目录备份被替换的文件。配置、密钥、日志和数据库保留在原处。更新后仍用 `start-gui.bat` 启动，鼠标悬停左上角图标可查看版本和路径。
 
 <details>
 <summary><b>从旧版升级、迁移数据与卸载</b></summary>
@@ -113,7 +113,7 @@ CopyDesk v1.0.0 首个正式版包含[模拟跟单](#paper)、[跟单倍数与�
 
 <a name="background"></a>
 
-#### 实盘与后台模拟（当前源码版）
+#### 实盘与后台模拟
 
 币安公开监控下，**跟单盈亏 → 模拟跟单** 可设置名单和虚拟本金。切换到实盘或测试网后，主面板同一位置显示 **跟单状态**，已经启动的模拟任务仍按原批次同步。切换模式不会把模拟持仓转成真实委托。
 
@@ -123,7 +123,7 @@ CopyDesk v1.0.0 首个正式版包含[模拟跟单](#paper)、[跟单倍数与�
 
 <a name="insights"></a>
 
-#### 分析与分享（当前源码版）
+#### 分析与分享
 
 有模拟成交后，选中交易员，点击明细区的 **分析与分享**。打开窗口时会固定一份本地快照，重新打开可获取最新记录。窗口支持近 7 天、30 天、90 天或全部记录。
 
@@ -136,7 +136,7 @@ CopyDesk v1.0.0 首个正式版包含[模拟跟单](#paper)、[跟单倍数与�
 网页使用虚构数据，手续费开关只影响网页演示。桌面端分析沿用零滑点模拟记录，未计手续费、资金费、浮盈亏和强平。模拟表现不代表实盘结果。
 
 <a name="live-share"></a>
-#### 币安实盘跟单分享图（源码版）
+#### 币安实盘跟单分享图
 
 在币安实盘的跟单盈亏页选择区间，点 **分享实盘曲线**，核对预览后选择 **复制图片** 或 **保存 PNG**。需要本次实盘跟单中至少两个已确认的净值快照，且期初净值为正。公开监控、测试网和模拟记录不会用于生成实盘分享图。
 
@@ -210,7 +210,7 @@ CopyDesk v1.0.0 首个正式版包含[模拟跟单](#paper)、[跟单倍数与�
 
 ## 消息通知
 
-当前源码版默认关闭所有渠道。进入 **运行配置 → 偏好设置 → 配置消息通知**，也可在币安操作播报或 OKX 顶栏点 **通知**。
+默认关闭所有通知渠道。进入 **运行配置 → 偏好设置 → 配置消息通知**，也可在币安操作播报或 OKX 顶栏点 **通知**。
 
 1. 选择要接收的提醒。所有已启用渠道共用这组选项。
 2. 切换渠道并填写资料。**发送测试消息** 会立即向当前渠道发送一条通用测试消息，无需启用，无需交易所密钥。服务受理后请核对实际收件。
@@ -227,7 +227,7 @@ CopyDesk v1.0.0 首个正式版包含[模拟跟单](#paper)、[跟单倍数与�
 **提醒范围**
 
 - 带单员操作来自公开监控。首次读取用于建立基线。看到开仓提醒时，请到自己的账户核对是否成交。
-- 币安账户操作涵盖 CopyDesk 记录的入场委托、追单、撤单、超时、委托结束和跟随或手动平仓。风控提醒包含风险保护和风控停跟。跟单状态提醒包含启动与停止。
+- 币安账户操作涵盖 CopyDesk 记录的入场委托、追单、撤单、超时、委托结果和跟随或手动平仓。入场结果区分全部成交、部分成交和未成交。仅有仓位变化时，成交量标为待核实。风控提醒包含风险保护和风控停跟。跟单状态提醒包含启动与停止。
 - OKX 公开操作需开启自动刷新。账户成交需在该页开启自动刷新，离开页面即停止。成交可能来自其他操作。通过工作台成功启动、修改或停止 OKX 跟单时也可收到状态通知。
 - 消息随工作台语言，包含平台、环境、本机通知时间、合约和操作方向等，不含余额、金额、订单号、账户标识或交易所密钥。后台模拟跟单不推送。
 
@@ -298,7 +298,7 @@ Windows 默认用当前用户的系统加密保存 `notifications.dat`。其他�
 | 账户成交 | 最近 3 天最多 100 笔永续成交，含手动交易。支持按合约筛选。用 OKX 的 `fillTime` 显示本地成交时间，精确到毫秒。已实现盈亏和手续费分别列出，不猜测归属哪位带单员。 |
 
 <a name="okx-review"></a>
-#### OKX 复盘（源码版）
+#### OKX 复盘
 
 - **跟单盈亏 → 跟单盈亏曲线**　选一位带单员，刷新两次后查看累计盈亏的区间变化和从此前高点回落的最大金额。上方四张卡片仍汇总表格筛选结果。曲线最多保留本次会话最近 5,760 次刷新。查询失败、币种或跟单关系变化、清空凭证或切换环境都会使相关曲线重新开始。
 - **账户成交 → 按订单合并**　用合约或订单号筛选。相同订单按合约、买卖方向、持仓方向和费用币种分组，显示成交笔数、总张数和按张数加权的成交均价。已实现盈亏与手续费分开统计。缺失订单号的记录单独显示。查询窗口可能只覆盖订单的一部分。
@@ -365,7 +365,7 @@ python -B offline_check.py
 python gui.py
 ```
 
-要打包本文所示的界面，请使用当前源码。复现 v1.0.0 安装包时使用 [v1.0.0 源码](https://github.com/KingCCawa/CopyDesk/tree/v1.0.0)。在目标系统安装 `desktop/requirements.txt` 后执行 `python desktop/build.py`。Windows 需要 Inno Setup 6，macOS 需要系统签名和磁盘映像工具，Linux 需要 dpkg。产物和 SHA-256 校验表位于 `dist/installers/`。
+要打包本文所示的界面，请使用当前源码。复现 v1.1.0 安装包时使用 [v1.1.0 源码](https://github.com/KingCCawa/CopyDesk/tree/v1.1.0)。在目标系统安装 `desktop/requirements.txt` 后执行 `python desktop/build.py`。Windows 需要 Inno Setup 6，macOS 需要系统签名和磁盘映像工具，Linux 需要 dpkg。产物和 SHA-256 校验表位于 `dist/installers/`。
 
 如需启用 GitHub 设备授权，请为 GitHub App 开启 Device Flow，使用只读 Starring 和 Metadata 权限。启动或打包前将环境变量 `COPYDESK_GITHUB_CLIENT_ID` 设为**公开 Client ID**。桌面构建工作流会读取同名仓库变量。打包值对外可见，切勿填写密钥或令牌。未配置时仍可使用 GitHub CLI 验证。
 

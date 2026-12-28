@@ -24,7 +24,10 @@ LABELS = {
     "FILL": ("账户成交", "Account fill"),
     "ENTRY": ("入场委托", "Entry order"), "ENTRY_CANCELLED": ("入场撤单", "Entry cancellation"),
     "ENTRY_CHASE": ("入场追单", "Entry repriced"), "ENTRY_TIMEOUT": ("入场超时", "Entry timeout"),
-    "ENTRY_SETTLED": ("入场委托已结束", "Entry order ended"),
+    "ENTRY_FILLED": ("入场委托全部成交", "Entry fully filled"),
+    "ENTRY_PARTIAL": ("入场委托结束 · 部分成交", "Entry ended · partial fill"),
+    "ENTRY_UNFILLED": ("入场委托结束 · 未成交", "Entry ended · no fill"),
+    "ENTRY_UNVERIFIED": ("入场成交量待核实", "Entry fill unverified"),
     "CLOSE_FOLLOW": ("跟随平仓操作", "Copy exit action"), "MANUAL_CLOSE": ("手动平仓操作", "Manual exit action"),
     "LIQ_GUARD": ("触发风险保护", "Risk protection triggered"),
     "RISK_STOP": ("风控停止跟单，请核对持仓", "Risk stop · check positions"),
@@ -33,7 +36,8 @@ LABELS = {
 }
 
 ACTIONS = frozenset(("ENTRY", "ENTRY_CANCELLED", "ENTRY_CHASE", "ENTRY_TIMEOUT",
-                     "ENTRY_SETTLED", "CLOSE_FOLLOW", "MANUAL_CLOSE", "LIQ_GUARD"))
+                     "ENTRY_FILLED", "ENTRY_PARTIAL", "ENTRY_UNFILLED", "ENTRY_UNVERIFIED",
+                     "CLOSE_FOLLOW", "MANUAL_CLOSE", "LIQ_GUARD"))
 
 
 def message(platform, mode, topic, entries, english=False):
@@ -43,7 +47,7 @@ def message(platform, mode, topic, entries, english=False):
         return LABELS[key][int(english)]
     lines = []
     for action, symbol, side in entries:
-        if action not in LABELS:
+        if not isinstance(action, str) or action not in LABELS:
             continue
         symbol = symbol if isinstance(symbol, str) and re.fullmatch(r"[A-Z0-9_-]{2,32}", symbol) else ""
         direction = t(side) if side in ("LONG", "SHORT") else ""

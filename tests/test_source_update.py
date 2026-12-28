@@ -37,7 +37,7 @@ class SourceUpdate(unittest.TestCase):
         self.assertFalse(list(self.root.parent.glob("CopyDesk-backup-*")))
 
     def test_keeps_state_and_backs_up_only_replaced_files(self):
-        kept = [".env", "state.db", "state-x.db-wal", "gui-config.json", "paper-trials.json",
+        kept = [".env", "state.db", "state-x.db-wal", "gui-config.json", "notifications.dat", "paper-trials.json",
                 "paper-trials.json.sample.bak", "logs/app.log"]
         for name in kept:
             dest = self.root / name

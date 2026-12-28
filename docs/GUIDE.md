@@ -11,24 +11,24 @@
 
 ## Install CopyDesk
 
-CopyDesk v1.0.0 includes [paper copy](#paper), [sizing and leverage controls](#sizing) and bilingual offline guides.
+CopyDesk v1.1.0 adds [notifications](#notifications), [background paper copy](#background) and [OKX review](#okx-review). It includes [paper copy](#paper), [sizing and leverage controls](#sizing) and bilingual offline guides.
 
-Choose a platform below or see the [v1.0.0 release](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0). Python and Qt are bundled. Open CopyDesk directly after installation.
+Choose a platform below or see the [v1.1.0 release](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0). Python and Qt are bundled. Open CopyDesk directly after installation.
 
 | Platform | Download | Launch |
 | --- | --- | --- |
-| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-x64-Setup.exe) | Run Setup, then open CopyDesk from Start or the desktop |
-| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-arm64.dmg) | Open the disk image and drag CopyDesk to Applications |
-| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-x86_64.dmg) | Same steps. Check About This Mac to identify your processor |
-| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-x86_64.tar.gz) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
+| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-x64-Setup.exe) | Run Setup, then open CopyDesk from Start or the desktop |
+| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-arm64.dmg) | Open the disk image and drag CopyDesk to Applications |
+| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-x86_64.dmg) | Same steps. Check About This Mac to identify your processor |
+| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-x86_64.tar.gz) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
 
-Check downloads against [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/SHA256SUMS.txt). Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch.
+Check downloads against [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/SHA256SUMS.txt). Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch.
 
 **Start with Paper copy or public data.** Live execution has not been verified end to end with live accounts.
 
 <a name="upgrade"></a>
 
-**Launching with start-gui.bat?** The EXE uses a separate profile. To update your source folder, review open orders and stops, close CopyDesk and extract the [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-Source-Update.zip) to a separate folder. Drag your existing CopyDesk folder onto `update-copydesk.bat`. Requires Python 3.12. Clean Git checkouts on main use a fast-forward from GitHub. Other source folders get a backup of replaced files alongside the project. Your settings, credentials, logs and databases stay in place. Run `start-gui.bat` afterwards. Hover over the logo to check the version and path.
+**Launching with start-gui.bat?** The EXE uses a separate profile. To update your source folder, review open orders and stops, close CopyDesk and extract the [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-Source-Update.zip) to a separate folder. Drag your existing CopyDesk folder onto `update-copydesk.bat`. Requires Python 3.12. Clean Git checkouts on main use a fast-forward from GitHub. Other source folders get a backup of replaced files alongside the project. Your settings, credentials, logs and databases stay in place. Run `start-gui.bat` afterwards. Hover over the logo to check the version and path.
 
 <details>
 <summary><b>Upgrading from a source checkout or moving to another computer</b></summary>
@@ -111,7 +111,7 @@ Public records can have gaps. Resuming may include orders from a pause. After th
 
 <a name="background"></a>
 
-#### Background paper copy (current source build)
+#### Background paper copy
 
 In Binance public monitoring, set up a list and starting balance under **Copy P&L → Paper copy**. Switching to live or testnet replaces that tab with **Status**. An active paper session keeps its own schedule and ledger. Switching modes never converts paper positions into real orders.
 
@@ -121,7 +121,7 @@ In Binance public monitoring, set up a list and starting balance under **Copy P&
 
 <a name="insights"></a>
 
-#### Analyze and share (current source build)
+#### Analyze and share
 
 Select a trader with paper fills and click **Analyze and share** next to the details. Reopen the dialog for a fresh local snapshot. Choose 7, 30 or 90 days, or all available history.
 
@@ -134,7 +134,7 @@ Select a trader with paper fills and click **Analyze and share** next to the det
 The website uses fictional data and a demo-only fee toggle. Desktop charts use zero-slippage paper fills and exclude fees, funding, floating P&L and liquidation. Simulated results do not predict live results.
 
 <a name="live-share"></a>
-#### Binance live copy poster (source build)
+#### Binance live copy poster
 
 In the Binance live P&L view, choose a period, click **Share live chart**, review the preview and choose **Copy image** or **Save PNG**. Export requires two verified live copy samples and a positive starting value. Public monitoring, testnet and paper histories are excluded.
 
@@ -242,7 +242,7 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 | Account Fills | Up to 100 perpetual executions from the last 3 days, including manual trades. Filter by contract. Local execution time uses OKX `fillTime`, down to milliseconds. Fees and realized P&L stay separate. No trader attribution is inferred. |
 
 <a name="okx-review"></a>
-#### OKX review (source build)
+#### OKX review
 
 - **Copy P&L → Copy P&L chart** shows the selected trader’s cumulative P&L across successful refreshes. Two samples reveal the change and the largest decline from a previous high in the reported currency. The four cards still summarize the filtered table. The chart holds up to 5,760 samples in memory. A failed request, a different relationship or currency, clearing credentials or switching environments resets the affected series.
 - **Account Fills → Group by order** supports contract and order ID searches. Fills are grouped by order, contract, side, position side and fee currency. The table shows fill count, total contracts and the contract-weighted average price. P&L and fees stay separate. Missing order IDs remain separate. Only part of an order may be visible in the current window.
@@ -254,7 +254,7 @@ For either private page, click **Account Check**, select the environment and ent
 
 ## Notifications
 
-The current source build ships with all destinations off. Open **Settings → General → Configure notifications**, or choose **Alerts** in the Binance Activity Feed or the OKX toolbar.
+All destinations are off by default. Open **Settings → General → Configure notifications**, or choose **Alerts** in the Binance Activity Feed or the OKX toolbar.
 
 1. Choose the events to receive. Enabled destinations share this selection.
 2. Enter the details for a channel. **Send test now** immediately sends a generic message to that destination, even while disabled. No exchange key is required. Check actual delivery after the service accepts it.
@@ -271,7 +271,7 @@ The current source build ships with all destinations off. Open **Settings → Ge
 **Events**
 
 - Lead alerts cover public activity after the initial baseline. Check your account separately for actual execution.
-- Binance account alerts cover CopyDesk entry orders, repricing, cancellations, timeouts, ended orders and manual or copied exits. Risk alerts include protective actions and risk stops. Status alerts cover starting and stopping copy.
+- Binance account alerts cover CopyDesk entry orders, repricing, cancellations, timeouts, entry outcomes and manual or copied exits. A position change alone leaves the fill unverified. Risk alerts include protective actions and risk stops. Status alerts cover starting and stopping copy.
 - OKX lead alerts require public auto-refresh. Account fills require auto-refresh on the Account Fills page and stop when you leave it. Fills can include unrelated trades. Successful copy starts, edits and stops through the workspace can trigger status alerts.
 - Messages use the workspace language and include venue, environment, local notification time, contract and action where applicable. They omit balances, amounts, account and order IDs, and exchange keys. Background paper copy is excluded.
 
@@ -367,7 +367,7 @@ python gui.py
 
 The offline suite isolates account files and disables external connections. Add `--stress` to replay 10,000 simulated polls with 48 restarts across long and short positions. The separate `run_all.py` tool includes network and account probes.
 
-Build from the current checkout to include the controls shown here. To reproduce the v1.0.0 installers, use the [v1.0.0 source](https://github.com/KingCCawa/CopyDesk/tree/v1.0.0). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
+Build from the current checkout to include the controls shown here. To reproduce the v1.1.0 installers, use the [v1.1.0 source](https://github.com/KingCCawa/CopyDesk/tree/v1.1.0). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
 
 For optional GitHub device sign-in, enable Device Flow for a GitHub App with read-only Starring and Metadata permissions. Set `COPYDESK_GITHUB_CLIENT_ID` to its **public client ID** at runtime or before building. The desktop workflow reads the same repository variable. The packaged value is public. Never supply a secret or token. Without a client ID, verification via GitHub CLI remains available.
 

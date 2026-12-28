@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CopyDesk · 币安与 OKX 桌面跟单工作台</title>
-<meta name="description" content="CopyDesk is an open-source desktop workspace for Binance Futures and OKX. 查看实盘跟单分享图示例，核对仓位与成交。支持 Windows、macOS、Linux。">
-<meta property="og:title" content="CopyDesk · 实盘跟单分享图 / Live copy report">
-<meta property="og:description" content="币安实盘跟单净值分享图。示例数据，仅展示版式。">
+<meta name="description" content="CopyDesk · Open-source desktop copy trading for Binance Futures and OKX. 模拟跟单、漏单分析、实盘净值分享与 QQ、微信、钉钉、企业微信和邮箱提醒。">
+<meta property="og:title" content="CopyDesk · 币安与 OKX 跟单工作台 / Desktop copy trading">
+<meta property="og:description" content="模拟跟单，核对成交，接收交易提醒。Compare paper portfolios, review fills and get alerts.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://kingccawa.github.io/CopyDesk/live.png">
 <meta property="og:image:width" content="1200">
@@ -34,9 +34,9 @@
 <main class="wrap">
 <section class="intro">
 <div class="pitch">
-<a class="release" href="https://github.com/KingCCawa/CopyDesk/releases/latest"><span></span><b data-en="Free & open source">免费开源</b> &nbsp; / &nbsp; MIT &nbsp; ↗</a>
+<a class="release" href="#notifications"><span></span>v1.1.0 &nbsp; / &nbsp; <b data-en="Preview alerts">预览消息通知</b> &nbsp; ↓</a>
 <h1><span data-en="Review fills.">看成交，</span><em data-en="Track risk.">查回撤。</em></h1>
-<p data-en="A desktop workspace for Binance Futures and OKX. Review fills and share your live equity curve without revealing account balances.">币安与 OKX 桌面跟单工作台。核对每笔成交，追踪净值变化，分享实盘跟单曲线时隐藏账户金额。</p>
+<p data-en="An open-source desktop workspace for Binance Futures and OKX. Compare paper portfolios, review fills and get alerts on your phone.">币安与 OKX 开源桌面跟单工作台。先用模拟本金比较交易员，再逐笔核对成交。带单员开平仓、账户操作和风控提醒都能发到手机。</p>
 <div class="heroBtns">
 <a class="primary" id="download" href="#get"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-en="Download CopyDesk">下载 CopyDesk</span></a>
 <a href="#demo" class="alt"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 3v17h17M7 15l5-6 3 2 6-7"/></svg><span data-en="Try the demo">在线体验</span></a>
@@ -49,8 +49,8 @@
  <input type="radio" class="viewPicker" name="preview" id="pick-okx" value="okx" autocomplete="off">
  <div class="screen">
   <a class="slide slide-live" href="live.png" target="_blank" rel="noopener">
-   <img src="live.png" data-preview="zh" alt="CopyDesk · 实盘跟单分享图 · 源码版" width="1200" height="720">
-   <img src="live-en.png" data-preview="en" alt="CopyDesk · Live copy poster · Source build" width="1200" height="720">
+   <img src="live.png" data-preview="zh" alt="CopyDesk · 实盘跟单分享图 · v1.1.0" width="1200" height="720">
+   <img src="live-en.png" data-preview="en" alt="CopyDesk · Live copy poster · v1.1.0" width="1200" height="720">
   </a>
   <a class="slide slide-gaps" href="gaps.png" target="_blank" rel="noopener">
    <img src="gaps.png" data-preview="zh" alt="CopyDesk · 查看哪些入场信号没有成交" width="1200" height="720">
@@ -68,7 +68,7 @@
  </div>
  <div class="captions" aria-live="polite">
   <div class="note note-live">
-   <p data-en="Sample data · Live copy poster · Source build">示例数据 · 实盘跟单分享图 · 源码版</p>
+   <p data-en="Sample data · Live copy poster · v1.1.0">示例数据 · 实盘跟单分享图 · v1.1.0</p>
    <a href="live.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
   </div>
   <div class="note note-gaps">
@@ -176,9 +176,32 @@
 </section>
 </div>
 </section>
+<section id="notifications">
+ <div class="alertIntro">
+  <div class="eyebrow">04 &nbsp; / &nbsp; ALERTS</div>
+  <h2 data-en="Know whose trade it was">谁开的仓，一眼看清</h2>
+  <p data-en="Lead signals and account fills arrive separately. Choose QQ or WeChat via PushPlus, DingTalk or WeCom group robots, or your own SMTP server.">带单员信号与自己的成交分开提醒。QQ 和个人微信通过 PushPlus 转发，钉钉和企业微信走群机器人，邮箱直连 SMTP。</p>
+  <a class="guide" href="https://github.com/KingCCawa/CopyDesk/blob/main/docs/GUIDE.zh-CN.md#notifications" data-en="Set up notifications in CopyDesk ↗">在工作台配置消息通知 ↗</a>
+ </div>
+ <fieldset class="alertSamples">
+  <legend data-en="Sample notifications">消息示例</legend>
+  <input type="radio" name="alert" id="alertLead" checked autocomplete="off"><label for="alertLead" data-en="Lead">带单员</label>
+  <input type="radio" name="alert" id="alertOrder" autocomplete="off"><label for="alertOrder" data-en="Account">账户</label>
+  <input type="radio" name="alert" id="alertRisk" autocomplete="off"><label for="alertRisk" data-en="Risk">风控</label>
+  <input type="radio" name="alert" id="alertStatus" autocomplete="off"><label for="alertStatus" data-en="Status">状态</label>
+  <div class="alertBody" aria-live="polite">
+   <div class="alertBrand"><img src="mark.svg" width="23" height="23" alt="">CopyDesk <small data-en="Preview only">仅预览</small></div>
+   <div class="leadExample"><small data-en="Binance · Public · Lead activity · not an account fill">Binance · 公开监控 · 带单员操作 · 非账户成交</small><strong data-en="BTCUSDT · Open · Long">BTCUSDT · 开仓 · 多</strong></div>
+   <div class="orderExample"><small data-en="OKX · Live · Account activity">OKX · 实盘 · 账户操作</small><strong data-en="ETH-USDT-SWAP · Sell fill">ETH-USDT-SWAP · 卖出成交</strong></div>
+   <div class="riskExample"><small data-en="Binance · Live · Risk alert">Binance · 实盘 · 风控提醒</small><strong data-en="Risk stop · check positions">风控停止跟单，请核对持仓</strong></div>
+   <div class="statusExample"><small data-en="OKX · Demo · Copy status">OKX · 模拟环境 · 跟单状态</small><strong data-en="Copy settings changed">跟单设置已修改</strong></div>
+  </div>
+  <p data-en="The website sends nothing. Desktop alerts are off by default.">网页不会发消息。桌面版所有通知默认关闭。</p>
+ </fieldset>
+</section>
 <section id="faq">
  <div>
-  <div class="eyebrow">04 &nbsp; / &nbsp; FAQ</div>
+  <div class="eyebrow">05 &nbsp; / &nbsp; FAQ</div>
   <h2 data-en="Before you start">开始前，先了解这些</h2>
   <a class="guide" href="https://github.com/KingCCawa/CopyDesk/blob/main/docs/GUIDE.zh-CN.md" data-en="Open the guide ↗">查看完整使用指南 ↗</a>
  </div>
@@ -203,7 +226,8 @@
 </section>
 <section id="get">
 <h2 data-en="Get CopyDesk">下载桌面版</h2>
-<p data-en="Choose your platform. Python and Qt are included.">按系统选择安装包，已包含 Python 和 Qt。</p>
+<p data-en="v1.1.0 · Free and open source · Python and Qt included">v1.1.0 · 免费开源 · 安装包已包含 Python 和 Qt</p>
+<a href="https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0" data-en="Release notes and checksums ↗">版本说明与文件校验 ↗</a>
 <div class="platforms">
 <div data-os="Windows"><b>Windows</b><a data-file="Windows-x64-Setup.exe" href="https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Windows-x64-Setup.exe">x64 · EXE ↓</a></div>
 <div data-os="macOS"><b>macOS</b><a href="https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-macOS-arm64.dmg">Apple silicon ↓</a><a href="https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-macOS-x86_64.dmg">Intel ↓</a></div>

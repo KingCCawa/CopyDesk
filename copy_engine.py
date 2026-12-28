@@ -559,13 +559,18 @@ class CopyEngine(OrderLifecycle):
         self._action_seq += 1
         action["_no"] = self._action_seq
         self.actions.append(action)
+        # All entry settlements, including cancels, are observed once at settlement.
+        if action.get("type") != "ENTRY_SETTLED":
+            self._observe_action(action)
+        return action
+
+    def _observe_action(self, action):
         if self.action_sink is not None:
             try:
                 self.action_sink(action)
             except Exception:
                 # Optional observers must never interrupt order handling.
                 pass
-        return action
 
     def _actions_since(self, start_no: int) -> list[dict]:
         """取本轮新增的动作，去掉内部序号后返回。"""
