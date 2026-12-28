@@ -528,6 +528,29 @@ def verify_trials(ui, app):
         assert page.holdings.item(0, 2).text() == "0.5"
         assert page.summary.horizontalHeaderItem(2).text() == "Total P&L"
         report = page.weekly()
+        from ui.paper_insights import PaperInsights
+        from ui.paper_art import render
+        from simulation.insights import compare
+        assert page.analysis.text() == "Analyze and share" and page.analysis.isEnabled()
+        dialog = PaperInsights(page, page.current_index())
+        assert dialog.values[0].text() == "+0.50%"
+        dialog.tabs.setCurrentIndex(1)
+        assert not dialog.preview.image.isNull() and "Trial Name" in dialog.preview.accessibleDescription()
+        dialog.tabs.setCurrentIndex(2)
+        dialog.period.setCurrentIndex(0)
+        poster = dialog.preview.image
+        assert poster.width() == 1080 and poster.height() == 620
+        renamed = replace(dialog.main, name="Other identity")
+        assert poster == render(compare([renamed], 7), [renamed.name], True, poster=True,
+                                incomplete=renamed.incomplete)
+        png = Path(folder)/"paper.png"
+        with patch("ui.paper_insights.QFileDialog.getSaveFileName", return_value=(str(png), "PNG")):
+            dialog.save_btn.click()
+        assert png.read_bytes().startswith(b"\x89PNG")
+        dialog.tabs.setCurrentIndex(0)
+        assert dialog.preview.image is None
+        dialog.close()
+        dialog.deleteLater()
         import csv
         destination = Path(folder)/"paper.csv"
         with patch("ui.review_export.QFileDialog.getSaveFileName", return_value=(str(destination), "CSV")):

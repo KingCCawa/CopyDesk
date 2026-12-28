@@ -13,7 +13,7 @@
 
 [![CopyDesk v1.0.0](https://img.shields.io/badge/release-v1.0.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
 
-**[下载](#install)**　·　[快速上手](#start)　·　[中文指南](docs/GUIDE.zh-CN.md)　·　[反馈问题](https://github.com/KingCCawa/CopyDesk/issues)　·　[English](README.md)
+**[官网与在线演示](https://kingccawa.github.io/CopyDesk/)**　·　[下载](#install)　·　[快速上手](#start)　·　[中文指南](docs/GUIDE.zh-CN.md)　·　[反馈问题](https://github.com/KingCCawa/CopyDesk/issues)　·　[English](README.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/trials.png">
@@ -50,6 +50,8 @@
 1. 首次打开选择语言，进入 **币安 → 跟单盈亏 → 模拟跟单**。
 2. 填写每人本金，从榜单选择交易员，或粘贴币安带单主页链接。前三位无需登录。
 3. 选 **含近期订单** 回放当前能看到的成交，或选 **从现在开始** 只记录新订单。点 **开始模拟跟单**。
+
+**最新版源码**　选中有模拟成交的交易员，打开 [分析与分享](docs/GUIDE.zh-CN.md#insights)。查看九项体检指标，在共同时间段比较三位交易员，或保存一张[匿名海报](docs/paper-poster.png)。v1.0.0 安装包尚未包含此功能。
 
 模拟跟单只读取公开数据，不会下单。开平仓按公开成交均价计算，模拟滑点为零。公开记录可能延迟或缺失，结果也未计手续费、资金费和强平。
 

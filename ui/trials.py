@@ -189,6 +189,9 @@ class TrialPage(QWidget):
         self.detail_note.setProperty("keepNativeLanguage", True)
         detail_row = QHBoxLayout()
         detail_row.addWidget(self.detail_note, 1)
+        self.analysis = QPushButton("分析与分享")
+        self.analysis.clicked.connect(self.show_insights)
+        detail_row.addWidget(self.analysis)
         self.export = QPushButton("导出 CSV")
         self.export.setObjectName("textAction")
         self.export.setToolTip("导出选中交易员的全部模拟成交，包含时间和金额，不含昵称与 ID。")
@@ -678,6 +681,7 @@ class TrialPage(QWidget):
     def details(self, *_):
         t = i18n.translate
         index = self.current_index()
+        self.analysis.setEnabled(0 <= index < len(self.results) and bool(self.results[index].trades))
         self.export.setEnabled(0 <= index < len(self.results) and bool(self.results[index].trades))
         orders = self.tabs.currentIndex() == 0
         self.orders.setVisible(orders)
@@ -732,6 +736,14 @@ class TrialPage(QWidget):
             self.curve.setAccessibleName(t("模拟跟单已实现余额，单位 USDT"))
             self.curve.setAccessibleDescription(self.curve_title.text())
             self.curve.set_data(points)
+
+    def show_insights(self):
+        from ui.paper_insights import PaperInsights
+        index = self.current_index()
+        if 0 <= index < len(self.results) and self.results[index].trades:
+            dialog = PaperInsights(self, index)
+            dialog.exec()
+            dialog.deleteLater()
 
     def export_selected(self):
         from ui.review_export import paper_csv, save_csv

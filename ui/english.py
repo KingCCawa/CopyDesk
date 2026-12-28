@@ -158,6 +158,7 @@ LABELS = {
     "公开订单时间": "Public order time", "模拟数量": "Paper quantity",
     "导出选中交易员的全部模拟成交，包含时间和金额，不含昵称与 ID。":
         "Export all paper fills for this trader. Includes times and amounts. Excludes names and IDs.",
+    "分析与分享": "Analyze and share",
     "导出 CSV": "Export CSV",
     "仅导出当前筛选的复盘记录，不含账户和订单编号。": "Export filtered rows without account or order IDs.",
     "无法保存 CSV，请检查文件权限或关闭已打开的文件。": "Could not save the CSV. Check permissions or close the file if it is open.",

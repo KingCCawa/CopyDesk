@@ -109,6 +109,20 @@ Public records can have gaps. Resuming may include orders from a pause. After th
 
 [Paper copy comparison with sample data](trials-en.png)
 
+<a name="insights"></a>
+
+#### Analyze and share (current source build)
+
+Select a trader with paper fills and click **Analyze and share** next to the details. Reopen the dialog for a fresh local snapshot. Choose 7, 30 or 90 days, or all available history.
+
+- **Trader profile** counts each matched exit, including partial exits. Holding time averages the age at each exit using quantity-weighted entry times. Profit factor divides gross profits by absolute gross losses. A dash indicates missing data or an undefined ratio. Entry shares use notional value. Adverse adds are long entries below the average entry price or short entries above it.
+- **Compare** adds up to two peers. The chart uses the latest start and earliest end across traders, then applies the trailing period. Return divides realized P&L in that window by the original paper balance. Drawdown measures the decline from the peak of starting capital plus realized P&L in the window. Histories may have gaps. Traders without matched exits have no line.
+- **Poster** hides names, IDs, markets and amounts. The QR links only to the project repository. Review the visible dates and performance curve before copying or saving the PNG. No image is uploaded.
+
+[Sample poster](paper-poster-en.png) · [Interactive demo](https://kingccawa.github.io/CopyDesk/#demo)
+
+The website uses fictional data and a demo-only fee toggle. Desktop charts use zero-slippage paper fills and exclude fees, funding, floating P&L and liquidation. Simulated results do not predict live results.
+
 <a name="binance-copy-multiplier"></a>
 <a name="sizing"></a>
 

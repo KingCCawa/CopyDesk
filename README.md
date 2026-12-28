@@ -13,7 +13,7 @@
 
 [![CopyDesk v1.0.0](https://img.shields.io/badge/release-v1.0.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
 
-**[Download](#install)**　·　[Quick start](#start)　·　[User guide](docs/GUIDE.md)　·　[Issues](https://github.com/KingCCawa/CopyDesk/issues)　·　[简体中文](README.zh-CN.md)
+**[Website & demo](https://kingccawa.github.io/CopyDesk/)**　·　[Download](#install)　·　[Quick start](#start)　·　[User guide](docs/GUIDE.md)　·　[Issues](https://github.com/KingCCawa/CopyDesk/issues)　·　[简体中文](README.zh-CN.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/paper-en-dark.png">
@@ -49,6 +49,8 @@ Python and Qt are bundled. Windows builds are unsigned. Mac builds are ad hoc si
 1. Choose **English** on the welcome screen. Open **Binance → Copy P&L → Paper copy**.
 2. Set the starting balance per trader. Select **Browse** or paste a Binance trader link. The first three traders need no login.
 3. Choose **Recent orders** to replay visible fills or **From now** to follow new orders. Select **Start paper copy**.
+
+**In the current source build** select a trader with paper fills and open [Analyze and share](docs/GUIDE.md#insights). Review nine metrics, compare three traders over the same period or save an [anonymous poster](docs/paper-poster-en.png). These tools are not in the v1.0.0 installers.
 
 Paper copy reads public data and sends no orders. It uses the trader’s reported average fill prices, so simulated slippage is zero. Public fills can arrive late or be missing. Fees, funding and liquidation are excluded.
 
