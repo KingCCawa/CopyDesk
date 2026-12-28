@@ -109,3 +109,12 @@ Press `Ctrl+8` and choose **Load Traders** to browse public positions and recent
 - [MIT license](LICENSE) · [Third-party notices](THIRD-PARTY.md)
 
 Press `F1` for the offline guide or `Ctrl+K` to find a feature. Remove keys, account IDs and order details before sharing a report.
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=KingCCawa%2FCopyDesk&amp;type=date&amp;legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=KingCCawa/CopyDesk&amp;type=date&amp;theme=dark&amp;legend=top-left">
+    <img alt="CopyDesk GitHub stars over time" src="https://api.star-history.com/chart?repos=KingCCawa/CopyDesk&amp;type=date&amp;legend=top-left" width="100%">
+  </picture>
+</a>

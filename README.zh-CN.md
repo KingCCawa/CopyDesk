@@ -109,3 +109,12 @@
 - [MIT 许可](LICENSE) · [第三方说明](THIRD-PARTY.md)
 
 在应用内按 `F1` 打开当前页面的离线指南，按 `Ctrl+K` 搜索功能。反馈问题前请遮住密钥、账户 ID 和订单信息。
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=KingCCawa%2FCopyDesk&amp;type=date&amp;legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=KingCCawa/CopyDesk&amp;type=date&amp;theme=dark&amp;legend=top-left">
+    <img alt="CopyDesk 在 GitHub 上的 Star 数量变化" src="https://api.star-history.com/chart?repos=KingCCawa/CopyDesk&amp;type=date&amp;legend=top-left" width="100%">
+  </picture>
+</a>
