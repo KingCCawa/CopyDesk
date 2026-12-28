@@ -96,6 +96,8 @@ Open **Trade Events → Entry gaps**, select a signal and press `Enter`. Say the
 
 ## OKX
 
+**Source build**　Track [copy P&L by trader](docs/okx-pnl-en.png), [group executions by order](docs/okx-fills-en.png) and export filtered rows. See the [review guide](docs/GUIDE.md#okx-review).
+
 Press `Ctrl+8` and choose **Load Traders** to browse public positions and recent exits without an API key. Connect your account to compare the trader’s activity with your own fills.
 
 | [Public positions](docs/okx-positions-en.png) | [Your copy P&L](docs/okx-pnl-en.png) |

@@ -12,6 +12,7 @@ from theme_qss import CURRENT
 class EquityCurve(QWidget):
     def __init__(self, *, stepped=False, empty_hint="设置带单员并开始监控后，这里将显示账户净值变化。"):
         super().__init__()
+        self.unit = "USDT"
         self.stepped = stepped
         self.empty_hint = empty_hint
         self._pts = []
@@ -195,4 +196,4 @@ class EquityCurve(QWidget):
             axis.setPixelSize(15)
             axis.setBold(True)
             p.setFont(axis)
-            p.drawText(tip.adjusted(12, 26, -8, -5), Qt.AlignLeft | Qt.AlignVCenter, f"{value:,.2f} USDT")
+            p.drawText(tip.adjusted(12, 26, -8, -5), Qt.AlignLeft | Qt.AlignVCenter, f"{value:,.2f} {self.unit}")

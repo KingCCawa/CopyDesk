@@ -96,6 +96,8 @@
 
 ## OKX
 
+**源码版新增**　按带单员查看[跟单盈亏曲线](docs/okx-pnl.png)，在[账户成交](docs/okx-fills.png)中合并同一订单的分笔成交。支持导出当前筛选结果，详见[复盘指南](docs/GUIDE.zh-CN.md#okx-review)。
+
 按 `Ctrl+8` 切到 OKX，点 **获取榜单**。无需 API Key 即可看公开仓位和最近平仓。连接账户后，可把带单员操作和自己的成交分开核对。
 
 | [公开仓位](docs/okx-positions.png) | [我的跟单盈亏](docs/okx-pnl.png) |

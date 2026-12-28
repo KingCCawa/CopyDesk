@@ -43,18 +43,43 @@
 </div>
 <div class="systems">Windows &nbsp; · &nbsp; macOS &nbsp; · &nbsp; Linux</div>
 </div>
-<div class="showcase">
+<div class="showcase" role="radiogroup" aria-label="CopyDesk">
+ <input type="radio" class="viewPicker" name="preview" id="pick-live" value="live" autocomplete="off" checked>
+ <input type="radio" class="viewPicker" name="preview" id="pick-gaps" value="gaps" autocomplete="off">
+ <input type="radio" class="viewPicker" name="preview" id="pick-okx" value="okx" autocomplete="off">
  <div class="screen">
-  <button id="expand" aria-label="放大预览"><img id="product" width="1200" height="720" fetchpriority="high" src="live.png" alt="CopyDesk">
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+  <a class="slide slide-live" href="live.png" target="_blank" rel="noopener">
+   <img src="live.png" data-preview="zh" alt="CopyDesk · 实盘跟单分享图 · 源码版" width="1200" height="720">
+   <img src="live-en.png" data-preview="en" alt="CopyDesk · Live copy poster · Source build" width="1200" height="720">
+  </a>
+  <a class="slide slide-gaps" href="gaps.png" target="_blank" rel="noopener">
+   <img src="gaps.png" data-preview="zh" alt="CopyDesk · 查看哪些入场信号没有成交" width="1200" height="720">
+   <img src="gaps-en.png" data-preview="en" alt="CopyDesk · Review entries that did not fill" width="1200" height="720">
+  </a>
+  <a class="slide slide-okx" href="okx.png" target="_blank" rel="noopener">
+   <img src="okx.png" data-preview="zh" alt="CopyDesk · 核对 OKX 持仓与保证金" width="1200" height="720">
+   <img src="okx-en.png" data-preview="en" alt="CopyDesk · Check OKX positions and margin" width="1200" height="720">
+  </a>
  </div>
- <div class="gallery" role="group" aria-label="CopyDesk">
-  <button data-screen="live" aria-pressed="true" data-en="Live poster">实盘分享图</button>
-  <button data-screen="gaps" data-en="Missed entries">漏单分析</button>
-  <button data-screen="okx" data-en="OKX positions">OKX 仓位</button>
+ <div class="gallery">
+  <label for="pick-live" data-screen="live" data-en="Live poster">实盘分享图</label>
+  <label for="pick-gaps" data-screen="gaps" data-en="Missed entries">漏单分析</label>
+  <label for="pick-okx" data-screen="okx" data-en="OKX positions">OKX 仓位</label>
  </div>
- <p id="screenNote" aria-live="polite">实盘跟单分享图 · 示例数据 · 源码版</p>
- <a id="original" href="live.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
+ <div class="captions" aria-live="polite">
+  <div class="note note-live">
+   <p data-en="Sample data · Live copy poster · Source build">示例数据 · 实盘跟单分享图 · 源码版</p>
+   <a href="live.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
+  </div>
+  <div class="note note-gaps">
+   <p data-en="Sample data · Review entries that did not fill">示例数据 · 查看哪些入场信号没有成交</p>
+   <a href="gaps.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
+  </div>
+  <div class="note note-okx">
+   <p data-en="Sample data · Check OKX positions and margin">示例数据 · 核对 OKX 持仓与保证金</p>
+   <a href="okx.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
+  </div>
+ </div>
 </div>
 <dialog id="zoom"><button id="dismiss" aria-label="关闭">×</button><img alt="CopyDesk">
  <button class="step" id="backScreen" aria-label="上一张">‹</button>

@@ -95,18 +95,25 @@ main>section,.demoHeading{scroll-margin-top:80px}
 .showcase{min-width:0;position:relative;text-align:center}
 .showcase:before{content:"";position:absolute;inset:-12% -5%;z-index:-1;background-image:radial-gradient(var(--accent) .8px,transparent 1px);background-size:18px 18px;mask-image:radial-gradient(ellipse,#000 40%,transparent 73%);opacity:.22}
 .screen{box-shadow:0 36px 64px -25px #1c192352,0 4px 12px #18171a1c,inset 0 1px 0 #fff7;border-radius:20px;padding:7px;border:1px solid #9087764d;background:#a2947c28;position:relative}
-#expand{display:block;width:100%;position:relative;cursor:zoom-in;overflow:hidden;border-radius:13px;background:#151619}
-#expand:hover{opacity:1}
-#product[src^="live"]+svg{display:none}
+.viewPicker{position:absolute;bottom:86px;left:50%;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.slide,.note,.slide img{display:none}
+.slide{cursor:zoom-in;overflow:hidden;border-radius:13px;background:#151619}
+.slide:hover{opacity:1}
+.slide img{width:100%;aspect-ratio:5/3;height:auto;object-fit:contain}
+html[lang="zh-CN"] img[data-preview="zh"],html[lang="en"] img[data-preview="en"]{display:block}
+#pick-live:checked~.screen .slide-live,#pick-live:checked~.captions .note-live,
+#pick-gaps:checked~.screen .slide-gaps,#pick-gaps:checked~.captions .note-gaps,
+#pick-okx:checked~.screen .slide-okx,#pick-okx:checked~.captions .note-okx{display:block}
 #zoom .step{position:fixed;top:50%;width:42px;height:52px;border-radius:12px;color:#fff;background:#18191ceb;border:1px solid #ffffff40;font-size:26px}
 #backScreen{left:10px}#nextScreen{right:10px}
-#expand svg{position:absolute;bottom:14px;right:14px;width:36px;height:36px;padding:8px;background:#16171adc;color:white;border-radius:10px;border:1px solid #ffffff30}
-#original{color:var(--accent);font-size:13px}
-#product{display:block;width:100%;aspect-ratio:5/3;height:auto;object-fit:contain}
+.note a{color:var(--accent);font-size:13px}
 .gallery{position:relative;display:inline-flex;margin:24px auto 9px;gap:3px;border:1px solid var(--line);border-radius:24px;padding:4px;background:var(--panel)}
-.gallery button{touch-action:manipulation;padding:6px 17px;border-radius:22px;font-size:14px;color:var(--soft)}
-.gallery button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-#screenNote{font-size:13px;color:var(--soft);min-height:24px}
+.gallery label{cursor:pointer;touch-action:manipulation;user-select:none;padding:9px 17px;border-radius:22px;font-size:14px;color:var(--soft)}
+.gallery label:hover{background:var(--bg)}
+#pick-live:checked~.gallery [for=pick-live],#pick-gaps:checked~.gallery [for=pick-gaps],
+#pick-okx:checked~.gallery [for=pick-okx]{background:var(--ink);color:var(--bg)}
+.viewPicker:focus-visible~.gallery{outline:3px solid #698fda;outline-offset:3px}
+.captions{font-size:13px;color:var(--soft);min-height:24px}
 #zoom{border:0;max-width:97vw;max-height:95vh;padding:0;background:#18191c;border-radius:15px;overflow:auto}
 #zoom::backdrop{background:#090b10da;backdrop-filter:blur(8px)}
 #zoom img{display:block;max-height:93vh;max-width:96vw}
@@ -180,15 +187,14 @@ tbody tr.selected{background:#d6b27529}tbody tr:hover{background:#ffffff0a}
 .calc{grid-template-columns:1fr}.inputs{padding:8px}.demoHeading{display:block}.demoHeading p{margin-top:9px;max-width:100%}
 .links{display:none}}
 @media(max-width:760px){
-header{position:relative}.gallery button{padding:6px 12px;font-size:13px}
-.gallery{margin-top:19px}#screenNote{font-size:12px}
+header{position:relative}.gallery label{padding:10px clamp(5px,2.4vw,12px);font-size:13px}
+.gallery{margin-top:19px}.captions{font-size:12px}
 .stats{grid-template-columns:repeat(2,1fr);gap:14px 0;padding:12px 0}.stats>div{padding-left:12px}.stats>div:nth-child(3){border:0}
 .stats span{font-size:11px}.stats b{font-size:19px}
 .ledgerBar{gap:9px}.ledgerBar h3{font-size:15px}.ledgerBar select{font-size:12px;padding:6px}
 #sizing{padding-top:21px}.calc{padding:13px}.answer{padding:18px}.result{font-size:13px}
-#expand svg{width:29px;height:29px;padding:6px;bottom:6px;right:6px}
 #zoom img{min-width:920px;max-height:none}
-.screen{padding:4px;border-radius:13px}#expand{border-radius:10px}
+.screen{padding:4px;border-radius:13px}.slide{border-radius:10px}
 .demoHeading{padding-top:23px;margin-bottom:14px}
 input,select{max-width:100%}.inputPair{gap:8px}.inputs label{font-size:13px}
 .ledgerBar #csv,#worst{font-size:12px}

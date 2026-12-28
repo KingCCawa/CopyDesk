@@ -1,16 +1,19 @@
 """Separate the leader's public events from the user's two private reports."""
 from datetime import datetime
+from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QIODevice, QSaveFile, Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QHBoxLayout, QLineEdit, QPushButton, QTableWidgetItem,
+from PySide6.QtWidgets import (QFileDialog, QMessageBox, QHBoxLayout, QLineEdit, QPushButton, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
 import i18n
 from core.okx_activity import totals
+from core.okx_review import PnlHistory, csv_bytes, orders
+from ui.chart import EquityCurve
 from theme_qss import CURRENT
 from ui.table import DataTable
-from ui.widgets import card, label
+from ui.widgets import ComboBox, card, label, repolish
 
 
 def fmt(value):
@@ -65,7 +68,8 @@ class Report(QWidget):
         body.addLayout(actions)
         self.search = QLineEdit()
         self.search.setClearButtonEnabled(True)
-        self.search.setPlaceholderText("筛选昵称或带单员代码" if kind == "pnl" else "筛选合约")
+        self.search.setPlaceholderText("筛选昵称或带单员代码" if kind == "pnl" else
+                                       "合约或订单号" if kind == "fills" else "筛选合约")
         self.search.textChanged.connect(self.render)
         actions.addWidget(self.search, 1)
         self.stamp = label("", "caption")
@@ -79,6 +83,30 @@ class Report(QWidget):
             for btn in (self.settings, self.refresh, self.auto):
                 btn.setAutoDefault(False)
                 actions.addWidget(btn)
+        tools = QHBoxLayout()
+        body.addLayout(tools)
+        self.detail = QPushButton("跟单盈亏曲线" if kind == "pnl" else "按订单合并")
+        self.detail.setCheckable(True)
+        self.detail.setProperty("role", "secondary")
+        self.detail.toggled.connect(self._style_toggle)
+        self.detail.setVisible(kind != "activity")
+        self.detail.toggled.connect(self.render)
+        tools.addWidget(self.detail)
+        self.history = PnlHistory()
+        if kind == "pnl":
+            self.trader = ComboBox()
+            self.trader.setProperty("keepNativeLanguage", True)
+            self.trader.setMaximumWidth(230)
+            self.trader.currentIndexChanged.connect(self._draw_history)
+            tools.addWidget(self.trader)
+        self.hint = label("", "caption")
+        self.hint.setTextFormat(Qt.PlainText)
+        self.hint.setWordWrap(True)
+        tools.addWidget(self.hint, 1)
+        self.export = QPushButton("导出 CSV")
+        self.export.setToolTip("仅导出当前筛选结果，含时间和金额，省略昵称、带单员代码和订单号。")
+        self.export.clicked.connect(self._save_csv)
+        tools.addWidget(self.export)
         self.metrics = []
         if kind == "pnl":
             strip = QHBoxLayout()
@@ -91,14 +119,18 @@ class Report(QWidget):
                 col.addWidget(field)
                 strip.addWidget(box, 1)
                 self.metrics.append(field)
+            self.chart = EquityCurve()
+            self.chart.setAccessibleName("OKX 累计跟单盈亏曲线")
+            self.chart.setMaximumHeight(165)
+            body.addWidget(self.chart)
             heads = ["带单员", "币种", "累计盈亏", "今日盈亏", "浮动盈亏", "保证金", "总额度", "开始跟单时间", "带单员代码"]
             widths = [156, 76, 114, 114, 118, 108, 108, 194, 196]
             self.right = range(2, 7)
             self.format = pnl_row
             self.empty = "当前账户没有正在跟随的带单员"
         elif kind == "fills":
-            heads = ["成交时间", "合约", "买卖", "持仓方向", "张数", "成交价", "已实现盈亏", "手续费", "订单号"]
-            widths = [225, 166, 72, 98, 84, 120, 148, 144, 212]
+            heads = ["成交时间", "合约", "买卖", "持仓方向", "张数", "成交价", "已实现盈亏", "手续费", "订单号", "成交笔数"]
+            widths = [225, 166, 72, 98, 84, 120, 148, 144, 212, 92]
             self.right = range(4, 8)
             self.format = fill_row
             self.empty = "最近 3 天没有返回永续合约成交"
@@ -111,6 +143,8 @@ class Report(QWidget):
         timestamp = "0000-00-00 00:00:00" + (".000" if kind == "fills" else "")
         grid = self.grid = DataTable(heads, widths, False, samples={7 if kind == "pnl" else 0: timestamp})
         grid.setHorizontalHeaderLabels(heads)
+        if kind == "fills":
+            grid.horizontalHeader().moveSection(9, 2)
         grid.setEditTriggers(DataTable.NoEditTriggers)
         grid.setSelectionBehavior(DataTable.SelectRows)
         grid.verticalHeader().hide()
@@ -123,7 +157,75 @@ class Report(QWidget):
         body.addWidget(grid, 1)
         self.reset()
 
+    def _style_toggle(self, checked):
+        self.detail.setProperty("role", "accent" if checked else "secondary")
+        repolish(self.detail)
+
+    def _draw_history(self):
+        index = self.trader.currentIndex()
+        row = self.visible_rows[index] if 0 <= index < len(self.visible_rows) else None
+        points = self.history.points(row) if row else ()
+        show = self.detail.isChecked()
+        self.chart.setVisible(show and bool(points))
+        self.chart.unit = row.currency if row else ""
+        self.chart.set_data([(ts, float(value)) for ts, value in points])
+        if not show:
+            i18n.set_text(self.hint, "按带单员查看本次刷新期间的累计盈亏变化。")
+        elif len(points) < 2:
+            i18n.set_text(self.hint, "至少需要两次有效刷新。可开启每 15 秒刷新。")
+        else:
+            high = points[0][1]
+            drop = 0
+            for _, value in points:
+                high = max(high, value)
+                drop = max(drop, high - value)
+            change = money(points[-1][1] - points[0][1], row.currency)
+            decline = money(drop, row.currency)
+            self.hint.setText(f"{i18n.translate('区间变化')}  {change}   ·   "
+                              f"{i18n.translate('最大回落')}  {decline}")
+
+    def _csv(self):
+        rows = self.visible_rows
+        t = i18n.translate
+        if self.kind == "pnl":
+            heads = ["序号", "币种", "累计盈亏", "今日盈亏", "浮动盈亏", "保证金", "总额度", "开始跟单时间"]
+            records = ((i, r.currency, r.total, r.today, r.unrealized, r.margin, r.allocation,
+                        local_time(r.since)) for i, r in enumerate(rows, 1))
+        elif self.kind == "activity":
+            heads = ["操作时间", "操作", "合约", "方向", "均价", "杠杆", "已实现盈亏", "币种"]
+            records = ((local_time(r.time, True), t("开仓" if r.key[0] == "open" else "平仓"),
+                        r.instrument, t(r.side), r.price, r.leverage, r.pnl, r.currency) for r in rows)
+        else:
+            grouped = self.detail.isChecked()
+            heads = ["最后成交时间" if grouped else "成交时间", "合约", "买卖", "持仓方向", "张数",
+                     "张数加权均价" if grouped else "成交价", "已实现盈亏", "手续费", "币种", "成交笔数"]
+            items = (((g.fill, g.count) for g in self.groups) if grouped else ((r, 1) for r in rows))
+            records = ((local_time(r.time, True), r.instrument, t(r.side), t(r.position), r.size,
+                        r.price, r.pnl, r.fee, r.currency, count) for r, count in items)
+        return csv_bytes([t(h) for h in heads], records)
+
+    def _save_csv(self):
+        if not self.visible_rows:
+            return
+        # Freeze the selection before opening a nested event loop.
+        content = self._csv()
+        caption = self.export.text()
+        path, _ = QFileDialog.getSaveFileName(
+            self, caption, f"CopyDesk-OKX-{self.kind}.csv", "CSV (*.csv)")
+        if not path:
+            return
+        if not path.lower().endswith(".csv"):
+            path += ".csv"
+            if Path(path).exists() and QMessageBox.question(
+                    self, caption, i18n.translate("替换现有文件？")) != QMessageBox.Yes:
+                return
+        output = QSaveFile(path)
+        if not (output.open(QIODevice.WriteOnly) and output.write(content) == len(content)
+                and output.commit()):
+            QMessageBox.warning(self, caption, i18n.translate("无法保存 CSV 文件。"))
+
     def reset(self, failed=False):
+        self.history.clear()
         self.rows = []
         self.stamp.clear()
         self.search.clear()
@@ -134,14 +236,43 @@ class Report(QWidget):
 
     def show_rows(self, rows):
         self.rows = rows
+        if self.kind == "pnl":
+            self.history.update(rows)
         self.stamp.setText("更新于 " + datetime.now().strftime("%H:%M:%S"))
         self.render()
 
     def render(self):
         match = self.search.text().strip().casefold()
         rows = [r for r in self.rows if match in (
-            r.name + " " + r.code if self.kind == "pnl" else r.instrument).casefold()]
+            r.name + " " + r.code if self.kind == "pnl" else
+            r.instrument + " " + r.order if self.kind == "fills" else r.instrument).casefold()]
+        self.visible_rows = rows
+        self.export.setEnabled(bool(rows))
+        grouped = self.kind == "fills" and self.detail.isChecked()
+        if self.kind == "fills":
+            self.grid.setColumnHidden(9, not grouped)
+            for index, caption in ((0, "最后成交时间" if grouped else "成交时间"),
+                                   (5, "张数加权均价" if grouped else "成交价")):
+                self.grid.horizontalHeaderItem(index).setText(caption)
+            i18n.set_text(self.hint, "仅合并已加载的成交，可能只覆盖订单的一部分。" if grouped else
+                          "按合约或订单号筛选，手续费单列。")
+            self.groups = orders(rows) if grouped else []
+            if grouped:
+                rows = [g.fill for g in self.groups]
+        if self.kind == "activity":
+            i18n.set_text(self.hint, "公开播报不代表账户实际成交。")
         if self.metrics:
+            selected = self.trader.currentData()
+            self.trader.blockSignals(True)
+            self.trader.clear()
+            for row in rows:
+                self.trader.addItem(f"{row.code[-4:]} · {row.name}", row.code)
+                self.trader.setItemData(self.trader.count()-1, f"{row.code} · {row.currency}", Qt.ToolTipRole)
+            index = self.trader.findData(selected) if selected else -1
+            self.trader.setCurrentIndex(index if index >= 0 else (0 if rows else -1))
+            self.trader.blockSignals(False)
+            self.trader.setVisible(self.detail.isChecked() and bool(rows))
+            self._draw_history()
             currency, values = totals(rows)
             for field, value in zip(self.metrics, values):
                 field.setText(money(value, currency))
@@ -151,7 +282,10 @@ class Report(QWidget):
             grid.setEmptyHint("没有符合筛选条件的记录" if self.rows else self.empty)
         for i, row in enumerate(rows):
             values = {2: row.total, 3: row.today, 4: row.unrealized} if self.metrics else {6: row.pnl}
-            for c, text in enumerate(self.format(row)):
+            cells = self.format(row)
+            if grouped:
+                cells += (str(self.groups[i].count),)
+            for c, text in enumerate(cells):
                 item = QTableWidgetItem(text)
                 if self.metrics and c == 0:
                     item.setData(Qt.UserRole + 102, True)  # Keep the trader's own name in both languages.

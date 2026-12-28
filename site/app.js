@@ -1,3 +1,4 @@
+(() => {
 "use strict";
 const $ = s => document.querySelector(s);
 const all = s => [...document.querySelectorAll(s)];
@@ -157,59 +158,39 @@ $("#csv").onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 };
 
-let screenName="live";
-const captions={
-  live:["实盘跟单分享图 · 源码版","Live copy poster · Source build"],
-  gaps:["查看哪些入场信号没有成交","Review entries that did not fill"],
-  okx:["核对 OKX 持仓与保证金","Check OKX positions and margin"]
-};
-function showScreen(){
-  const note=captions[screenName][+english];
-  const url=screenName+(english?"-en":"")+".png";
-  $("#original").href=url;
-  $("#product").src=url;
-  $("#product").alt="CopyDesk · "+note;
-  if($("#zoom").open) updateZoom();
-  $("#screenNote").textContent=(english?"Sample data · ":"示例数据 · ")+note;
-  all("[data-screen]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.screen===screenName));
-}
-const tabs=all("[data-screen]");
-for (const [i,button] of tabs.entries()){
-  button.onclick=()=>{screenName=button.dataset.screen;showScreen();};
-  button.onkeydown=e=>{
-    if(!["ArrowLeft","ArrowRight"].includes(e.key)) return;
-    e.preventDefault();
-    const next=tabs[(i+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length];
-    next.focus();
-    next.click();
-  };
-}
-$("#product").onerror=()=>{
-  $("#screenNote").textContent=english?"Image unavailable. Open the full image below.":"加载失败，请点下方原图链接。";
-};
+// The browser switches slides with native radios, even without JavaScript.
+const previews=all(".viewPicker"), zoom=$("#zoom");
 function updateZoom(){
-  $("#zoom img").src=$("#product").src;
-  $("#zoom img").alt=$("#product").alt;
-  $("#zoom").scrollTo(0,0);
+  const slide=$(".slide-"+$(".viewPicker:checked").value);
+  const img=slide.querySelector(english?'[data-preview=en]':'[data-preview=zh]');
+  const large=zoom.querySelector("img");
+  large.src=img.src;
+  large.alt=img.alt;
+  zoom.scrollTop=zoom.scrollLeft=0;
 }
 function moveZoom(step){
-  const index=tabs.findIndex(tab=>tab.dataset.screen===screenName);
-  tabs[(index+step+tabs.length)%tabs.length].click();
+  const index=previews.findIndex(input=>input.checked);
+  previews[(index+step+previews.length)%previews.length].checked=true;
+  updateZoom();
 }
 $("#backScreen").onclick=()=>moveZoom(-1);
 $("#nextScreen").onclick=()=>moveZoom(1);
-$("#zoom").onkeydown=e=>{
+zoom.onkeydown=e=>{
   if(e.key!=="ArrowRight" && e.key!=="ArrowLeft") return;
   e.preventDefault();
   moveZoom(e.key==="ArrowRight"?1:-1);
 };
-$("#expand").onclick=()=>{
-  updateZoom();
-  if($("#zoom").showModal) $("#zoom").showModal();
-  else $("#original").click();
-};
-$("#dismiss").onclick=()=>$("#zoom").close();
-$("#zoom").onclick=e=>{if(e.target===$("#zoom")) $("#zoom").close();};
+for(const slide of all(".slide")){
+  slide.onclick=e=>{
+    if(!zoom.showModal || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    updateZoom();
+    zoom.showModal();
+  };
+}
+$("#dismiss").onclick=()=>zoom.close();
+zoom.onclick=e=>{if(e.target===zoom) zoom.close();};
+
 function calculate(){
   const balance=$("#balance").valueAsNumber;
   const mult=+$("#mult").value, lev=+$("#lev").value;
@@ -243,7 +224,7 @@ $("#calcReset").onclick=()=>{
 function localizeControls(){
   for(const [id,zh,en] of [
     ["backScreen","上一张","Previous image"],["nextScreen","下一张","Next image"],
-    ["expand","放大预览","Expand preview"],["dismiss","关闭","Close"],
+    ["dismiss","关闭","Close"],
     ["inspect","选择复盘对象","Review trader"],["plot","余额对比","Balance comparison"],
     ["prev","上一页","Previous page"],["next","下一页","Next page"]
   ]) $("#"+id).setAttribute("aria-label",english?en:zh);
@@ -263,7 +244,9 @@ function language(en){
   all(".guide").forEach(a=>a.href=a.href.replace(/GUIDE(?:\.zh-CN)?\.md/,en?"GUIDE.md":"GUIDE.zh-CN.md"));
   all("#features img").forEach(img=>img.src=img.getAttribute("src").replace(/(-en)?\.png$/,en?"-en.png":".png"));
   localizeControls();
-  showScreen();
+  all(".slide,.note a").forEach(link=>{
+    link.href=link.getAttribute("href").replace(/(-en)?\.png$/,en?"-en.png":".png");
+  });
   calculate();
   review();
   draw();
@@ -282,3 +265,4 @@ const os=/Win/.test(navigator.platform)?"Windows":/Mac/.test(navigator.platform)
 if(os) $('[data-os="'+os+'"]').classList.add("current");
 refresh();
 language(!navigator.language.toLowerCase().startsWith("zh"));
+})();

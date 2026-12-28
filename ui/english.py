@@ -170,6 +170,28 @@ LABELS = {
         "Export all paper fills for this trader. Includes times and amounts. Excludes names and IDs.",
     "分析与分享": "Analyze and share",
     "导出 CSV": "Export CSV",
+    "跟单盈亏曲线": "Copy P&L chart",
+    "OKX 累计跟单盈亏曲线": "OKX cumulative copy P&L chart",
+    "按订单合并": "Group by order",
+    "合约或订单号": "Contract or order ID",
+    "序号": "Row",
+    "替换现有文件？": "Replace the existing file?",
+    "无法保存 CSV 文件。": "Could not save the CSV file.",
+    "张数加权均价": "Avg price",
+    "成交笔数": "Fills",
+    "最后成交时间": "Last fill",
+    "区间变化": "Change",
+    "最大回落": "Peak decline",
+    "仅导出当前筛选结果，含时间和金额，省略昵称、带单员代码和订单号。":
+        "Export filtered rows with dates and amounts. Names, trader codes and order IDs are omitted.",
+    "至少需要两次有效刷新。可开启每 15 秒刷新。":
+        "Refresh twice to see a change, or enable 15-second refresh.",
+    "按带单员查看本次刷新期间的累计盈亏变化。":
+        "Track cumulative P&L by trader during this session.",
+    "仅合并已加载的成交，可能只覆盖订单的一部分。":
+        "Only loaded fills are grouped. An order may be incomplete.",
+    "按合约或订单号筛选，手续费单列。": "Filter by contract or order ID. Fees are separate.",
+    "公开播报不代表账户实际成交。": "Public activity does not confirm account fills.",
     "仅导出当前筛选的复盘记录，不含账户和订单编号。": "Export filtered rows without account or order IDs.",
     "无法保存 CSV，请检查文件权限或关闭已打开的文件。": "Could not save the CSV. Check permissions or close the file if it is open.",
     "关闭详情": "Close", "漏单分析": "Entry gaps", "执行时间线": "Execution timeline",

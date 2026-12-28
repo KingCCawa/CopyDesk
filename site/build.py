@@ -1,4 +1,5 @@
 """Build a static site with an explicit allowlist of public assets."""
+import base64
 from pathlib import Path
 from shutil import copyfile
 import sys
@@ -27,7 +28,6 @@ def build(output):
         html = html.replace(reference, inline if css else "")
         if not css:
             html = html.replace("</body>", inline + "\n</body>")
-    (output / "index.html").write_text(html, encoding="utf-8", newline="\n")
     copyfile(site.parent / "desktop/icon.svg", output / "mark.svg")
     # Existing social links still request this legacy URL.
     copyfile(site.parent / "docs/live-poster.png", output / "preview.png")
@@ -36,7 +36,15 @@ def build(output):
                          ("timeline", "entry-timeline"), ("gaps", "entry-gaps"),
                          ("okx", "okx-positions")):
         for suffix in (".png", "-en.png"):
-            copyfile(site.parent / "docs" / (source + suffix), output / (name + suffix))
+            asset = output / (name + suffix)
+            copyfile(site.parent / "docs" / (source + suffix), asset)
+            if name in {"live", "gaps", "okx"}:
+                target = f'src="{asset.name}" data-preview='
+                if html.count(target) != 1:
+                    raise ValueError(f"Missing preview for {asset.name}")
+                data = base64.b64encode(asset.read_bytes()).decode("ascii")
+                html = html.replace(target, f'src="data:image/png;base64,{data}" data-preview=')
+    (output / "index.html").write_text(html, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

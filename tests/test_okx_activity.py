@@ -45,6 +45,29 @@ class Reports(unittest.TestCase):
             with self.assertRaises(OkxError):
                 fills(client(TRADE, bad))
 
+    def test_no_cross_currency_or_missing_order_merge(self):
+        from core.okx_review import orders, csv_bytes
+        rows = fills(client(TRADE, dict(SECOND, feeCcy="EUR"),
+                            dict(SECOND, billId="103", ordId=""),
+                            dict(SECOND, billId="104", ordId="")))
+        self.assertEqual(len(orders(rows)), 4)
+        item = orders(fills(client(TRADE, dict(SECOND, fee="", fillPnl="", fillPx=""))))[0]
+        self.assertEqual((item.fill.pnl, item.fill.fee, item.fill.price), (None, None, None))
+        self.assertIn("'=1+1,-0.5", csv_bytes(["a","b"], [["=1+1", Decimal("-0.5")]]).decode())
+
+    def test_trend_does_not_bridge_changed_or_unknown_relationships(self):
+        from dataclasses import replace
+        from core.okx_review import PnlHistory
+        history = PnlHistory()
+        row = relationships(client(LEAD))[0]
+        for other in (replace(row, since=42), replace(row, currency="JPY"), replace(row, total=None)):
+            history.update([row], 10)
+            history.update([other], 12)
+            history.update([row], 15)
+            self.assertEqual(history.points(row), ((15, row.total),))
+        history.update([], 18)
+        self.assertFalse(history.points(row))
+
     def test_only_confirmed_events(self):
         row = dict(subPosId="123", posSide="long", openTime="1700000000123", lever="100",
                    openAvgPx="114", closeTime="1700001000123", closeAvgPx="120", pnl="2")
@@ -90,6 +113,48 @@ class ReportWindow(unittest.TestCase):
         self.addCleanup(self.page.shutdown)
         for token in self.page.tokens:
             token.setText("example")
+
+    def test_trend_retains_selection_and_resets_on_environment_change(self):
+        page = self.page
+        report = page.pnl
+        a = dict(LEAD, nickName="PrivateAlias")
+        b = dict(LEAD, uniqueCode="AbC0123456789XY2", nickName="Second", ccy="EUR")
+        with patch("core.okx_review.time.time", return_value=1700000000):
+            report.show_rows(relationships(client(a, b)))
+        report.detail.click()
+        report.trader.setCurrentIndex(1)
+        report.show_rows(relationships(client(dict(b, copyTotalPnl="4.2"), a)))
+        self.assertEqual(report.trader.currentData(), b["uniqueCode"])
+        self.assertEqual(report.chart.unit, "EUR")
+        self.assertEqual([v for _, v in report.chart._pts], [5.2, 4.2])
+        report.search.setText("Private")
+        self.assertEqual(report.chart.unit, "USDT")
+        csv = report._csv().decode("utf-8-sig")
+        self.assertNotIn("PrivateAlias", csv)
+        self.assertNotIn(LEAD["uniqueCode"], csv)
+        self.assertNotIn("EUR", csv)
+        page.mode.setCurrentIndex(1)
+        self.assertFalse(report.chart._pts or report.export.isEnabled())
+        report.show_rows(relationships(client(a)))
+        self.assertEqual(len(report.chart._pts), 1)
+
+    def test_order_review_filter_and_csv(self):
+        report = self.page.fills
+        report.show_rows(fills(client(TRADE, dict(SECOND, fillSz="1", fillPx="1604"),
+                                      dict(TRADE, billId="105", ordId="99"))))
+        report.detail.click()
+        self.assertEqual(report.grid.rowCount(), 2)
+        report.search.setText("77")
+        self.assertEqual(report.grid.rowCount(), 1)
+        self.assertEqual(report.grid.item(0, 9).text(), "2")
+        self.assertEqual(report.grid.item(0, 5).text(), "1,601")
+        csv = report._csv().decode("utf-8-sig")
+        self.assertIn(",4,1601,1.0,-0.050,USDT,2", csv)
+        self.assertNotIn(",77,", csv)
+        report.detail.click()
+        self.assertEqual(report.grid.rowCount(), 2)
+        report.reset(failed=True)
+        self.assertFalse(report.export.isEnabled() or report.rows or report.groups)
 
     def test_no_implicit_query_and_no_old_account_results(self):
         page = self.page

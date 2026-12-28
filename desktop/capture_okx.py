@@ -57,7 +57,14 @@ def sample_reports(page):
              copyTotalPnl=total, todayPnl=today, upl=upl, margin=margin, copyTotalAmt=budget,
              beginCopyTime=timestamp("10:00:00") - i * 86400000)
         for i, (name, total, today, upl, margin, budget) in enumerate(accounts, 1)]
-    page._finish("pnl", relationships(client), "")
+    from dataclasses import replace
+    rows = relationships(client)
+    trend = ("9.40", "10.18", "10.06", "11.09", "10.63", "10.35", "11.62",
+             "11.28", "11.73", "12.26", "11.82", "12.15", "12.31")
+    for i, total in enumerate(trend):
+        with patch("core.okx_review.time.time", return_value=timestamp("10:18:00")/1000 + i*15):
+            page._finish("pnl", [replace(rows[0], total=Decimal(total)), *rows[1:]], "")
+    page.pnl.detail.setChecked(True)
     executions = [
         ("10:20:44.682", "BTC", "buy", "long", "1", "96723", "0", "-0.483615"),
         ("10:18:06.947", "SOL", "sell", "long", "2", "181.21", "2.06", "-0.18121"),
@@ -71,7 +78,10 @@ def sample_reports(page):
              billId=str(12009-i), side=side, posSide=pos, fillSz=size, fillPx=price,
              fee=fee, feeCcy="USDT", fillTime=timestamp(when), fillPnl=pnl)
         for i, (when, coin, side, pos, size, price, pnl, fee) in enumerate(executions)]
+    client.request.return_value.append(dict(client.request.return_value[0], billId="12100",
+                                            fillPx="96721", fillTime=timestamp("10:20:43.512")))
     page._finish("fills", fills(client), "")
+    page.fills.detail.setChecked(True)
 
 
 def capture():
@@ -115,4 +125,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder, patch.object(desktop, "DATA", Path(folder)), \
             patch.object(socket.socket, "connect", side_effect=OSError("offline")), \
             patch.object(socket, "getaddrinfo", side_effect=OSError("offline")):
-        capture()
+        try:
+            capture()
+        finally:
+            import logging
+            logging.shutdown()

@@ -241,6 +241,13 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 | [Copy P&L](okx-pnl-en.png) | Active copy relationships. Filter by name or code to see totals for matching traders in one currency. Total, today’s and unrealized P&L are separate OKX fields. |
 | Account Fills | Up to 100 perpetual executions from the last 3 days, including manual trades. Filter by contract. Local execution time uses OKX `fillTime`, down to milliseconds. Fees and realized P&L stay separate. No trader attribution is inferred. |
 
+<a name="okx-review"></a>
+#### OKX review (source build)
+
+- **Copy P&L → Copy P&L chart** shows the selected trader’s cumulative P&L across successful refreshes. Two samples reveal the change and the largest decline from a previous high in the reported currency. The four cards still summarize the filtered table. The chart holds up to 5,760 samples in memory. A failed request, a different relationship or currency, clearing credentials or switching environments resets the affected series.
+- **Account Fills → Group by order** supports contract and order ID searches. Fills are grouped by order, contract, side, position side and fee currency. The table shows fill count, total contracts and the contract-weighted average price. P&L and fees stay separate. Missing order IDs remain separate. Only part of an order may be visible in the current window.
+- **Export CSV** saves the current filtered or grouped rows from Copy P&L, Account Fills or Activity Feed. Files omit names, trader codes and order IDs but still contain times and amounts.
+
 For either private page, click **Account Check**, select the environment and enter the matching OKX credentials with read access. Return to the page and click **Refresh account** or press **F5**. No trader code or copy activation is required. Optional 15-second refresh stops when you leave the page. After the first successful snapshot, new fills can trigger a sound. Clearing credentials or switching environments clears the reports.
 
 <a name="accounts"></a>
