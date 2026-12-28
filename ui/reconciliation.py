@@ -167,7 +167,8 @@ class ReconciliationMixin:
         if not self.edit_sim_equity.hasFocus() or not dry:
             value = equity if pinned or preview is not None else state["principal"]
             self.edit_sim_equity.setText(f"{value:.12g}")
-        if self.mode_box.currentData() == "watch":
+        if not dry and (self.mode_box.currentData() == "watch" or not self._account_matches()
+                        or not self._comparison):
             self.edit_sim_equity.setText("—")
         self._set_sim_trade_rows()
         self._update_check_help()

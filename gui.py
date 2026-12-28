@@ -1015,6 +1015,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
 
         self.view_switch, self.views = switcher(self.pnl_tabs)
         self.view_switch.setProperty("trialNavigation", True)
+        self.pnl_tabs.currentChanged.connect(self.workspace.guard_route)
         self.settings_switch, self.settings_buttons = switcher(self.settings_pages)
         top.addStretch()
         top.addWidget(self.terminal.toggle)
@@ -1173,7 +1174,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         from ui.guide import Guide
         from core.guide_assets import guide_index
         market = guide_index(self.okx_page.pages.currentIndex() if self.okx_button.isChecked() else None,
-                             paper=self.nb.currentIndex() == 0 and self.pnl_tabs.currentIndex() == 3,
+                             paper=self.trial_page.isVisible(),
                              review=self.nb.currentIndex() == 2 and self.review_tabs.currentIndex() != 0)
         if self.guide is None:
             self.guide = Guide(self, i18n.get_language(), market)
@@ -2527,6 +2528,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             return
         self.monitor.lock.release()
         okx.shutdown()
+        self.workspace.background.close_window()
         self.trial_page.stop()
         self.stop_polling()
         set_keep_awake(False)

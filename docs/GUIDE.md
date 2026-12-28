@@ -109,6 +109,16 @@ Public records can have gaps. Resuming may include orders from a pause. After th
 
 [Paper copy comparison with sample data](trials-en.png)
 
+<a name="background"></a>
+
+#### Background paper copy (current source build)
+
+In Binance public monitoring, set up a list and starting balance under **Copy P&L → Paper copy**. Switching to live or testnet replaces that tab with **Status**. An active paper session keeps its own schedule and ledger. Switching modes never converts paper positions into real orders.
+
+- Open **Settings → General → Background paper copy** to check the active count, pause, resume or manage paper portfolios in a separate window. Ctrl+K also finds “background tasks”. Live copying can remain active.
+- Closing the paper window leaves sync running. Choose **Pause paper copy** to stop it independently. Quitting the app stops local tasks. Resume paper sync manually after restarting.
+- **Status** shows execution mode, copying, sync, pending entries, cancel retries, residuals and risk locks. An unknown count appears as a dash when account data is missing, stale or failed. **Copy summary** includes time, status and counts. It excludes credentials, IDs, symbols and amounts. This view cannot authorize orders or replace the start review.
+
 <a name="insights"></a>
 
 #### Analyze and share (current source build)

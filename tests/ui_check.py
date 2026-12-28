@@ -484,6 +484,111 @@ def verify_public_mode(ui, app):
         ui.mode_box.setCurrentIndex(0)
     ui._on_mode_change()
     ui._apply_language("zh")
+    verify_workspace_switch(ui, app)
+    verify_trials(ui, app)
+
+
+def verify_workspace_switch(ui, app):
+    from tempfile import TemporaryDirectory
+    from pathlib import Path
+    from ui.jump import destinations
+    from dataclasses import replace
+    from copy_engine import _fill
+    import time
+
+    page = ui.trial_page
+    background = ui.workspace.background
+    paper, account = ui.workspace.paper, ui.workspace.account
+    prior = ui.nb.currentIndex(), ui.pnl_tabs.currentIndex()
+    with TemporaryDirectory() as folder, patch.object(page, "path", Path(folder)/"paper.json"), \
+            patch.object(ui, "_has_credentials", return_value=True), patch.object(ui, "_offline", False), \
+            patch.object(ui, "_net_allowed", True), patch.object(page, "poll") as poll, \
+            patch.object(ui, "force_refresh") as refresh, patch.object(ui.engine, "resume_follow") as resume:
+        ui._on_mode_change()
+        ui._open_paper_copy()
+        assert ui.views[account].isHidden() and not ui.pnl_tabs.isTabVisible(account)
+        stale_route = next(open_page for _, _, _, words, open_page in destinations(ui)
+                           if "paper copy trading" in words)
+        page.inputs[0].setText("99887766554433221")
+        page.mode.setCurrentIndex(1)
+        page.toggle()
+        assert page.running and poll.call_count == 1
+        page.busy = True
+        page.batch = (page.trials[0].pid,)
+        page.timer.start(60000)
+        epoch, ledger = page.epoch, page.path.read_bytes()
+        for mode in ("live", "testnet"):
+            ui.mode_box.setCurrentIndex(ui.mode_box.findData(mode))
+            app.processEvents()
+            assert page.running and page.timer.isActive() and page.epoch == epoch
+            assert not ui.pnl_tabs.isTabVisible(paper) and ui.views[paper].isHidden()
+            assert ui.paper_btn.isHidden() and not ui.paper_btn.isEnabled()
+            assert ui.pnl_tabs.currentIndex() != paper and ui.views[account].isVisible()
+            assert not any("paper copy trading" in row[3] for row in destinations(ui))
+            ui.pnl_tabs.setCurrentIndex(paper)
+            assert ui.pnl_tabs.currentIndex() == 0 and ui.views[0].isChecked()
+            ui.views[account].click()
+            stale_route()
+            ui._open_paper_copy()
+            assert ui.pnl_tabs.currentIndex() == account and page.running
+            assert ui.workspace.read_status().orders is None
+            assert poll.call_count == 1
+            if mode == "live":
+                with patch.object(ui.engine, "set_follow_enabled") as enable:
+                    ui._set_follow(True, log=False)
+                    enable.reset_mock()
+                    live_state = ui._last_pnl, ui._cfg, ui.cfg["portfolio_id"]
+                    stamp = int(time.time()) - 10
+                    entry = replace(_fill("OPEN", "2026-11-05 12:00:01", 100, 10),
+                                    order_ms=stamp * 1000)
+                    fills = {page.batch[0]: ([entry], 10000, "Paper only")}
+                    with patch.object(page.trials[0], "replay", wraps=page.trials[0].replay) as replay:
+                        page.finish(epoch, fills, {"BTCUSDT": 105})
+                        replay.assert_not_called()
+                    assert ui.following and not page.errors and page.path.read_bytes() != ledger
+                    assert live_state == (ui._last_pnl, ui._cfg, ui.cfg["portfolio_id"])
+                    background.open.click()
+                    app.processEvents()
+                    assert page.isVisible() and page.orders.rowCount() == 1
+                    assert not background.dialog.isModal() and ui.pnl_tabs.currentIndex() == account
+                    background.dialog.close()
+                    assert not page.isVisible() and page.running and page.timer.isActive()
+                    enable.assert_not_called()
+                    ui._set_follow(False, log=False)
+        ledger = page.path.read_bytes()
+        page.busy = True
+        background.pause.click()
+        page.finish(epoch, {}, {})
+        assert not page.running and not page.timer.isActive() and not page.errors
+        assert page.path.read_bytes() == ledger
+        background.pause.click()
+        assert page.running and poll.call_count == 2
+        ui._apply_language("en")
+        assert ui.views[account].text() == "Status"
+        assert ui.workspace.status_page.summary[0].text() == "Testnet"
+        assert ui.edit_sim_equity.text() == "—"
+        with patch("ui.copy_status.QApplication.clipboard") as clipboard:
+            ui.workspace.status_page.copy.click()
+            text = clipboard.return_value.setText.call_args.args[0]
+            assert "Testnet" in text and page.trials[0].pid not in text
+        background.open.click()
+        assert background.dialog.isVisible() and page.isVisible()
+        ui._apply_language("zh")
+        ui.mode_box.setCurrentIndex(ui.mode_box.findData("watch"))
+        assert ui.pnl_tabs.currentIndex() == 0 and ui.views[account].isHidden()
+        assert not background.dialog.isVisible() and page.parentWidget() is ui.paper_host
+        assert page.running and page.path.read_bytes() == ledger
+        assert not ui.following and not refresh.called and not resume.called
+        page.stop()
+        page.mode.setCurrentIndex(0)
+        page.quotes.clear()
+        page.trials.clear()
+        page.inputs[0].clear()
+        page.batch = ()
+        page.render()
+    ui._on_mode_change()
+    ui.pnl_tabs.setCurrentIndex(prior[1])
+    ui._binance_tab(prior[0])
 
 
 def verify_trials(ui, app):
@@ -824,7 +929,6 @@ def verify_ui(ui, app):
     verify_help(ui, app)
     verify_welcome_and_navigation(ui, app)
     verify_entry_review(ui, app)
-    verify_trials(ui, app)
     nav = ui.navigation.items
     assert len(nav) == ui.nb.count() == 7
     for width, height in ((980, 600), (1366, 768), (1440, 900)):

@@ -151,7 +151,9 @@ class Terminal:
         deferred = engine.journal.deferred.copy()
         count = len(pending_ids) + len(deferred) + len(residuals) + uncertain + len(errors)
         selected = app.mode_box.currentData()
-        if mode == "dry-run" or selected == "watch":
+        if selected in ("live", "testnet"):
+            mode = selected
+        elif mode == "dry-run" or selected == "watch":
             mode = "watch" if selected == "dry-run" else selected
             if selected == "watch" and status == "账户未同步":
                 status = "仅监控" if app.running.is_set() else "已暂停"

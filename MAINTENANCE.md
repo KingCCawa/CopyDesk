@@ -6,6 +6,10 @@
 
 ## 模拟跟单与 GitHub 验证
 
+执行环境只决定主面板入口。core/workspace.py 提供页面可见性、快照有效性和订单状态摘要。ui/workspace.py 同步标签、快捷导航和页面路由。ui/copy_status.py 只接收状态与导航回调，不能启动交易。状态摘要与跟单前检查共用 SessionMixin._snapshot_matches。
+
+模拟任务独立于页面可见性。ui/paper_background.py 在公开监控的标签和独立窗口之间移动同一个 TrialPage，禁止创建第二个轮询器或重新加载账本。simulation/paper_sync.py 负责批次选择和结果合并。切环境、切平台和关闭子窗口不应调用 stop。暂停或退出才使旧轮次失效。界面隐藏期间仍保存模拟记录，重新显示时完整重算曲线。
+
 公开监控通过 _public_snapshot 读取带单员数据，跳过账户执行引擎。余额失败时仅 watch 可继续展示公开成交，不续期旧余额，不估算仓位占比。测试网和实盘仍拒绝无效余额。旧 dry-run 配置按 watch 加载，内存撮合器保留供离线测试和历史账本兼容使用。
 
 simulation/trial.py 只读取公开数据，独立于下单引擎。ui/trials.py 按轮次编号丢弃暂停前的迟到响应。名单和模拟跟单流水保存到个人目录的 paper-trials.json，打包时排除此文件。验证状态仅在内存中保存。

@@ -52,6 +52,8 @@ Python and Qt are bundled. Windows builds are unsigned. Mac builds are ad hoc si
 
 **In the current source build** select a trader with paper fills and open [Analyze and share](docs/GUIDE.md#insights). Review nine metrics, compare three traders over the same period or save an [anonymous poster](docs/paper-poster-en.png). These tools are not in the v1.0.0 installers.
 
+**Run paper copy alongside a live session** in the current source build. Live and testnet show **Status** in the main panel while paper sync continues. Use **Settings → General → Background paper copy** to pause, resume or open its own window. [How the two sessions work](docs/GUIDE.md#background)
+
 Paper copy reads public data and sends no orders. It uses the trader’s reported average fill prices, so simulated slippage is zero. Public fills can arrive late or be missing. Fees, funding and liquidation are excluded.
 
 <details>

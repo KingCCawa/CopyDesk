@@ -236,8 +236,7 @@ class SettingsMixin:
         self.statusBar().showMessage(t("旧模拟挂单已归档，历史盈亏已保留。"), 6000)
 
     def _open_paper_copy(self):
-        self._binance_tab(0)
-        self.pnl_tabs.setCurrentIndex(3)
+        self.workspace.open_paper()
 
     def _mode_choices(self):
         return [(key, MODE_SHORT[key]) for key in (MODES if self._has_credentials() else ("watch",))]
@@ -252,11 +251,11 @@ class SettingsMixin:
         self.mode_box.setCurrentIndex(max(0, self.mode_box.findData(current)))
         self.mode_box.blockSignals(False)
         mode = self.mode_box.currentData()
-        self.paper_btn.setVisible(mode == "watch")
         i18n.set_text(self._mode_help, MODE_TEXT.get(mode, ""))
         if self._cfg and self._cfg.get("mode") != mode and not self.running.is_set():
             self._cfg = {}
             self._snapshot_time = 0
+            self._sync_failed = False
             self._comparison = self._public_replay = None
             self._last_positions = []
             self._last_fills = []
@@ -266,6 +265,7 @@ class SettingsMixin:
             self._render_pnl({"mode": mode})
             self._render_lead_pos()
             self._sync_pending_rows()
+        self.workspace.sync()
         if hasattr(self, "terminal") and hasattr(self, "engine"):
             self.archive_btn.setVisible(mode == "watch" and self._has_old_simulation())
             self.terminal.refresh(self)
@@ -329,7 +329,7 @@ class SettingsMixin:
         wrap.addWidget(connect_btn)
         fl.addLayout(wrap)
         fl.addSpacing(12)
-        self.account_label = label("公开监控和模拟跟单无需连接账户。", "caption")
+        self.account_label = label("连接验证不会开启跟单。", "caption")
         self.account_label.setWordWrap(True)
         fl.addWidget(self.account_label)
         fl.addSpacing(12)
@@ -463,6 +463,7 @@ class SettingsMixin:
         self._build_account_into(account)
         account.addStretch()
         lay = general
+        lay.addWidget(self.workspace.background)
         freq = make_card(
             "轮询间隔",
             "间隔过短可能触发接口限流。请求失败时程序会延长重试间隔。")

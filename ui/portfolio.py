@@ -318,7 +318,13 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         self.pnl_tabs.addTab(self._build_sim_page(), "仓位对账")
         from ui.trials import TrialPage
         self.trial_page = TrialPage(self)
-        self.pnl_tabs.addTab(self.trial_page, "模拟跟单")
+        self.paper_host = QWidget()
+        paper_layout = QVBoxLayout(self.paper_host)
+        paper_layout.setContentsMargins(0, 0, 0, 0)
+        paper_layout.addWidget(self.trial_page)
+        self.pnl_tabs.addTab(self.paper_host, "模拟跟单")
+        from ui.workspace import WorkspaceController
+        self.workspace = WorkspaceController(self)
         outer = QWidget()
         ol = QVBoxLayout(outer)
         ol.setContentsMargins(0, 0, 0, 0)

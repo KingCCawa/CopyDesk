@@ -15,6 +15,7 @@ from core import desktop
 from core.targets import binance_id
 from feed import EXAMPLE_PORTFOLIO_ID
 from simulation.paper_store import backup_original, decode_ledger, fingerprint
+from simulation import paper_sync
 from simulation.trial import Trial, snapshot, weekly_attribution
 from ui.chart import EquityCurve
 from ui.navigation import icon
@@ -32,6 +33,7 @@ def local(ts):
 
 class TrialPage(QWidget):
     loaded = Signal(int, object, object)
+    session_changed = Signal()
 
     def __init__(self, app):
         super().__init__()
@@ -227,8 +229,14 @@ class TrialPage(QWidget):
                      "回撤仅按已实现盈亏计算。公开历史可能不完整，模拟结果不代表实盘。", "help")
         hint.setWordWrap(True)
         body.addWidget(hint)
+        self._view_dirty = True
         self.restore()
-        self.render()
+        self.controls()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._view_dirty:
+            self.render()
 
     def pick(self, index):
         if not self.app._net_allowed or self.app._offline:
@@ -491,20 +499,20 @@ class TrialPage(QWidget):
             self.controls()
             i18n.set_text(self.note, "当前离线，无法读取公开数据。")
             return
+        batch = paper_sync.plan(self.trials, self.verified, self.cursor)
+        if not batch.ids:
+            self.stop()
+            self.controls()
+            return
         self.busy = True
         epoch = self.epoch
-        allowed = self.trials if self.verified else self.trials[:3]
-        start = self.cursor if self.cursor < len(allowed) else 0
-        rows = allowed[start:start+3]
-        ids = tuple(row.pid for row in rows)
-        established = frozenset(row.pid for row in rows if row.basis)
-        self.batch = ids
-        self.cursor = (start + len(ids)) % len(allowed)
+        self.batch = batch.ids
+        self.cursor = batch.next_cursor
         self.controls()
 
         def worker():
             try:
-                data, marks = snapshot(ids, established)
+                data, marks = snapshot(batch.ids, batch.established)
             except Exception:
                 data, marks = {}, {}
             try:
@@ -521,24 +529,11 @@ class TrialPage(QWidget):
             if self.running:
                 self.poll()
             return
-        now = time.time()
-        for trial in self.trials:
-            if trial.pid not in self.batch:
-                continue
-            self.errors.pop(trial.pid, None)
-            try:
-                trial.update(*data[trial.pid], now)
-                # Refresh quantities and prices together, only for this trader's batch.
-                self.quotes[trial.pid] = {f.symbol: marks[f.symbol] for f in trial.history.values()
-                                          if f.symbol in marks}
-            except OverflowError:
-                self.errors[trial.pid] = "已达模拟跟单记录上限"
-            except (KeyError, ValueError, TypeError, OSError):
-                self.errors[trial.pid] = "同步失败"
+        paper_sync.apply_batch(self.trials, self.batch, data, marks, time.time(), self.quotes, self.errors)
         self.save()
         self.render(changed=self.batch)
-        active = self.trials if self.verified else self.trials[:3]
-        if all(self.errors.get(t.pid) == "已达模拟跟单记录上限" for t in active):
+        active = paper_sync.eligible(self.trials, self.verified)
+        if all(self.errors.get(t.pid) == paper_sync.FULL for t in active):
             self.stop()
             self.controls()
         else:
@@ -577,6 +572,7 @@ class TrialPage(QWidget):
         else:
             status = t("同步模拟跟单中" if self.busy else "每分钟同步")
         self.status.setText(status)
+        self.session_changed.emit()
         if not self.note.text():
             i18n.set_text(self.note, "公开订单可能延迟或缺失，暂停期间的记录可能在恢复后补入。" if self.trials
                           else "添加交易员，使用相同本金进行比较")
@@ -591,6 +587,14 @@ class TrialPage(QWidget):
 
     def render(self, *, changed=None):
         self.controls()
+        if not self.isVisible():
+            # Persist each batch immediately but defer the expensive table/curve
+            # replay until the user opens either view of this same session.
+            self._view_dirty = True
+            return
+        if self._view_dirty:
+            changed = None
+            self._view_dirty = False
         # Only a completed batch may reuse prior results. List, language and
         # verification changes always rebuild the view, including locked rows.
         partial = changed is not None and len(self.results) == len(self.trials)

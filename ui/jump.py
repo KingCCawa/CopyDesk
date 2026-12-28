@@ -20,6 +20,8 @@ def destinations(app):
         return title, f"{source} {i18n.TEXT.get(source, '')}"
 
     def binance(index, tabs=None, child=0):
+        if tabs is app.pnl_tabs and not tabs.isTabVisible(child):
+            return
         app._binance_tab(index)
         if tabs is not None:
             tabs.setCurrentIndex(child)
@@ -49,9 +51,12 @@ def destinations(app):
             if index in (0, 6):
                 tabs = app.pnl_tabs if index == 0 else app.settings_pages
                 for child in range(tabs.count()):
+                    if not tabs.isTabVisible(child):
+                        continue
                     name, keys = page(tabs, child)
-                    extra = {(6, 0): "API key 选择带单员 trader", (6, 3): "语言 language",
-                             (0, 3): "零滑点 模拟跟单 交易员对比 paper copy trading zero slippage",
+                    extra = {(6, 0): "API key 选择带单员 trader", (6, 3): "语言 language 后台任务 background tasks",
+                             (0, app.workspace.account): "跟单状态 同步 运行检查 copy status diagnostics",
+                             (0, app.workspace.paper): "零滑点 模拟跟单 交易员对比 paper copy trading zero slippage",
                              (0, 2): "账户对账 reconciliation"}.get((index, child), "")
                     yield market, f"{text}  /  {name}", glyph, f"{words} {keys} {extra}", partial(binance, index, tabs, child)
             elif index == 2:

@@ -153,6 +153,8 @@ class SessionMixin:
         if hasattr(self, "engine"):
             self.engine.set_follow_enabled(on)
             self.monitor.changed.set()
+        if hasattr(self, "workspace"):
+            self.workspace.sync()
         self.follow_btn.setText("停止跟单" if on else "检查并跟单")
         self.follow_btn.setProperty("role", "danger" if on else "accent")
         repolish(self.follow_btn)
@@ -174,6 +176,11 @@ class SessionMixin:
             self._log("WARN" if reason else "INFO", msg + reason)
             self.statusBar().showMessage(i18n.translate(msg), 5000)
 
+    def _snapshot_matches(self, cfg):
+        return (self._snapshot_pid == cfg["portfolio_id"]
+                and self._snapshot_generation == self._generation
+                and self._snapshot_config is self._cfg and bool(self._snapshot_time))
+
     def _preflight_issue(self, cfg):
         if not self.running.is_set():
             return "请先开始监控。"
@@ -191,9 +198,7 @@ class SessionMixin:
             return "跟单倍数有变更，请保存并重新同步。"
         if not self._account_matches():
             return "账户未同步，请确认执行环境。"
-        if (self._snapshot_pid != cfg["portfolio_id"] or
-                self._snapshot_generation != self._generation or
-                self._snapshot_config is not self._cfg or not self._snapshot_time):
+        if not self._snapshot_matches(cfg):
             return "请等待当前账户和带单员完成同步。"
         if time.monotonic() - self._snapshot_time > self._freshness_limit():
             return "数据已过期，请先同步一次。"
@@ -252,6 +257,7 @@ class SessionMixin:
             self.monitor.lock.release()
 
     def _sync_age(self):
+        self.workspace.status_page.refresh()
         if self._sync_failed:
             text, state = "同步失败", "danger"
         elif self._fetch_busy:
