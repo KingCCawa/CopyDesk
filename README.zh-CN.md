@@ -1,326 +1,111 @@
-<p align="center"><a href="README.md">English</a>　/　<strong>简体中文</strong></p>
+<div align="center">
 
-<p align="center">
-  <a href="desktop/icon.svg">
-    <picture>
-      <source media="(prefers-color-scheme: light)" srcset="desktop/icon-light.svg">
-      <img src="desktop/icon.svg" width="88" height="88" alt="CopyDesk">
-    </picture>
-  </a>
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="desktop/icon.svg">
+  <img src="desktop/icon-light.svg" width="96" height="96" alt="CopyDesk">
+</picture>
 
-<h1 align="center">CopyDesk</h1>
+# CopyDesk
 
-<p align="center"><strong>在一个桌面窗口里，跟踪币安合约和 OKX 永续。</strong><br>
-  Windows　·　macOS　·　Linux
-</p>
+### 用同样的本金，看看不同交易员会怎么做。
 
-<p align="center">
-  <a href="#install"><strong>下载安装 v1.0.0</strong></a>　·
-  <a href="#start">首次使用</a>　·
-  <a href="#sizing">跟单倍数与杠杆</a>　·
-  <a href="#okx-gallery">OKX 界面</a>　·
-  <a href="#dev">开发与测试</a>　·
-  <a href="https://github.com/KingCCawa/CopyDesk/issues">反馈问题</a>
-</p>
+**币安合约和 OKX 永续合约的桌面跟单工作台。**<br>无需 API Key，就能查看公开仓位，用虚拟本金比较币安交易员的收益和回撤。
 
-<p align="center">
-  <a href="docs/trials.png"><img src="docs/trials.png" width="100%" alt="CopyDesk · 多位交易员的模拟跟单对比"></a>
-  <br><sub>币安模拟跟单示例　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Screenshots.zip">下载 v1.0.0 截图包</a></sub>
-</p>
+[![CopyDesk v1.0.0](https://img.shields.io/badge/release-v1.0.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
 
-查看带单员开平仓、核对自己的成交和仓位。无需密钥就能使用币安模拟跟单、浏览 OKX 公开带单。按 **F1** 可离线查看对应的操作示例。
+**[下载](#install)**　·　[快速上手](#start)　·　[中文指南](docs/GUIDE.zh-CN.md)　·　[反馈问题](https://github.com/KingCCawa/CopyDesk/issues)　·　[English](README.md)
 
-> [!IMPORTANT]
-> **币安由本机执行，OKX 官方跟单由交易所执行。** 关闭软件会中断本机监控，已经提交的委托仍可能成交。关闭窗口、停止刷新或清空凭证都不会终止 OKX 官方跟单。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/trials.png">
+  <img src="docs/paper-zh-light.png" width="920" alt="CopyDesk 模拟跟单，按相同本金比较七位交易员，并查看选中交易员的已实现余额曲线">
+</picture>
+
+<sub>模拟数据，非实盘业绩　·　<a href="docs/paper-zh-light.png">浅色</a>　·　<a href="docs/trials.png">深色</a>　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Screenshots.zip">下载截图包</a></sub>
+
+</div>
+
+## 浮动盈亏和已实现盈亏怎么看？
+
+上图中，每位交易员的模拟本金都是 **1,000 USDT**。North Pier 的 49 USDT 收益已经全部实现。River 07 亏了 24.50 USDT，其中 9 USDT 来自已平仓交易，另外 15.50 USDT 仍是浮亏。
+
+选中交易员，打开 **收益曲线**，逐笔查看平仓如何改变余额。切到 **模拟持仓**，查看哪些仓位还在影响总盈亏。
 
 <a name="install"></a>
 
-## 安装与启动
+## 下载 CopyDesk
 
-CopyDesk v1.0.0 首个正式版包含[模拟跟单](#币安)、[跟单倍数与杠杆调节面板](#sizing)和中英文离线指南。
+| Windows | macOS | Linux |
+| :---: | :---: | :---: |
+| [x64 安装程序](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-x64-Setup.exe) | [Apple 芯片](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-arm64.dmg) · [Intel 芯片](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-x86_64.dmg) | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-x86_64.tar.gz) |
 
-从 [GitHub Release](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0) 下载对应平台的安装包。已包含 Python 和 Qt，安装后直接打开 CopyDesk，**无需运行批处理文件**。
+安装包已包含 Python 和 Qt。Windows 版未签名，Mac 版未经 Apple 公证，系统可能拦截首次启动。
 
-| 平台 | 下载 | 安装与启动 |
-| --- | --- | --- |
-| Windows x64 | [安装程序 EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-x64-Setup.exe) | 双击安装程序，从开始菜单或桌面打开 CopyDesk |
-| Mac · Apple 芯片 | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-arm64.dmg) | 打开磁盘映像，将 CopyDesk 拖到「应用程序」 |
-| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-macOS-x86_64.dmg) | 同上。在「关于本机」查看芯片类型 |
-| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Linux-x86_64.tar.gz) | Debian / Ubuntu 用软件安装器打开 DEB。其他兼容桌面系统解压 tar.gz，运行文件夹中的 CopyDesk |
+[版本说明](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.0.0) · [SHA-256 校验](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/SHA256SUMS.txt) · [Windows 源码更新包](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-Source-Update.zip) · [升级与迁移](docs/GUIDE.zh-CN.md#upgrade)
 
-用 [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/SHA256SUMS.txt) 核对下载文件。Windows 版未做发布者签名，Mac 版只有本地签名，未经过 Apple 公证。系统可能拦截首次启动。实盘尚未通过真实账户端到端验证，建议先用模拟跟单或公开查询。
+<a name="start"></a>
+<a name="币安"></a>
 
-**原来双击 start-gui.bat 启动？** 安装版和源码版的配置目录相互独立。请先核对挂单与止损，关闭程序，将 [Windows 源码更新包](https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Windows-Source-Update.zip) 解压到另一个文件夹，把原有 CopyDesk 文件夹拖到 `update-copydesk.bat` 上。需要 Python 3.12。干净的 Git 主分支会从 GitHub 快进更新，普通源码目录会先在同级目录备份被替换的文件。配置、密钥、日志和数据库保留在原处。更新后仍用 `start-gui.bat` 启动，鼠标悬停左上角图标可查看版本和路径。
+## 第一次模拟跟单
+
+1. 首次打开选择语言，进入 **币安 → 跟单盈亏 → 模拟跟单**。
+2. 填写每人本金，从榜单选择交易员，或粘贴币安带单主页链接。前三位无需登录。
+3. 选 **含近期订单** 回放当前能看到的成交，或选 **从现在开始** 只记录新订单。点 **开始模拟跟单**。
+
+模拟跟单只读取公开数据，不会下单。开平仓按公开成交均价计算，模拟滑点为零。公开记录可能延迟或缺失，结果也未计手续费、资金费和强平。
 
 <details>
-<summary><b>从旧版升级、迁移数据与卸载</b></summary>
+<summary><b>想同时比较更多交易员？</b></summary>
 
-先核对挂单、止损和持仓，关闭旧版开机自启，等可以安全中断监控时退出所有实例。源码版使用项目目录，安装版使用下表中的个人目录。
+点「添加更多」，每行填一个 ID 或链接。第 4 位起，已给项目点 Star 的用户可通过 GitHub 验证解除人数上限。CopyDesk 只查询 Star 状态，不会代点或保存令牌。验证在退出后失效，历史记录仍可查看。
 
-| 平台 | 安装版数据目录 |
-| --- | --- |
-| Windows | `%LOCALAPPDATA%\CopyDesk` |
-| macOS | `~/Library/Application Support/CopyDesk` |
-| Linux | `$XDG_DATA_HOME/copydesk`，默认 `~/.local/share/copydesk` |
+每批最多同步 3 位，批次间隔约一分钟。名单越长，每位交易员更新越慢。搜索和排序只影响表格显示。暂停后可在「管理名单」调整实际同步顺序。
 
-1. 离线备份原目录的 `.env`、`gui-config.json`、`paper-trials.json`、模拟跟单恢复备份、`state*.db*` 和需要的日志。数据库与同名的 WAL、SHM 文件要一起保留。
-2. 安装版不会自动扫描旧目录。要迁移时，首次启动前把备份复制到空的数据目录。目标已经有记录时先分别备份，避免覆盖或混用不同账户的账本。
-3. 重新核对账户、带单员、模式、自动监控和仓位。源码版与安装版使用不同的锁，同一账户请只运行一份。卸载前关闭开机自启。卸载程序后个人数据仍保留。
+[验证与名单管理](docs/GUIDE.zh-CN.md#paper) · [查看设备授权示例](docs/paper-star.png)
 
 </details>
 
-<a name="start"></a>
-
-## 第一次使用
-
-首次打开 CopyDesk 时，欢迎页默认显示简体中文。在「工作台语言」选择 **简体中文** 或 **English**，欢迎页和工作台会立即切换，重启后沿用所选语言。点 **进入工作台** 或按 **Esc** 即可跳过邀请。已有配置的用户升级后保留原语言，不再弹窗。
-
-如果 CopyDesk 对你有帮助，欢迎到 [GitHub 项目页](https://github.com/KingCCawa/CopyDesk) 点 **Star**。也可以按 **F1** 在指南中找到项目入口。点击链接只会打开浏览器，是否点 Star 由你决定。
-
-| 首次使用 | 快速导航 |
-| :---: | :---: |
-| [![首次打开 CopyDesk 的欢迎弹窗](docs/welcome.png)](docs/welcome.png) | [![快速导航中的币安页面](docs/quick-nav.png)](docs/quick-nav.png) |
-
-点标题栏的放大镜，或按 **Ctrl+K**（macOS 用 **⌘K**），输入“跟单质量”“杠杆”或“OKX”。用 **↑ / ↓** 选中页面，按 **Enter** 打开。导航只切换页面或定位设置项，不会下单。
-
-点击标题栏右侧的 **EN / ZH** 即时切换软件语言，也可以按 **Ctrl+7** 进入 **偏好设置 → 界面语言**。切换后自动记住选择。部分日志和交易所返回的消息仍保留原文。
-
-点标题栏的太阳或月亮图标切换[浅色主题](docs/adjust-light.png)和[深色主题](docs/binance-setup.png)。左上角的 Logo 会随主题切换，浅色主题使用[白底双色图标](desktop/icon-light.svg)。
-
-无需 API Key 即可使用币安的 **公开监控** 或 **模拟跟单**。OKX 选择 **获取榜单**。点左上角的平台名称即可切换，黄色按钮标出当前平台。截图使用离线示例数据。
-
-## 币安
-
-### 公开监控与交易账户
-
-1. 点标题栏 **选择带单员**，或按 **Ctrl+7** 后进入「交易接入」。
-2. 点 **从榜单选择**，留空浏览公开榜单，或输入昵称搜索。双击目标行，或选中后点「填入 ID」。也可以直接粘贴币安合约带单员主页链接或数字 ID。链接一般包含 `/copy-trading/lead-details/`。
-3. 核对数字 ID 后点 **应用带单员**。填入候选值和保存其他设置都不会切换带单员。切换带单员会重建跟单记录。请先核对仓位和账本，并处理原账户的入场挂单。
-4. 右侧「执行模式」选 **公开监控**，点 **开始监控**。可查看带单员仓位、成交事件和操作播报，不会产生本地成交或提交委托。余额暂不可用时，公开成交仍会更新，仓位占比和总敞口显示横线。要比较虚拟收益，请打开 **跟单盈亏 → 模拟跟单**。
-5. 需要交易时先停止监控，连接账户并明确选择测试网或实盘。核对[跟单倍数和下单杠杆](#sizing)及风控限制，保存配置并重新同步后，才可点 **检查并跟单**。实盘会提交真实委托。
-
-旧版 `dry-run` 配置升级后进入公开监控，不会自动转到测试网或实盘。旧账本不会自动导入模拟跟单。
-
-如果旧模拟挂单阻止切换账户，先停止监控，选 **公开监控**，核对账本后在右侧参数面板点 **归档旧模拟挂单** 并确认。程序在本地保留快照和盈亏历史，归档期间不向交易所发送请求。配置丢失或带单员 ID 与账本冲突时，使用账本中的原 ID，暂停自动监控，开机自启也一样。核对 ID 和参数后再启动。
-
-公开流水可能延迟或缺失。启动监控时会建立历史基线。自动开仓只考虑有效期内仍未平的批次，默认有效期 240 秒，可设置 30 至 900 秒。仓位对账使用的历史范围更大，看到差额不意味着下一轮一定下单。
-
-| [币安 · 交易接入](docs/binance-setup.png) | [币安 · 倍数跟单](docs/binance-multiplier.png) |
-| :---: | :---: |
-| <a href="docs/binance-setup.png"><img src="docs/binance-setup.png" width="100%" alt="币安 · 交易接入"></a> | <a href="docs/binance-multiplier.png"><img src="docs/binance-multiplier.png" width="100%" alt="币安 · 倍数跟单"></a> |
-
-### 零滑点模拟跟单
-
-打开 **跟单盈亏 → 模拟跟单**，设置每位交易员独立使用的虚拟本金。粘贴币安主页链接、数字 ID，或点 **榜单** 选择。选「从现在开始」只处理模拟跟单启动后创建的公开订单，选「含近期订单」会回放当前可见的历史。点击 **开始模拟跟单** 即可，无需 API Key，不下单，也不切换主工作台带单员。
-
-**前三位免登录**，先跟一位也能随时补到三位。点 **添加更多**，每行粘贴一位交易员的 ID 或链接。从第四位起，已给 [CopyDesk](https://github.com/KingCCawa/CopyDesk) 点 Star 的用户验证本人账号后，名单不设固定人数上限。取消验证可继续编辑。每批最多同步三位，结束约一分钟后再处理下一批。名单越长，更新间隔越长，可能遗漏更多信号。
-
-- **设备授权**。已配置 GitHub App 的版本会显示[设备码和倒计时](docs/paper-star.png)。只在 [GitHub 官方设备页](https://github.com/login/device) 输入当前窗口生成的代码，截图中的示例无效。
-- **本机验证**。未配置 GitHub App 时可使用 [GitHub CLI](https://cli.github.com/)。首次使用请在终端运行 `gh auth login --hostname github.com`。回到弹窗检测安装情况，再点 **使用本机 GitHub CLI 验证**。CopyDesk 只[查询当前账号的 Star 状态](https://docs.github.com/en/rest/activity/starring#check-if-a-repository-is-starred-by-the-authenticated-user)，不会代点或保存令牌。
-- **重启与调整名单**。验证仅在本次启动有效。重启默认暂停，全部历史仍可查看。未重新验证时可以同步名单前三位。暂停后点 [管理名单](docs/paper-list.png) 调整顺序或移除单个交易员。确认移除会删除该交易员的本地模拟记录，其余记录保留。
-
-模拟数量按「虚拟本金 ÷ 首次取得的交易员权益」固定等比换算。开平仓直接使用公开成交均价，模拟滑点为零。未计手续费、资金费、交易精度、保证金限制和强平。缺价时总盈亏显示横线，回撤仅按已实现盈亏计算。
-
-有两位及以上交易员时，可搜索昵称或 ID。点表头排序，再点一次反向排序，缺失值始终排在末尾。筛选和排序只改变表格显示，前三位同步名单和周报编号保持不变。选中交易员可查看以下内容。
-
-- **收益曲线** 按公开订单时间显示虚拟本金加累计已实现盈亏。悬停或用左右键逐笔查看，不含浮盈亏。平仓胜率按已匹配的平仓笔数计算。
-- **七日归因** 按合约和方向列出已匹配平仓的盈亏与收益贡献。浮盈使用每位交易员自己同步时的行情。
-- **导出 CSV** 保存选中交易员全部留存的模拟成交，含本地时区、数量、均价、金额和累计收益率。`0.05` 表示 5%。文件不含昵称与 ID，仍应妥善保存。**复制七日周报** 则隐藏身份及金额。
-
-公开订单可能不完整，恢复时可能补入暂停期间的订单。每位交易员按首次同步到的权益换算仓位，此后只需读取公开订单和行情。
-
-**恢复本地记录**。若 `paper-trials.json` 内部分记录损坏，开始前可点 **备份并恢复**。核对人数并确认，程序会在同一目录备份原文件为 `paper-trials.json.*.bak`，再按原顺序恢复记录完整的交易员。名单冲突或文件整体无法解析时，原文件保持不变，新记录仅本次运行有效。
-
-[查看模拟跟单对比示例](docs/trials.png)（模拟数据）
-
-<a name="币安倍数跟单"></a>
 <a name="sizing"></a>
+<a name="币安倍数跟单"></a>
 
-### 跟单倍数和下单杠杆怎么选
+## 跟单倍数和下单杠杆有什么区别？
 
-**想跟带单员保持相同的仓位比例，跟单倍数就用默认的 1×。** 下单杠杆影响预计初始保证金，不参与目标数量的计算。
+**跟单倍数决定目标仓位，下单杠杆影响所需保证金。** 假设按资金比例换算出的目标仓位是 1,000 USDT，1× 跟单时，把下单杠杆从 10× 调到 20×，预计初始保证金从 100 降到 50 USDT，目标仓位仍是 1,000 USDT。
 
-| 跟单倍数 · 0.1–10×，每档 0.1× | 下单杠杆 · 1–125×，仅限整数 |
+| 跟单倍数 · 调整目标仓位 | 下单杠杆 · 查看预计保证金 |
 | :---: | :---: |
-| [![浅色主题下将跟单倍数调到 2×，目标仓位为 2,000 USDT](docs/adjust-copy.png)](docs/adjust-copy.png) | [![深色主题下将下单杠杆调到 20×，1× 跟单的目标仓位为 1,000 USDT](docs/adjust-leverage.png)](docs/adjust-leverage.png) |
+| [![跟单倍数调至 2×，目标仓位为 2,000 USDT](docs/adjust-copy.png)](docs/adjust-copy.png) | [![按 1× 跟单，使用 20× 下单杠杆](docs/adjust-leverage.png)](docs/adjust-leverage.png) |
 
-1. 按 **Ctrl+B** 展开右侧「币安跟单参数」。跟单期间两个数值都会锁定，需先停止跟单。
-2. 点要改的数值，在滑杆上方输入，或拖动滑杆、点常用值、用 **− / +** 微调。按 **Enter** 应用，按 **Esc** 放弃本次修改。
-3. 点 **保存配置**，等待同步，再点 **检查并跟单**。保存参数不会自动撤单或调整已有仓位。调高倍数后恢复跟单，可能触发补差。
-
-#### 看懂弹窗里的 1,000 USDT
-
-弹窗用固定示例演示两个参数的区别。假设带单员钱包有 1,000 USDT，持仓名义价值为 10,000 USDT，你的资金基数是 100 USDT。同价时，你按资金比例跟随的目标仓位就是 1,000 USDT。
-
-| 跟单倍数 | 下单杠杆 | 目标名义仓位 | 预计初始保证金 |
-| ---: | ---: | ---: | ---: |
-| 1× | 20× | 1,000 USDT | 50 USDT |
-| 1× | 100× | 1,000 USDT | 10 USDT |
-| 2× | 20× | 2,000 USDT | 100 USDT |
-
-实际按数量计算，**目标数量 = 带单员可跟数量 ×（我的资金基数 ÷ 带单员钱包余额）× 跟单倍数**，最后按合约步进向下取整。减仓跟随带单员的平仓比例。相同数量下，调高杠杆会减少初始保证金，逐仓缓冲也会变小。放大仓位会同时放大盈亏。
-
-[查看同步后的资金试算](docs/binance-multiplier.png) · 右栏用可见持仓估算总敞口，可能包含已过跟单有效期的仓位。图中资金基数为 100 USDT，5× 跟单的目标为 450 USDT，2× 杠杆预计需要 225 USDT，已超出预算。各仓反向波动 1% 的估亏未计手续费与资金费，不能用于推算强平价。
-
-#### 交易对不支持设定的杠杆时
-
-**测试网和实盘**会按账户、交易对和预计持仓名义价值查询杠杆档位。自己在「风控限制」里设置的杠杆上限仍然有效，超过上限会阻止启动跟单。
-
-| 情况 | CopyDesk 的处理 |
-| --- | --- |
-| 空仓，设置 100×，该档最高 20× | 仅该交易对按 20× 重新核算保证金，其他交易对仍按各自档位处理。 |
-| 已有同向仓位 | 沿用符合要求的当前杠杆。杠杆不兼容、仍有同品种挂单、无法核实档位或设置结果时，跳过本次入场。 |
-| 保证金不足 | 按可用额度缩量。低于最小数量或最小名义金额时跳过。市价追单也不会超过原单杠杆。 |
-
-到 **成交事件 → 跟单质量** 双击直接开仓记录，对照「设置杠杆」和「提交杠杆」。在 **漏单分析** 查看缩量和跳过原因，或在 **事件日志** 核对。
+交易对有杠杆上限，实际委托还受账户档位、可用保证金和风控限制。[查看降档、缩量和跳过委托的例子](docs/GUIDE.zh-CN.md#sizing)
 
 <a name="源码版新增的复盘功能"></a>
 
-### 复盘跟单结果
+## 为什么这一单没跟上？
 
-[英文跟单质量页（模拟示例）](docs/copy-quality-en.png) · [行情窗口（公开行情示例）](docs/market-chart-en.png)
+在 **成交事件 → 漏单分析** 里选中信号，按 `Enter` 查看时间线。比如计划买入 1 个单位，可用保证金只够下单 0.6，撤单前成交了 0.35。这笔信号会同时出现在「缩量」和「部分成交」中。
 
-- 在 **成交事件 → 跟单质量** 按合约筛选，双击记录查看处理原因、委托和可核实的本笔成交。当前持仓含手动仓，不能用来判断某笔委托是否成交。仅在内存保留当前账户和带单员最近 500 条直接开仓判断，重启后清空。历史仓和补差单单独处理。
-- **成交事件 → 漏单分析** 可按合约、未提交、提交失败、零成交、部分成交、缩量或待核实筛选。点「全部」按信号去重。仅监控、已覆盖、已合并或已平的信号不计入。正常挂单不会被当成零成交，回执不明的订单单列待核实。
-- 双击记录或选中后按 **Enter** 查看执行时间线。查看本机首见、发起下单、调用返回和本机核实终态。交易所更新时间不能用作成交时间。重新打开可查看新快照。按 **F1** 查看示例。
-- 例如目标 1.2 张，账本已覆盖 0.2 张，待补量为 1 张。如果受保证金限制只委托 0.6 张，撤单时确认成交 0.35 张，这条记录同时属于缩量和部分成交。后续追单和补差另算。
-
-[漏单分析示例](docs/entry-gaps.png) · [执行时间线示例](docs/entry-timeline.png)（模拟数据）
-
-- 在 **跟单质量** 或 **漏单分析** 中点 **导出 CSV**，保存点击时筛选出的全部记录。文件按当前界面语言生成，时间带本机时区偏移。空白表示没有数据，成交量为 0 表示已核实零成交。文件不含账户、带单员或订单编号，仍包含交易品种、时间、价格和数量，请妥善保管。
-- **影子对比** 在有效期结束后计入有标记价样本的新信号。四档数字表示标记价触及各改善幅度的次数。采样可能错过盘中触价，不能据此认定成交或推算收益。
-- 双击当前持仓，或在成交事件里点 **行情与信号**，可查看币安公开 K 线与带单员的开平仓信号。通过 **刷新行情** 更新 K 线。点 **查看成交事件** 可按合约筛选。
-- 概览默认显示近 30 天。选择固定区间会联动带单员周期。快照数量旁显示本机实际覆盖天数。选择「全部」时带单员仍使用上次选择的固定周期。
-- 在 **仓位对账** 或启动确认框中查看候选补差量。它按同步时有效批次、账本和已有委托等信息计算，实际执行仍须经过资金、精度和风控检查。
-
-### 测试网与实盘
-
-1. 停止币安监控。在「运行配置 → 交易接入」选验证环境，填写该环境的 API Key 和 Secret，点 **保存并连接**。验证成功后程序会将凭证写入本机 `.env`。连接成功不会启动跟单。
-2. 在右侧选择与验证环境一致的执行模式，保存配置。测试网使用测试账户，**实盘会提交真实委托**。更换账户前先处理旧账户的未决委托和持仓。
-3. 开始监控，等待账户与带单员数据同步。核对管理额度、杠杆、每个品种和总敞口上限、止损线，再决定是否确认跟单。**管理额度填 0 表示按全部可用管理基准计算**，需要限额时应填写正数并核对确认页。
-4. 「停止监控」会一起停止币安本地跟单。**停止跟单不会自动撤单或平仓**，已发出的请求仍可能成交。「一键全平」也会处理只有手动仓的品种。同方向有跟单仓和手动仓时，只平已确认的托管份额。请在操作后核对剩余数量。
-
-### 升级前先检查币安旧仓
-
-新版在币安测试网和实盘通过账户成交明细核对托管量。例如两次查询都持有 0.05 张，但原仓已平、随后又手动买回 0.05 张，只要两笔成交完整返回，旧跟单任务就不能再平掉这笔新仓。
-
-**升级前请先核对旧仓和未结订单，并备份状态库。** 旧仓缺少入场单号、账户成交查询失败或数据不一致时，程序会暂停相关托管操作，可能包括紧急平仓。请直接到币安检查仓位和止损，连接恢复后可在「风控中心 → 重新核对成交」重试。原止损覆盖量超出已核实的托管量时，后台会尝试撤销该止损，余仓需要重新设置保护。详见[成交归属与恢复](docs/TERMINAL.md#成交归属与恢复)。
-
-### 币安交易所止损与平仓余量
-
-1. 先按[测试网验收教程](docs/TESTNET.md)检查连接。只读检查不会下单。交易所止损需要手动设置，模拟跟单和 OKX 不使用此入口。
-2. 在「跟单盈亏 → 概览 → 当前持仓」选中一行，点 **交易所止损…**。多仓输入低于当前标记价的触发价，空仓输入高于标记价的触发价。核对方向和已成交的托管数量后确认。
-3. 在「未成交挂单 → 管理交易所止损」查询或撤销。**待核实期间不能假定已有保护**，请到交易所核对客户单号。已挂单的止损在程序退出后仍可能触发，市价成交可能有滑点或剩余量。
-4. 设置止损后，该品种暂停加仓。程序主动减仓前会先撤销止损。**减仓后或撤销成功但平仓失败时，需要为余仓重新设置止损。** 止损意外失效时，程序会持续提示，重启后仍暂停该合约加仓。可在「当前持仓」重新设置，或在「管理交易所止损」核实后明确解除限制。
-5. 在「风控中心 → 处理平仓余量…」核对剩余张数、选择补平或保留。已确认部分成交并撤销或过期的跟单全平和风控全平，满足条件时最多自动补平一次。回执不明时只查原单。若核对到仓位不足或持仓查询失败，余量转为人工处理。紧急风控可以接管已确认结束的普通减仓。详见[风控与故障处理](docs/TERMINAL.md#风控与故障处理)。
-
-## OKX
-
-### 浏览带单员
-
-1. 点左上角 **OKX** 或按 **Ctrl+8**。当前窗口直接切换，左侧分为「公开查询」和「我的账户」。
-2. 点 **获取榜单**，从下拉框选择带单员即可查询。也可以粘贴 OKX 带单主页链接或区分大小写的 16 位、18 位 `uniqueCode`，再点「查询仓位」。支持包含 `/copy-trading/account/` 或 `/copy-trading/lead-trader/` 的主页链接。
-3. 查看 30 天胜率、当前仓位和最近最多 100 条平仓记录。未公开字段显示为「—」。张数与币数单位不同，程序仅对有合约规格的标准 USDT 线性永续换算币数和名义金额。
-4. 点 **每 15 秒刷新** 开启定时查询。切回币安后刷新仍可继续。更改带单员、进入「我的账户」下的页面或点「停止刷新」会关闭公开查询的定时刷新。
+| [按原因筛选](docs/entry-gaps.png) | [逐笔核对时间线](docs/entry-timeline.png) |
+| :---: | :---: |
+| [![按合约和原因筛选入场信号](docs/entry-gaps.png)](docs/entry-gaps.png) | [![从本机首次观察到订单终态核实](docs/entry-timeline.png)](docs/entry-timeline.png) |
 
 <a name="okx-gallery"></a>
 
-### OKX 界面预览
+## OKX
 
-点击图片查看大图。截图使用示例数据。在 OKX 的任一页面按 **F1** 可离线查看对应截图。
+按 `Ctrl+8` 切到 OKX，点 **获取榜单**。无需 API Key 即可看公开仓位和最近平仓。连接账户后，可把带单员操作和自己的成交分开核对。
 
-| [当前带单](docs/okx-positions.png) | [历史平仓](docs/okx-history.png) |
+| [公开仓位](docs/okx-positions.png) | [我的跟单盈亏](docs/okx-pnl.png) |
 | :---: | :---: |
-| [![当前带单](docs/okx-positions.png)](docs/okx-positions.png) | [![历史平仓](docs/okx-history.png)](docs/okx-history.png) |
+| [![OKX 带单员公开仓位](docs/okx-positions.png)](docs/okx-positions.png) | [![OKX 账户按带单员查看盈亏](docs/okx-pnl.png)](docs/okx-pnl.png) |
 
-| [操作播报](docs/okx-activity.png) | [账户成交](docs/okx-fills.png) |
-| :---: | :---: |
-| [![操作播报](docs/okx-activity.png)](docs/okx-activity.png) | [![账户成交](docs/okx-fills.png)](docs/okx-fills.png) |
-
-| [跟单盈亏](docs/okx-pnl.png) | [官方跟单设置](docs/okx-settings.png) |
-| :---: | :---: |
-| [![跟单盈亏](docs/okx-pnl.png)](docs/okx-pnl.png) | [![官方跟单设置](docs/okx-settings.png)](docs/okx-settings.png) |
-
-### 看带单员操作和自己的盈亏
-
-| 页面 | 数据范围 |
-| --- | --- |
-| 操作播报 | 按本地时间列出带单员公开的开平仓、方向、杠杆和均价。公开记录可能延迟。仓位从列表消失时，程序不会据此推断已平仓。 |
-| [跟单盈亏](docs/okx-pnl.png) | 仅包含正在跟随的带单员。按昵称或代码筛选后，同币种显示小计。累计、今日和浮动盈亏分别取自 OKX，不重复相加。 |
-| 账户成交 | 最近 3 天最多 100 笔永续成交，含手动交易。支持按合约筛选。用 OKX 的 `fillTime` 显示本地成交时间，精确到毫秒。已实现盈亏和手续费分别列出，不猜测归属哪位带单员。 |
-
-查看个人数据时，点「账户验证」，选择环境并填写对应的可读取账户数据的 OKX 凭证。返回「跟单盈亏」或「账户成交」点 **刷新账户数据** 或按 **F5**，无需填写带单员代码或启动跟单。可开启每 15 秒刷新，离开该页即停止。首次同步不响铃，后续新成交可触发提示音。清空凭证或切换环境会清除报表。
-
-### 核对和管理官方跟单
-
-1. 确认选中的是目标带单员，进入「OKX 官方跟单」。默认选择 OKX 模拟环境。填写对应环境的 Key、Secret 和 Passphrase，点 **核对跟单状态**。模拟环境不支持时会显示错误，程序不会自动改用实盘。
-2. 首次启动时按下表填写，点击 **检查并启动跟单**。已有跟单时，点 **载入现有设置**，修改后点 **检查并修改跟单**，逐项比较修改前后的参数。若原来未设置总止损，请在提交前手动补填。参数不全或需要移除已有单笔保护时，请在 OKX 操作。
-3. 复核环境、带单员和参数，输入完整带单员代码确认。核对从点击按钮起计时 60 秒，包含网络等待。提交前程序会再次检查账户状态和平台限额。如果交易所的原设置已经变化，程序会中止修改。
-4. 手动停止时，重新核对，点 **停止跟单并保留仓位** 并确认。已有仓位须自行管理和平仓。超时或结果不明时，先回 OKX 核实，程序不会自动重试。
-
-[查看 OKX 跟单设置截图](docs/okx-settings.png) · 离线查看请按 **F1 → OKX 跟单**。
-
-| 选项 | 填写方法 |
-| --- | --- |
-| 跟单方式 | 固定金额按 USDT 填写。选择「按倍数跟单」后，点倍数框右侧箭头打开滑杆（0.1–10×，每档 0.1×），也可手填小数。`0.5` 表示带单员订单价值的一半。提交的倍数须同时符合 0.1–10× 和 OKX 允许的范围。杠杆和成交由 OKX 管理。 |
-| 保证金模式 | 默认逐仓。也可选择全仓或跟随带单员，后两种可能使用全仓保证金。 |
-| 合约范围 | 自选 USDT 永续时用英文逗号分隔，例如 `BTC-USDT-SWAP,ETH-USDT-SWAP`。选择同步时，合约随带单员增减，手填列表不再生效。 |
-| 总额度与总止损 | CopyDesk 要求两项均填写正数，单位为 USDT。**实盘使用真实资金，总额度不保证最大亏损。** |
-| 单笔止盈与止损 | 可选，按百分数填写，`10` 代表 10%。核对账户后可查看 OKX 返回的上限。 |
-| 触发总止损后 | 可跟随带单员平仓、手动管理仓位或立即市价平仓。市价平仓可能产生滑点。 |
-
-**关闭 CopyDesk、清空凭证、停止刷新或停止币安跟单，都不会终止已开启的 OKX 官方跟单。** 币安的本地风控和盈亏账本不覆盖 OKX。OKX 凭证仅保存在当前程序内，切换平台会保留，切换 OKX 环境、点「清空凭证」或退出程序会清空。
-
-本版本使用 OKX 全球站接口。地区、跟单名额、账户权限和模拟环境支持情况以平台返回为准。私有接口尚未使用真实账户完成端到端验证。参考 [OKX API v5 跟单文档](https://www.okx.com/docs-v5/en/#order-book-trading-copy-trading)。
-
-## 提示音和快捷键
-
-币安在 **操作播报** 页设置，OKX 在页面右上角设置。两边共用「声音提示」开关和音色，修改后自动保存。点击「试听」可预听经典双音、玻璃风铃、水滴、木琴、短脉冲、暮色。OKX 定时刷新以首次结果为基线，后续出现新的开仓或平仓记录才提醒。声音由程序本地生成。
-
-| 快捷键 | 操作 |
-| --- | --- |
-| Ctrl+1 至 Ctrl+7 | 切回币安并打开对应的左侧页面，Ctrl+2 打开操作播报，Ctrl+7 打开运行配置 |
-| Ctrl+8 | 切到 OKX，保留上次查看的页面 |
-| Ctrl+B | 在币安页面展开或收起参数栏 |
-| Ctrl+K | 搜索页面与设置，Esc 退出搜索 |
-| Enter / Esc | 在倍数或杠杆弹窗中应用 / 取消本次调整。应用后仍需保存配置 |
-| F1 | 打开离线指南，查看版本、打开数据目录或访问最新发布页。复制版本信息只包含程序版本、系统、处理器架构、Qt 版本和安装类型 |
-| F5 | 刷新当前平台。币安跟单期间受同步限制 |
-
-## 常见问题
-
-- **榜单搜不到人**　检查是否为公开合约带单员。币安可用完整昵称搜索，或直接复制带单员主页链接。请勿粘贴个人账户 UID、短链接或其他平台的链接。
-- **查询超时或失败**　在币安「运行配置 → 网络代理」检查并保存网络设置。连接测试只覆盖部分公开地址，不能证明账户权限或 OKX 请求正常。请同时检查本机时钟、网络和服务可用性。
-- **委托待核实**　币安平仓请求没有收到确认时，先在「风控中心」复制客户订单号，到交易所核对成交量。程序会按原订单号查询。请保留状态库，避免重复手动下单。
-- **平仓待处理**　入场撤单或持仓未核实，程序会保留这笔减仓。恢复跟单前请核对品种、方向和比例。重新启用后，即使公开记录已经滚出窗口，也可能执行待处理的平仓。
-- **开机自启设置失败**　查看窗口底部和事件日志里的错误。保存失败会恢复原来的勾选状态，同名但属于其他安装目录的快捷方式会保留。
-- **按钮不可用**　币安请检查是否已应用带单员、同步成功且验证环境一致。OKX 请先核对跟单状态，修改凭证、环境或带单员后需重新核对。
-- **看不到左侧文字**　窄窗口会自动收起导航文字。悬停图标查看名称，或把窗口拉宽。
-- **没有声音**　先点「试听」，检查系统音量和输出设备。Linux 需要 pw-play、paplay 或 aplay 其中之一。连续事件不会叠加播放。
+> [!IMPORTANT]
+> **币安跟单在本机运行，OKX 官方跟单由交易所运行。** 关闭 CopyDesk 会中断本地监控，已提交的委托仍可能成交，OKX 官方跟单也会继续。实盘尚未完成端到端验证。接入账户前请先阅读[账户与风控说明](docs/GUIDE.zh-CN.md#accounts)。
 
 <a name="dev"></a>
 
-## 从源码运行与测试
+## 文档与开发
 
-使用 64 位 Python 3.12。在项目根目录创建并激活虚拟环境后执行以下命令。Windows 源码用户也可以继续使用 [start-gui.bat](start-gui.bat)。
+- [完整使用指南](docs/GUIDE.zh-CN.md) · [币安测试网验收](docs/TESTNET.md) · [运行与恢复](docs/TERMINAL.md)
+- [源码运行与离线测试](docs/GUIDE.zh-CN.md#dev) · [更新记录](CHANGELOG.md) · [提交问题](https://github.com/KingCCawa/CopyDesk/issues)
+- [MIT 许可](LICENSE) · [第三方说明](THIRD-PARTY.md)
 
-```sh
-python -m pip install -r requirements.txt
-python -B offline_check.py
-python gui.py
-```
-
-要打包本文所示的界面，请使用当前源码。复现 v1.0.0 安装包时使用 [v1.0.0 源码](https://github.com/KingCCawa/CopyDesk/tree/v1.0.0)。在目标系统安装 `desktop/requirements.txt` 后执行 `python desktop/build.py`。Windows 需要 Inno Setup 6，macOS 需要系统签名和磁盘映像工具，Linux 需要 dpkg。产物和 SHA-256 校验表位于 `dist/installers/`。
-
-如需启用 GitHub 设备授权，请为 GitHub App 开启 Device Flow，使用只读 Starring 和 Metadata 权限。启动或打包前将环境变量 `COPYDESK_GITHUB_CLIENT_ID` 设为**公开 Client ID**。桌面构建工作流会读取同名仓库变量。打包值对外可见，切勿填写密钥或令牌。未配置时仍可使用 GitHub CLI 验证。
-
-### 数据、测试和许可
-
-关闭程序后再备份 `.env`、`gui-config.json`、`paper-trials.json`、恢复备份、`state*.db*` 和需要保留的 `logs/`。这些文件包含个人配置、凭证或交易记录，请勿分享或提交到仓库。更新程序时保留原文件。示例截图使用离线数据。
-
-运行 `python -B offline_check.py` 可在临时目录检查引擎、账本、接口模拟和 Qt 界面。该检查隔离本机账户配置并禁用外部网络。`run_all.py` 包含联网及账户探测，不能作为离线检查的替代。
-
-要复查缺失流水和断线恢复，运行 `python -B offline_check.py --stress`。它会在基础自检之外，用临时模拟账户分别重放多头和空头记录，共 10,000 轮，包含 48 次状态恢复。
-
-更多细节见 [运行与维护说明](docs/TERMINAL.md)、[维护文档](MAINTENANCE.md) 和 [变更记录](CHANGELOG.md)。项目采用 [MIT 许可](LICENSE)，依赖与修改见 [第三方说明](THIRD-PARTY.md)。
+在应用内按 `F1` 打开当前页面的离线指南，按 `Ctrl+K` 搜索功能。反馈问题前请遮住密钥、账户 ID 和订单信息。
