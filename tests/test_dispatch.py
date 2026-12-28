@@ -8,6 +8,8 @@ from unittest.mock import Mock, patch
 
 from copy_engine import _fill, _make
 from core.execution import ExecutionMixin
+from core.dispatch import ExecutionRunner
+from core.messages import ExecutionDone, LeadBatch, SessionKey, Snapshot, SyncFailure
 
 
 class FeedValidationTests(TestCase):
@@ -45,7 +47,13 @@ class DispatchTests(TestCase):
         app.store = None
         app._apply_runtime = Mock(return_value=True)
         app.following = True
-        self.meta = {"timing": {"received": monotonic()}, "_generation": 2}
+        self.meta = {"timing": {"received": monotonic()}}
+
+    def run_batch(self):
+        app = self.app
+        runner = ExecutionRunner(app.monitor.lock, app._read_marks, app._run_engine)
+        batch = LeadBatch(SessionKey(2, 1), [], self.meta)
+        runner.run(1, batch, app._cfg, lambda key: key.generation == app._generation, app.events.put)
 
     def test_public_read_does_not_hold_risk_lock(self):
         held = []
@@ -54,20 +62,20 @@ class DispatchTests(TestCase):
             raise TimeoutError("offline")
         self.app._run_engine = Mock(return_value={"ok": True})
         with patch("api_feed.mark_prices", side_effect=read):
-            self.app._engine_worker([], self.app._cfg, self.meta)
+            self.run_batch()
         self.assertEqual(held, [False])
         self.app._run_engine.assert_called_once_with([], self.app._cfg, self.meta, marks={})
-        self.assertNotIn("sync_error", [e[0] for e in self.app.events.queue])
-        self.assertTrue(any(e[0] == "log" and "标记价" in e[2] for e in self.app.events.queue))
+        self.assertFalse(any(isinstance(e, SyncFailure) for e in self.app.events.queue))
+        self.assertTrue(any(isinstance(e, tuple) and e[0] == "log" and "标记价" in e[2] for e in self.app.events.queue))
 
     def test_stop_during_public_read_discards_batch(self):
         def read():
             self.app._generation += 1
             return {}
         with patch("api_feed.mark_prices", side_effect=read):
-            self.app._engine_worker([], self.app._cfg, self.meta)
+            self.run_batch()
         self.app._apply_runtime.assert_not_called()
-        self.assertEqual([event[0] for event in self.app.events.queue], ["engine_done"])
+        self.assertEqual(list(self.app.events.queue), [ExecutionDone(1)])
 
     def test_dispatch_reports_market_and_lock_times(self):
         def execute(fills, cfg, meta, *, marks):
@@ -76,8 +84,8 @@ class DispatchTests(TestCase):
             return {"ok": True}
         self.app._run_engine = execute
         with patch("api_feed.mark_prices", return_value={"BTCUSDT": 67000}):
-            self.app._engine_worker([], self.app._cfg, self.meta)
-        self.assertEqual([event[0] for event in self.app.events.queue], ["snapshot", "engine_done"])
+            self.run_batch()
+        self.assertEqual([type(event) for event in self.app.events.queue], [Snapshot, ExecutionDone])
         self.assertGreaterEqual(self.meta["timing"]["marks_ms"], 0)
         self.assertGreaterEqual(self.meta["timing"]["lock_ms"], 0)
 

@@ -54,7 +54,7 @@ class WorkspaceController:
         app, policy = self.app, self.policy()
         if not policy.account or not hasattr(app, "engine"):
             return None
-        cfg = app._cfg
+        cfg = app.runtime.config
         current = (cfg.get("mode") == policy.mode and "portfolio_id" in cfg
                    and cfg.get("portfolio_id") == app.cfg.get("portfolio_id"))
         observation = Observation(

@@ -89,7 +89,10 @@ from ui.terminal import Terminal
 from ui.navigation import Navigation, icon
 from ui.table import DataTable
 from ui.session import SessionMixin
-from core.lead import LeadFeedMixin
+from core.lead import LeadFeed
+from core.dispatch import ExecutionRunner
+from core.messages import AccountPositions, LeadBatch, RefreshRequested, RuntimeEvent, Snapshot, SyncFailure
+from core.runtime import TradingRuntime
 from PySide6.QtGui import QKeySequence, QShortcut
 
 CONFIG_FILE = desktop.DATA / "gui-config.json"
@@ -316,7 +319,6 @@ class QueueLogHandler(logging.Handler):
 
 from ui.events import EventChannel
 from ui.window_frame import TerminalWindow
-from core.timing import next_poll_wait
 from core.entry_window import parse_age_limit
 from core.sizing import parse_multiplier
 from ui.widgets import (MONO_FAMILY, NUM_FONT, MODES, PCT_TEXT, MODE_TEXT, MODE_SHORT, as_bool, label, hline, card, scroll_host, repolish, ComboBox, WinButton, norm_capital, basis_of, _wall_of, EquityCurve, _price, _qty)
@@ -326,7 +328,7 @@ from core.execution import ExecutionMixin
 from ui.settings import SettingsMixin
 
 
-class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, SettingsMixin, TerminalWindow):
+class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, SettingsMixin, TerminalWindow):
     def __init__(self, enable_store: bool = True):
         super().__init__()
         self.setWindowTitle("CopyDesk（跟单台）")
@@ -339,24 +341,25 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
 
         self.events = EventChannel(self)
         self.events.ready.connect(self._drain_events, Qt.QueuedConnection)
-        self._waiting_batch = None
         self._last_perf_fetch = None
-        self.running = threading.Event()
         # 跟单开关：与 running（轮询）独立。默认只监控、不下单，必须用户
         # 手动点「检查并跟单」才跟。改这个标志不需要动轮询线程。
         self.following = False
-        # running 是「是否轮询中」的标志，轮询期间一直 set；不能用它来 wait，
-        # Event.wait() 在已 set 时会立刻返回。等待要用这个独立的唤醒事件。
-        self._poll_wake = threading.Event()
-        self._generation = 0
-        self._snapshot_generation = -1
+        self._snapshot_key = None
         self._snapshot_time = 0
-        self._snapshot_pid = self._snapshot_config = None
+        self._snapshot_pid = None
 
         self.env_keys = load_env()
         self.cfg = self._load_config()
         routes.configure(routes.Route(self.cfg["route_mode"], self.cfg["route_address"]))
         self.monitor = Monitor(self)
+        self.lead_feed = LeadFeed()
+        self.runtime = TradingRuntime(
+            fetch=self.lead_feed.fetch_events,
+            runner=ExecutionRunner(self.monitor.lock, self._read_marks, self._run_engine),
+            publish=self.events.put, shutdown=self.monitor.exit,
+        )
+        self.running = self.runtime.running
         self.log_records: deque[tuple[str, str, str]] = deque(
             maxlen=int(self.cfg["log_max_rows"]))
         self.theme.set_scheme(self.cfg.get("color_scheme", "binance"))
@@ -393,19 +396,9 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self._pnl_realized = 0.0
         self._pnl_last_equity = 0.0
         self.last_meta: dict = {}
-        self._cfg: dict = {}
         # 真实模式下必须读到账户余额才允许开仓，见 _apply_runtime()。
         self._equity_verified = False
-        self._sync_failed = self._fetch_busy = False
-        self._engine_busy = False
-        self._dropped_batches = 0
-        # 手动操作后请求刷新：若引擎正忙就置位，engine_done 时补刷，
-        # 避免「追单/平仓后没即时反馈，切页才更新」。
-        self._pending_refresh = False
-        self.api = None
-        self._api_lock = threading.RLock()
-        self._detail_cache: dict | None = None
-        self._detail_ts = 0.0
+        self._sync_failed = False
         # 带单员区间表现（来自平台 performance 接口，不自己算）。
         self._lead_perf: dict = {}
         self._lead_perf_range = "30D"
@@ -1644,7 +1637,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         cfg = self._collect_config()
         if cfg is None:
             return False
-        self._cfg = cfg
+        self.runtime.configure(cfg)
         mode = ("更优 %.2f%%" % (cfg["improve_pct"] * 100)
                 if cfg["better_price_enabled"]
                 else "容差 %.2f%%" % (cfg["slippage_tol_pct"] * 100))
@@ -1761,7 +1754,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             self._render_pnl(self._last_pnl)
         self._lead_perf_range = rng
         self._last_perf_fetch = time.monotonic()
-        if not self._net_allowed or self._offline or self.api is None:
+        if not self._net_allowed or self._offline or self.lead_feed.api is None:
             return
         pid = str(self.cfg.get("portfolio_id") or "")
 
@@ -1778,8 +1771,8 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         threading.Thread(target=_work, daemon=True).start()
 
     def _render_snapshot(self, snap: dict):
-        if (snap.get("config_id", id(self._cfg)) != id(self._cfg)
-                or snap.get("generation", self._generation) != self._generation
+        key = self.runtime.key
+        if (snap.get("generation", key.generation) != key.generation
                 or snap.get("pid") != self.cfg.get("portfolio_id")
                 or snap.get("broker_epoch", 0) != self._broker_epoch):
             return
@@ -1813,8 +1806,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self._comparison = snap.get("comparison")
         self._snapshot_time = snap.get("captured", 0)
         self._snapshot_pid = snap.get("pid")
-        self._snapshot_generation = snap.get("generation", self._generation)
-        self._snapshot_config = self._cfg
+        self._snapshot_key = key
         self._sync_failed = False
         self._shown_epoch = snap.get("broker_epoch", 0)
         self._last_pnl = snap.get("pnl") or {}
@@ -1921,20 +1913,18 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             self.run_once()
 
     def run_once(self, *_):
-        if self.following or self._fetch_busy or self._engine_busy:
+        if self.following or self.runtime.fetch_busy or self.runtime.engine_busy:
             return
         if not self._refresh_cfg():
             return
-        self._fetch_busy = True
-        self.refresh_btn.setEnabled(False)
-        threading.Thread(target=self._fetch_worker, args=(self._cfg, self._generation),
-                         daemon=True).start()
+        if self.runtime.fetch_once():
+            self.refresh_btn.setEnabled(False)
 
     def _process_sync(self, fills):
         """自检用的同步路径；与后台线程共用同一个 _run_engine。"""
         if not self._refresh_cfg():
             return
-        snap = self._run_engine(fills, self._cfg, {})
+        snap = self._run_engine(fills, self.runtime.config, {})
         if snap and not snap.get("error"):
             self._render_snapshot(snap)
 
@@ -1946,13 +1936,9 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         if not ready:
             self._prompt_setup(reason)
             return
-        if not self._api_lock.acquire(blocking=False):
+        if not self.lead_feed.try_invalidate():
             self._explain("正在同步，请稍候。")
             return
-        try:
-            self._invalidate_cache()
-        finally:
-            self._api_lock.release()
         self.run_once()
 
     def toggle_polling(self, *_):
@@ -1972,16 +1958,14 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             return
         if not self._refresh_cfg():
             return
-        self._generation += 1
-        generation = self._generation
-        self._poll_wake.clear()
-        self.running.set()
-        self.monitor.changed.set()
-        self._set_poll_button(True)
         try:
             interval = _profile_count("poll_interval_s", self.edit_poll.text())
         except (ValueError, TypeError, OverflowError):
             interval = int(DEFAULTS["poll_interval_s"])
+        if not self.runtime.start(interval):
+            return
+        self.monitor.changed.set()
+        self._set_poll_button(True)
         self._log("INFO", f"监控已启动，公开订单同步间隔 {interval} 秒 · "
                           f"{self.executor.price_mode_text()}")
         # 系统一睡 socket 全断，醒来时信号早过了有效期 —— 整夜白跑。
@@ -1995,41 +1979,11 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             self._log("INFO", "电源方案里睡眠已是「从不」，不申请唤醒请求；"
                               "显示器按系统设置正常熄灭")
 
-        def worker():
-            fails = 0
-            while self.running.is_set() and generation == self._generation:
-                try:
-                    started = time.monotonic()
-                    cfg = self._cfg
-                    fills, meta = self.fetch_events(cfg)
-                    if not self.running.is_set() or generation != self._generation:
-                        return
-                    self.events.put(("batch", fills, cfg, dict(meta, _generation=generation)))
-                    fails = 0
-                    wait = next_poll_wait(interval, time.monotonic() - started, 0)
-                except Exception as e:
-                    fails += 1
-                    wait = next_poll_wait(interval, 0, fails)
-                    msg = str(e)
-                    if "11012005" in msg or "当前系统正忙" in msg:
-                        reason = "带单本接口限流"
-                    else:
-                        reason = "取数失败"
-                    self.events.put(("sync_error", generation, id(cfg), f"{reason}，{wait} 秒后自动重连"
-                                              f"（第 {fails} 次）: "
-                                              f"{type(e).__name__}: {msg}"))
-                self._poll_wake.wait(wait)
-
-        threading.Thread(target=worker, daemon=True).start()
-
     def stop_polling(self):
         if self.following:
             self._set_follow(False)
-        self._generation += 1
-        self.running.clear()
-        self._waiting_batch = None
+        self.runtime.stop()
         self.monitor.changed.set()
-        self._poll_wake.set()          # 立刻唤醒等待，不用等满一个间隔
         self._set_poll_button(False)
         set_keep_awake(False)          # 不跟单了就别拦着系统睡觉
         self._log("INFO", "监控已停止")
@@ -2049,65 +2003,44 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
         self._sync_age()
         i18n.apply_when_dirty(self)
 
-    def _dispatch_batch(self, item):
-        if (item[2] is not self._cfg or
-                item[3].get("_generation", self._generation) != self._generation):
-            return
-        if self._engine_busy:
-            # Each response is a rolling full history. Keep the newest one ready.
-            if self._waiting_batch is not None:
-                self._dropped_batches += 1
-            self._waiting_batch = item
-            return
-        self._engine_busy = True
-        self._set_loading(True)
-        threading.Thread(target=self._engine_worker, args=item[1:], daemon=True).start()
-
-    def _render_account_positions(self, session, rows, unreal, comparison):
-        epoch, generation, cfg = session
-        if (epoch != self._broker_epoch or generation != self._generation
-                or cfg is not self._cfg or not self._account_matches()
-                or not self.running.is_set() or not self.cfg.get("user_stream")):
-            return
-        self._comparison = comparison
-        self._render_pnl(dict(self._last_pnl or {}, pos_rows=rows, unreal=unreal))
-        self._sync_pending_rows()
-        self._refresh_sim()
+    def _present_runtime(self, message):
+        busy = self.runtime.engine_busy
+        fetching = self.runtime.fetch_busy
+        event = self.runtime.accept(message)
+        if busy != self.runtime.engine_busy:
+            self._set_loading(self.runtime.engine_busy)
+        if fetching != self.runtime.fetch_busy:
+            self.refresh_btn.setEnabled(not self.runtime.fetch_busy)
+        if isinstance(event, Snapshot):
+            self._render_snapshot(dict(event.data, generation=event.key.generation))
+        elif isinstance(event, SyncFailure):
+            self._sync_failed = True
+            self._log("ERROR", event.message)
+            i18n.set_text(self.status, "同步失败，请查看事件日志。当前显示上次成功的数据。")
+            self._sync_age()
+        elif isinstance(event, AccountPositions):
+            if (event.broker_epoch != self._broker_epoch or not self._account_matches()
+                    or not self.running.is_set() or not self.cfg.get("user_stream")):
+                return
+            self._comparison = event.comparison
+            self._render_pnl(dict(self._last_pnl or {}, pos_rows=event.rows, unreal=event.unrealized))
+            self._sync_pending_rows()
+            self._refresh_sim()
+        elif isinstance(event, RefreshRequested):
+            self._do_refresh_fetch()
 
     def _drain_events(self):
         try:
             while True:
                 item = self.events.get_nowait()
+                if isinstance(item, RuntimeEvent):
+                    self._present_runtime(item)
+                    continue
                 kind = item[0]
                 if kind == "risk_stop":
                     self._set_follow(False, "后台风控触发")
                 elif kind == "log":
                     self._log(item[1], item[2])
-                elif kind == "batch":
-                    self._dispatch_batch(item)
-                elif kind == "snapshot":
-                    self._render_snapshot(item[1])
-                elif kind == "sync_error":
-                    if item[1:3] == (self._generation, id(self._cfg)):
-                        self._sync_failed = True
-                        self._log("ERROR", item[3])
-                        i18n.set_text(self.status, "同步失败，请查看事件日志。当前显示上次成功的数据。")
-                        self._sync_age()
-                elif kind == "fetch_done":
-                    self._fetch_busy = False
-                    self.refresh_btn.setEnabled(True)
-                elif kind == "engine_done":
-                    self._engine_busy = False
-                    self._set_loading(False)
-                    # 手动操作期间若在忙，补一次刷新，保证即时反馈不丢。
-                    if self._waiting_batch is not None:
-                        pending, self._waiting_batch = self._waiting_batch, None
-                        self._dispatch_batch(pending)
-                    if self._pending_refresh and not self._engine_busy:
-                        self._pending_refresh = False
-                        self._do_refresh_fetch()
-                elif kind == "account_positions":
-                    self._render_account_positions(*item[1:])
                 elif kind == "account":
                     if item[2] == self._account_revision:
                         self._render_account(item[1])
@@ -2125,13 +2058,6 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                     if item[1] == self.cfg["portfolio_id"] and item[2] == self._lead_perf_range:
                         self._lead_perf = item[3] or {}
                         self._render_pnl(getattr(self, "_last_pnl", {}))
-                elif kind == "refresh_ui":
-                    # 手动操作（追单/平仓/撤单）后主动刷新：引擎正在跑就标记
-                    # 待刷，engine_done 时补刷；空闲则立即取一次数重绘。
-                    if self._engine_busy:
-                        self._pending_refresh = True
-                    else:
-                        self._do_refresh_fetch()
                 elif kind == "error":
                     self._log("ERROR", item[1])
         except queue.Empty:
@@ -2369,7 +2295,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
             self._log("WARN", "订单处理中，暂时无法切换带单员")
             return False
         try:
-            if not self._api_lock.acquire(blocking=False):
+            if not self.lead_feed.lock.acquire(blocking=False):
                 self._explain("带单数据正在同步，请稍后再切换。")
                 return False
             try:
@@ -2381,7 +2307,7 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
                 self.engine.set_follow_enabled(False)
                 self._finish_lead_switch(new_id, old_id)
             finally:
-                self._api_lock.release()
+                self.lead_feed.lock.release()
         except Exception as exc:
             self._log("ERROR", f"切换带单员失败 {exc}")
             return False
@@ -2391,14 +2317,13 @@ class App(LeadFeedMixin, SessionMixin, PortfolioMixin, OperationsMixin, Executio
 
     def _finish_lead_switch(self, new_id, old_id):
         """换带单员：重建数据源、清缓存、清去重水位；挂单状态保留。"""
-        with self._api_lock:
-            self.api = None
-            self._api_pid = ""
-            self._detail_cache = None
-            self._detail_ts = 0.0
+        # Retire queued batches under both locks, even when saving the
+        # profile later fails or the profile is read-only.
+        self.runtime.configure({**self.runtime.config, "portfolio_id": new_id})
+        self.lead_feed.reset()
         self.cfg["portfolio_id"] = new_id
         self._snapshot_time = 0
-        self._snapshot_config = self._comparison = None
+        self._snapshot_key = self._comparison = None
         self._last_fills = []
         self._lead_perf = {}
         self._last_perf_fetch = None
@@ -2763,10 +2688,10 @@ def _selftest_body(app: QApplication) -> dict:
     app.processEvents()
 
     # 轮询间隔的回归保护：running 在轮询期间恒为 set，用 running.wait(N)
-    # 会立刻返回，实际间隔只剩一次网络请求。等待必须用独立的 _poll_wake。
-    ui._poll_wake.clear()
+    # 会立刻返回，实际间隔只剩一次网络请求。等待必须用独立的 监控唤醒事件。
+    ui.runtime._wake.clear()
     t0 = time.monotonic()
-    ui._poll_wake.wait(0.2)
+    ui.runtime._wake.wait(0.2)
     wake_ms = (time.monotonic() - t0) * 1000
     ui.running.set()
     t1 = time.monotonic()
@@ -3101,7 +3026,7 @@ def _selftest_body(app: QApplication) -> dict:
             "tolerance_live": entry_limit_price(
                 68000.0, "LONG", 0.01, 0.003, 0.003, False, live_price=67000.0),
         },
-        "cfg": ui._cfg,
+        "cfg": dict(ui.runtime.config),
     }
 
     # 异步链路：取数批次 -> 后台引擎 -> 快照回主线程渲染。
@@ -3111,16 +3036,13 @@ def _selftest_body(app: QApplication) -> dict:
                  price=68000.0, qty=1.0, notional=68000.0)
     ui.cb_better.setChecked(False)
     ui._on_price_mode_change()
-    ui.events.put(("batch", [fresh], ui._cfg, {}))
+    ui.events.put(LeadBatch(ui.runtime.key, [fresh], {}))
     ui._drain_events()
-    # 等的是「挂单真的进了 broker.calls」，不是「线程忙完了」——
-    # `_engine_busy` 会在 worker 收尾时先变 False，而主线程还没把
-    # 快照 drain 出来，只看 busy 会偶发读到空列表（这条断言以前就偶发挂）。
-    # 同时引擎里有一次真实行情请求（mark_prices），网络慢时 1.2 秒不够。
+    # 等待异步批次完成并核对实际的模拟经纪商调用。
     for _ in range(300):
         app.processEvents()
         ui._drain_events()
-        if not ui._engine_busy and any(
+        if not ui.runtime.engine_busy and any(
                 c[0] == "LIMIT" and c[1] == "BTCUSDT"
                 for c in ui.broker.calls):
             break
@@ -3128,8 +3050,8 @@ def _selftest_body(app: QApplication) -> dict:
     btc_limits = [c[4] for c in ui.broker.calls
                   if c[0] == "LIMIT" and c[1] == "BTCUSDT"]
     result["async_chain"] = {
-        "busy": ui._engine_busy,
-        "dropped_batches": ui._dropped_batches,
+        "busy": ui.runtime.engine_busy,
+        "dropped_batches": ui.runtime.dropped_batches,
         "tolerance_limit": btc_limits[-1] if btc_limits else None,
         "price_mode": ui.executor.price_mode_text(),
         "log_rows": ui.tree_log.rowCount(),
@@ -3140,13 +3062,18 @@ def _selftest_body(app: QApplication) -> dict:
     old_pid = ui.cfg["portfolio_id"]
     seen_before = len(ui.engine.seen)
     ui._set_follow(False, log=False)
-    ui._switch_lead("9990001112223334446", old_pid)
+    old_key = ui.runtime.key
+    switched = ui._switch_lead("9990001112223334446", old_pid)
+    assert switched
+    assert ui.runtime.config["portfolio_id"] == ui.cfg["portfolio_id"]
+    assert not ui.runtime.current(old_key)
+    assert ui.runtime.accept(Snapshot(old_key, {})) is None
     result["lead_switch"] = {
         "pid": ui.cfg["portfolio_id"],
         "seen_before": seen_before,
         "seen_after": len(ui.engine.seen),
         "needs_baseline": ui.engine.needs_baseline,
-        "api_reset": ui.api is None,
+        "api_reset": ui.lead_feed.api is None,
     }
     from tests.ui_check import verify_ui
     verify_ui(ui, app)

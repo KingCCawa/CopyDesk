@@ -1,20 +1,49 @@
 """Read-only lead data. A failed request never renews the balance cache."""
 from math import isfinite
+from threading import RLock
 from core.timing import SignalClock
 import time
 
 
-class LeadFeedMixin:
-    def fetch_events(self, cfg):
+class LeadFeed:
+    """One public feed, with its own lock, cache and observation baseline."""
+    def __init__(self, factory=None):
+        self.lock = RLock()
+        self._factory = factory
+        self.api = None
+        self._api_pid = ""
+        self._measured_session = None
+        self._invalidate_cache()
+
+    def reset(self):
+        with self.lock:
+            self.api = None
+            self._api_pid = ""
+            self._measured_session = None
+            self._invalidate_cache()
+
+    def try_invalidate(self):
+        if not self.lock.acquire(blocking=False):
+            return False
+        try:
+            self._invalidate_cache()
+            return True
+        finally:
+            self.lock.release()
+
+    def fetch_events(self, cfg, *, generation=0):
         pid = str(cfg["portfolio_id"])
-        with self._api_lock:
+        with self.lock:
             if self.api is None or getattr(self, "_api_pid", "") != pid:
-                from api_feed import LeadApi
-                self.api = LeadApi(pid)
+                factory = self._factory
+                if factory is None:
+                    from api_feed import LeadApi
+                    factory = LeadApi
+                self.api = factory(pid)
                 self._api_pid = pid
                 self._invalidate_cache()
-            session = (pid, getattr(self, "_generation", 0))
-            if getattr(self, "_measured_session", None) != session:
+            session = (pid, generation)
+            if self._measured_session != session:
                 self._measured_session = session
                 self._signal_clock = SignalClock()
             start = time.monotonic()
@@ -53,12 +82,3 @@ class LeadFeedMixin:
     def _invalidate_cache(self):
         self._detail_cache = None
         self._detail_ts = 0.0
-
-    def _fetch_worker(self, cfg, generation):
-        try:
-            fills, meta = self.fetch_events(cfg)
-            self.events.put(("batch", fills, cfg, dict(meta, _generation=generation)))
-        except Exception as exc:
-            self.events.put(("sync_error", generation, id(cfg), f"同步失败 · {type(exc).__name__}: {exc}"))
-        finally:
-            self.events.put(("fetch_done",))

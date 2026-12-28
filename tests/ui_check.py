@@ -462,7 +462,7 @@ def verify_public_mode(ui, app):
             snap = ui._run_engine(batch, cfg, meta, marks={"BTCUSDT": 100})
             assert [s["key"] for s in snap["signals"]] == expected
             assert not snap["actions"] and snap["rows"][0][7:9] == ("—", "—")
-    ui._cfg = cfg
+    ui.runtime.configure(cfg)
     ui._render_snapshot(snap)
     assert ui._public_replay is snap["public_replay"]
     no_balance = ui._run_engine([first], cfg, dict(balance=0., balance_unavailable=True), marks={"BTCUSDT": 70})
@@ -479,7 +479,7 @@ def verify_public_mode(ui, app):
     with patch.object(ui, "_has_credentials", return_value=True):
         ui._on_mode_change()
         ui.mode_box.setCurrentIndex(ui.mode_box.findData("testnet"))
-        assert not ui._cfg and not ui._snapshot_time and not ui._public_replay
+        assert not ui.runtime.config and not ui._snapshot_time and not ui._public_replay
         assert not ui.tree_fills.rowCount()
         ui.mode_box.setCurrentIndex(0)
     ui._on_mode_change()
@@ -537,7 +537,7 @@ def verify_workspace_switch(ui, app):
                 with patch.object(ui.engine, "set_follow_enabled") as enable:
                     ui._set_follow(True, log=False)
                     enable.reset_mock()
-                    live_state = ui._last_pnl, ui._cfg, ui.cfg["portfolio_id"]
+                    live_state = ui._last_pnl, ui.runtime.config, ui.cfg["portfolio_id"]
                     stamp = int(time.time()) - 10
                     entry = replace(_fill("OPEN", "2026-11-05 12:00:01", 100, 10),
                                     order_ms=stamp * 1000)
@@ -546,7 +546,7 @@ def verify_workspace_switch(ui, app):
                         page.finish(epoch, fills, {"BTCUSDT": 105})
                         replay.assert_not_called()
                     assert ui.following and not page.errors and page.path.read_bytes() != ledger
-                    assert live_state == (ui._last_pnl, ui._cfg, ui.cfg["portfolio_id"])
+                    assert live_state == (ui._last_pnl, ui.runtime.config, ui.cfg["portfolio_id"])
                     background.open.click()
                     app.processEvents()
                     assert page.isVisible() and page.orders.rowCount() == 1
@@ -1170,19 +1170,20 @@ def verify_events(ui, app):
     app.processEvents()
     assert any(item[2] == marker for item in ui.log_records)
 
-    with patch.object(ui, "_engine_worker") as worker:
-        ui._engine_busy = True
-        ui.events.put(("batch", ["old"], ui._cfg, {}))
-        ui.events.put(("batch", ["latest"], ui._cfg, {}))
-        ui.events.put(("engine_done",))
+    from core.messages import AccountPositions, ExecutionDone, LeadBatch, SessionKey
+    with patch.object(ui.runtime, "_spawn") as spawn:
+        for name in ("first", "old", "latest"):
+            ui.events.put(LeadBatch(ui.runtime.key, [name], {}))
         app.processEvents()
-        for _ in range(50):
-            if worker.called:
-                break
-            time.sleep(.01)
-        worker.assert_called_once_with(["latest"], ui._cfg, {})
-        ui._engine_busy = False
-        assert ui._waiting_batch is None
+        spawn.assert_called_once()
+        assert ui.runtime.engine_busy
+        ui.events.put(ExecutionDone(spawn.call_args.args[2]))
+        app.processEvents()
+        assert spawn.call_count == 2
+        assert spawn.call_args.args[3].fills == ["latest"]
+        ui.events.put(ExecutionDone(spawn.call_args.args[2]))
+        app.processEvents()
+        assert not ui.runtime.engine_busy and spawn.call_count == 2
 
     ui.running.set()
     ui._set_poll_button(True)
@@ -1190,13 +1191,13 @@ def verify_events(ui, app):
     ui._process_sync([])
     with patch.dict(ui.cfg, user_stream=True), patch.object(ui, "_render_pnl") as render:
         previous = ui._snapshot_time
-        epoch, generation, cfg = ui._broker_epoch, ui._generation, ui._cfg
-        for session in ((epoch-1, generation, cfg), (epoch, generation-1, cfg),
-                        (epoch, generation, dict(cfg))):
-            ui.events.put(("account_positions", session, [], 0, ui._comparison))
+        epoch, key = ui._broker_epoch, ui.runtime.key
+        for broker, token in ((epoch-1, key), (epoch, SessionKey(key.generation-1, key.revision)),
+                              (epoch, SessionKey(key.generation, key.revision-1))):
+            ui.events.put(AccountPositions(token, broker, [], 0, ui._comparison))
         app.processEvents()
         render.assert_not_called()
-        ui.events.put(("account_positions", (epoch, generation, cfg), [], 0, ui._comparison))
+        ui.events.put(AccountPositions(key, epoch, [], 0, ui._comparison))
         app.processEvents()
         render.assert_called_once()
         assert ui._snapshot_time == previous
@@ -1207,7 +1208,7 @@ def verify_events(ui, app):
     assert ui.multiplier_hint.property("state") == "danger"
     assert ui.multiplier_box.currentData() == 1
     ui.edit_leverage.setText(previous_leverage)
-    assert ui.multiplier_box.count() == 100 and ui._cfg["copy_multiplier"] == 1
+    assert ui.multiplier_box.count() == 100 and ui.runtime.config["copy_multiplier"] == 1
     for index, factor in ((0, 0.1), (4, 0.5), (14, 1.5), (99, 10)):
         ui.multiplier_box.setCurrentIndex(index)
         assert ui._collect_config()["copy_multiplier"] == factor

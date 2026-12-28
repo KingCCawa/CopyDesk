@@ -108,6 +108,8 @@ Press `Ctrl+8` and choose **Load Traders** to browse public positions and recent
 
 ## Documentation
 
+[Explore the interactive ledger](https://kingccawa.github.io/CopyDesk/#demo) · [Try the position calculator](https://kingccawa.github.io/CopyDesk/#sizing) · [Source architecture in Chinese](docs/ARCHITECTURE.md)
+
 - [User guide](docs/GUIDE.md) · [Binance testnet checks in Chinese](docs/TESTNET.md) · [Operations and recovery in Chinese](docs/TERMINAL.md)
 - [Run from source and test offline](docs/GUIDE.md#dev) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/KingCCawa/CopyDesk/issues)
 - [MIT license](LICENSE) · [Third-party notices](THIRD-PARTY.md)

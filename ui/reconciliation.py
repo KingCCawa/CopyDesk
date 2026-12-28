@@ -129,7 +129,7 @@ class ReconciliationMixin:
         value = self._preview_equity
         if not value or self.mode_box.currentData() != "dry-run" or not self._account_matches():
             return
-        if self.following or self.running.is_set() or self._engine_busy:
+        if self.following or self.running.is_set() or self.runtime.engine_busy:
             self.statusBar().showMessage(i18n.translate("请先停止监控和跟单，再更改模拟本金。"), 5000)
             return
         if QMessageBox.question(
@@ -140,7 +140,7 @@ class ReconciliationMixin:
             self._explain("账户正在同步，请稍后再试。")
             return
         try:
-            if (not self._account_matches() or self._engine_busy or self.following or
+            if (not self._account_matches() or self.runtime.engine_busy or self.following or
                     self.running.is_set() or self.mode_box.currentData() != "dry-run"):
                 return
             self._preview_equity = None

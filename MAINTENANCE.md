@@ -4,6 +4,10 @@
 
 离线回归请运行 `python -B offline_check.py`。启动与操作以 [使用教程](README.md) 和 [终端说明](docs/TERMINAL.md) 为准。下文保留旧版币安引擎的设计和历史测试记录。
 
+## 币安调度与执行
+
+先读[源码架构与事件流](docs/ARCHITECTURE.md)。主窗口装配 `TradingRuntime`、`LeadFeed` 和 `ExecutionRunner`。涉及配置重绑、启停、执行积压或账户快照时，先跑 `python -B -m unittest discover -s tests -p test_runtime.py`。公开滚动历史可以覆盖旧的待处理批次，账户事件和订单回执必须单独处理。
+
 ## 模拟跟单与 GitHub 验证
 
 执行环境只决定主面板入口。core/workspace.py 提供页面可见性、快照有效性和订单状态摘要。ui/workspace.py 同步标签、快捷导航和页面路由。ui/copy_status.py 只接收状态与导航回调，不能启动交易。状态摘要与跟单前检查共用 SessionMixin._snapshot_matches。

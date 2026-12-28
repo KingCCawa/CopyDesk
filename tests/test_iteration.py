@@ -1,12 +1,11 @@
 """Offline tests for monitoring, stale data and position comparisons."""
 from queue import Queue
-from threading import RLock
 from time import monotonic
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from copy_engine import _make
-from core.lead import LeadFeedMixin
+from core.lead import LeadFeed
 from core.reconciliation import compare_positions
 from feed import Fill, Rule
 
@@ -71,7 +70,7 @@ class PositionComparison(TestCase):
 
 class FeedTests(TestCase):
     def setUp(self):
-        lead = self.lead = LeadFeedMixin()
+        lead = self.lead = LeadFeed()
         lead._api_pid = "123456789123"
         self.cfg = {"portfolio_id": lead._api_pid}
         lead.api = Mock()
@@ -79,7 +78,6 @@ class FeedTests(TestCase):
         lead.api.fills.return_value = []
         lead.events = Queue()
         lead._lead_perf_range = "30D"
-        lead._api_lock = RLock()
         lead._invalidate_cache()
 
     def test_failure_does_not_renew_cache(self):
@@ -164,22 +162,21 @@ class TimingTests(TestCase):
         self.assertEqual(SignalClock().observe(orders, 1700000180)["count"], 0)
 
     def test_monitor_restart_resets_first_seen_baseline(self):
-        feed = LeadFeedMixin()
-        feed._api_lock = RLock()
+        feed = LeadFeed()
         feed._api_pid = "123456789"
-        feed._generation = 1
+        generation = 1
         feed.api = Mock()
         feed.api.fills.return_value = []
         feed.api.detail.return_value = {"marginBalance": 10000}
         feed._invalidate_cache()
         cfg = {"portfolio_id": feed._api_pid}
-        feed.fetch_events(cfg)
+        feed.fetch_events(cfg, generation=generation)
         feed.api.fills.return_value = [
             Fill("2026-01-01 00:00:00", "OPEN", "LONG", "ETHUSDT", 3000, 1, 3000,
                  order_ms=1700000000000)]
-        self.assertEqual(feed.fetch_events(cfg)[1]["timing"]["count"], 1)
-        feed._generation += 1
-        self.assertEqual(feed.fetch_events(cfg)[1]["timing"]["count"], 0)
+        self.assertEqual(feed.fetch_events(cfg, generation=generation)[1]["timing"]["count"], 1)
+        generation += 1
+        self.assertEqual(feed.fetch_events(cfg, generation=generation)[1]["timing"]["count"], 0)
 
     def test_next_poll_and_backoff(self):
         from core.timing import next_poll_wait
@@ -189,13 +186,16 @@ class TimingTests(TestCase):
 
     def test_account_stream_only_reads_own_positions_while_monitoring(self):
         from risk.monitor import Monitor
+        from core.messages import AccountPositions, SessionKey
         from types import SimpleNamespace
         engine, broker = _make(False)
         owner = SimpleNamespace(engine=engine, broker=broker, executor=engine.executor,
                                 _broker_sig=("live", "", ""), cfg={"user_stream": True},
-                                following=False, running=Mock(), events=Queue(), _generation=3,
-                                _cfg={"mode": "live"}, _broker_epoch=4, _last_marks={}, rule=engine.rule,
+                                following=False, running=Mock(), events=Queue(), runtime=Mock(),
+                                _broker_epoch=4, _last_marks={}, rule=engine.rule,
                                 _sim_ticks={})
+        key = SessionKey(3, 1)
+        owner.runtime.account_context.return_value = (key, "live")
         owner.running.is_set.return_value = True
         monitor = Monitor(owner)
         with patch.object(monitor, "update_stream") as update, patch.object(
@@ -203,15 +203,16 @@ class TimingTests(TestCase):
             monitor.check(True)
             update.assert_called_with(broker)
             event = owner.events.get_nowait()
-            self.assertEqual(event[:2], ("account_positions", (4, 3, owner._cfg)))
-            self.assertEqual(event[2], [])
+            self.assertIsInstance(event, AccountPositions)
+            self.assertEqual((event.key, event.broker_epoch), (key, 4))
+            self.assertEqual(event.rows, [])
             process.assert_not_called()
             reconcile.assert_not_called()
-            owner._cfg = {"mode": "watch"}
+            owner.runtime.account_context.return_value = (key, "watch")
             monitor.check(True)
             update.assert_called_with(None)
             self.assertTrue(owner.events.empty())
-            owner._cfg = {"mode": "live"}
+            owner.runtime.account_context.return_value = (key, "live")
             owner.running.is_set.return_value = False
             monitor.check(True)
             update.assert_called_with(None)

@@ -178,8 +178,7 @@ class SessionMixin:
 
     def _snapshot_matches(self, cfg):
         return (self._snapshot_pid == cfg["portfolio_id"]
-                and self._snapshot_generation == self._generation
-                and self._snapshot_config is self._cfg and bool(self._snapshot_time))
+                and self._snapshot_key == self.runtime.key and bool(self._snapshot_time))
 
     def _preflight_issue(self, cfg):
         if not self.running.is_set():
@@ -188,11 +187,11 @@ class SessionMixin:
             return "公开监控不能下单，请先选择交易账户。"
         if self._sync_failed:
             return "最近一次同步失败，请先恢复连接。"
-        if self._engine_busy or self._fetch_busy:
+        if self.runtime.engine_busy or self.runtime.fetch_busy:
             return "正在同步，请稍后重试。"
         if self._inputs["signal_max_age_s"].text().strip() != str(self.rule.signal_max_age_s):
             return "开仓信号有效期已变动，请先保存风控限制。"
-        if not cfg or cfg != self._cfg:
+        if not cfg or cfg != self.runtime.config:
             return "参数有变更，请先保存并等待下一轮同步。"
         if cfg["copy_multiplier"] != self.rule.copy_multiplier:
             return "跟单倍数有变更，请保存并重新同步。"
@@ -228,7 +227,7 @@ class SessionMixin:
             return
         engine = self.engine
         def reviewed():
-            return (self._broker_epoch, self._generation, engine.risk_locked,
+            return (self._broker_epoch, self.runtime.key, engine.risk_locked,
                     frozenset(engine._liq_blocked), tuple(engine.pending), engine.limits,
                     engine.follow_history_positions, tuple(engine.journal.deferred),
                     tuple((s, r["cid"], r["status"]) for s, r in engine.protective_stops.items()),
@@ -248,7 +247,7 @@ class SessionMixin:
             if not (engine.pending or engine.filled or engine.journal.protected or engine.journal.deferred):
                 engine.begin_following(str(cfg["portfolio_id"]))
             # Invalidate monitor-only fetches that began before the user consented.
-            self._cfg = cfg
+            self.runtime.configure(cfg)
             self._set_follow(True)
         except Exception as exc:
             self._set_follow(False)
@@ -260,7 +259,7 @@ class SessionMixin:
         self.workspace.status_page.refresh()
         if self._sync_failed:
             text, state = "同步失败", "danger"
-        elif self._fetch_busy:
+        elif self.runtime.fetch_busy:
             text, state = "同步中…", "idle"
         elif not self._snapshot_time:
             text = "等待同步" if self.running.is_set() else "尚未同步"

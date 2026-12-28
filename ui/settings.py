@@ -252,8 +252,8 @@ class SettingsMixin:
         self.mode_box.blockSignals(False)
         mode = self.mode_box.currentData()
         i18n.set_text(self._mode_help, MODE_TEXT.get(mode, ""))
-        if self._cfg and self._cfg.get("mode") != mode and not self.running.is_set():
-            self._cfg = {}
+        if self.runtime.config and self.runtime.config.get("mode") != mode and not self.running.is_set():
+            self.runtime.configure({})
             self._snapshot_time = 0
             self._sync_failed = False
             self._comparison = self._public_replay = None

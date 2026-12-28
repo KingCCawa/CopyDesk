@@ -3,6 +3,7 @@ import threading
 import time
 from network.stream import UserStream
 from core.reconciliation import capture_positions
+from core.messages import AccountPositions
 from pnl_tracker import snapshot as pnl_snapshot
 
 
@@ -59,8 +60,9 @@ class Monitor:
         app = self.owner
         snapshot, rows = pnl_snapshot(positions, app._last_marks, app.rule.my_equity,
                                       leverage=app.rule.leverage)
-        app.events.put(("account_positions", session, rows, snapshot["unreal"],
-                        capture_positions(app.engine, positions, app._sim_ticks)))
+        key, broker_epoch = session
+        app.events.put(AccountPositions(key, broker_epoch, rows, snapshot["unreal"],
+                                        capture_positions(app.engine, positions, app._sim_ticks)))
 
     def audit_one(self, positions, notified):
         """Bound background history reads. Every managed exit still does a fresh check."""
@@ -96,10 +98,11 @@ class Monitor:
         watch = active and (app.following or engine.risk_locked or engine.journal.active or engine._cancel_retry)
         # Public polling must not reopen a previous account stream. Existing
         # risk recovery keeps its own subscription independently of polling.
-        account_poll = app.running.is_set() and app._cfg.get("mode") == "live" if live else False
+        key, mode = app.runtime.account_context() if live else (None, None)
+        account_poll = live and app.running.is_set() and mode == "live"
         listen = live and app.cfg.get("user_stream") is True and (watch or account_poll)
         self.update_stream(app.broker if listen else None)
-        session = (app._broker_epoch, app._generation, app._cfg) if listen else None
+        session = (key, app._broker_epoch) if listen else None
         if not watch:
             if active and (engine.journal.residuals or engine.protective_stops or
                            engine.journal.proof_errors or (listen and notified)):

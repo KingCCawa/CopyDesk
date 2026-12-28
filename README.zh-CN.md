@@ -108,6 +108,8 @@
 
 ## 文档与开发
 
+[在线逐笔复盘](https://kingccawa.github.io/CopyDesk/#demo) · [仓位计算器](https://kingccawa.github.io/CopyDesk/#sizing) · [源码架构与事件流](docs/ARCHITECTURE.md)
+
 - [完整使用指南](docs/GUIDE.zh-CN.md) · [币安测试网验收](docs/TESTNET.md) · [运行与恢复](docs/TERMINAL.md)
 - [源码运行与离线测试](docs/GUIDE.zh-CN.md#dev) · [更新记录](CHANGELOG.md) · [提交问题](https://github.com/KingCCawa/CopyDesk/issues)
 - [MIT 许可](LICENSE) · [第三方说明](THIRD-PARTY.md)

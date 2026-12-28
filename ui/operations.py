@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from core.messages import RefreshRequested
 from math import isfinite
 
 import i18n
@@ -144,7 +145,7 @@ class OperationsMixin(StopControls):
             # 追单/平仓改了引擎与交易所状态，但挂单表/持仓表只在快照时重绘。
             # 这里主动请求一次刷新，否则用户要等下一轮轮询、或切个页面才看到
             # 变化 —— 感觉就是「点了没反应」。失败也刷：全平可能部分成功。
-            self.events.put(("refresh_ui",))
+            self.events.put(RefreshRequested())
 
         threading.Thread(target=work, daemon=True).start()
 
