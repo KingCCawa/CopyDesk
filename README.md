@@ -7,7 +7,7 @@
 
 # CopyDesk
 
-### Same starting balance. Different traders.
+### Review fills and track changes in equity.
 
 **A desktop copy trading workspace for Binance Futures and OKX perpetuals.**<br>View public positions and compare Binance traders with paper funds. No API key required.
 
@@ -15,18 +15,19 @@
 
 **[Website & demo](https://kingccawa.github.io/CopyDesk/)**　·　[Download](#install)　·　[Quick start](#start)　·　[User guide](docs/GUIDE.md)　·　[Issues](https://github.com/KingCCawa/CopyDesk/issues)　·　[简体中文](README.zh-CN.md)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/paper-en-dark.png">
-  <img src="docs/trials-en.png" width="920" alt="CopyDesk comparing seven paper portfolios and plotting the selected trader’s realized balance">
-</picture>
+<a href="docs/live-poster-en.png"><img src="docs/live-poster-en.png" width="840" alt="Binance live copy equity poster with illustrative data"></a>
 
-<sub>Sample data · simulated results　·　<a href="docs/trials-en.png">Light</a>　·　<a href="docs/paper-en-dark.png">Dark</a>　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Screenshots.zip">Offline screenshots</a></sub>
+<sub>Live copy poster · Illustrative data · Source build only　·　<a href="docs/GUIDE.md#live-share">How to export</a>　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Screenshots.zip">Offline screenshots</a></sub>
 
 </div>
 
-## How much of that return is realized?
+## How do I read the live chart?
 
-Give each trader **1,000 USDT in paper funds**. In the example above, North Pier has closed trades for a 49 USDT gain. River 07 has realized a 9 USDT loss and is down another 15.50 USDT on open positions.
+The [live copy poster](docs/GUIDE.md#live-share) shows changes in net equity during the current Binance live copy session, including open P&L. Transfers also affect this curve. It hides amounts, trader names and markets. The chart above illustrates the layout with fictional values.
+
+## How much paper P&L is realized?
+
+Give each trader **1,000 USDT in paper funds**. In the [paper workspace](docs/trials-en.png), North Pier has closed trades for a 49 USDT gain. River 07 has realized a 9 USDT loss and is down another 15.50 USDT on open positions.
 
 Select a trader and open **Balance** to see when each exit changed the realized balance. Switch to **Positions** to see what is still at risk.
 

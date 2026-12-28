@@ -534,6 +534,24 @@ def verify_workspace_switch(ui, app):
             assert ui.workspace.read_status().orders is None
             assert poll.call_count == 1
             if mode == "live":
+                from ui.live_poster import render_live
+                from core.live_report import LiveSeries
+                samples = LiveSeries()
+                for t, net in [(1, 100), (2, 125), (3, 98)]:
+                    samples.append(ui._live_scope(), {"mode": "live", "live_sample": (t, net)})
+                report = samples.report(ui._live_scope())
+                poster = render_live(report)
+                assert (poster.width(), poster.height()) == (1200, 720)
+                assert poster != render_live(report, example=True)
+                with patch.object(ui, "live_series", samples), \
+                        patch.object(ui, "_last_pnl", {"mode": "live"}), \
+                        patch.object(ui, "_account_matches", return_value=True) as valid, \
+                        patch("ui.live_poster.show_live_poster") as show:
+                    ui._share_live()
+                    assert show.call_args.args[1] == report
+                    valid.return_value = False
+                    ui._share_live()
+                    assert show.call_args.args[1] is None
                 with patch.object(ui.engine, "set_follow_enabled") as enable:
                     ui._set_follow(True, log=False)
                     enable.reset_mock()

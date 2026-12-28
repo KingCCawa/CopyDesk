@@ -44,7 +44,12 @@ aside{border-right:1px solid #ffffff18;padding-right:28px}
 .trader{gap:11px;text-align:left;padding:12px 10px;border-radius:12px;background:#ffffff06;width:100%;border:1px solid #ffffff0c;font-weight:600}
 .trader svg{flex:none}
 .trader strong{margin-left:auto;color:var(--tint)}
-.trader[aria-pressed=false]{opacity:.58;filter:grayscale(1);background:none}
+.trader[aria-pressed=true]{border-color:var(--tint);background:#ffffff10}
+.trader:hover{background:#ffffff0d}
+#compare{display:block;width:100%;margin-bottom:12px;padding:6px;border:1px solid #ffffff29;border-radius:10px;color:#c9cbd1;font-size:13px}
+#compare[aria-pressed=true]{color:#f3c984;background:#f3c98410;border-color:#f3c98477}
+#compare:before{content:"＋  "}
+#compare[aria-pressed=true]:before{content:"✓  "}
 .funds select{font:inherit;border:1px solid #454850;background:#262931;border-radius:8px;padding:6px;color:white}
 .cost{gap:5px;cursor:pointer;accent-color:#ebc78d}
 #plot{position:relative;height:230px;touch-action:pan-y}
@@ -92,10 +97,14 @@ main>section,.demoHeading{scroll-margin-top:80px}
 .screen{box-shadow:0 36px 64px -25px #1c192352,0 4px 12px #18171a1c,inset 0 1px 0 #fff7;border-radius:20px;padding:7px;border:1px solid #9087764d;background:#a2947c28;position:relative}
 #expand{display:block;width:100%;position:relative;cursor:zoom-in;overflow:hidden;border-radius:13px;background:#151619}
 #expand:hover{opacity:1}
+#product[src^="live"]+svg{display:none}
+#zoom .step{position:fixed;top:50%;width:42px;height:52px;border-radius:12px;color:#fff;background:#18191ceb;border:1px solid #ffffff40;font-size:26px}
+#backScreen{left:10px}#nextScreen{right:10px}
 #expand svg{position:absolute;bottom:14px;right:14px;width:36px;height:36px;padding:8px;background:#16171adc;color:white;border-radius:10px;border:1px solid #ffffff30}
-#product{display:block;width:100%;aspect-ratio:1.57;height:auto;object-fit:contain}
-.gallery{display:inline-flex;margin:24px auto 9px;gap:3px;border:1px solid var(--line);border-radius:24px;padding:4px;background:var(--panel)}
-.gallery button{padding:6px 17px;border-radius:22px;font-size:14px;color:var(--soft)}
+#original{color:var(--accent);font-size:13px}
+#product{display:block;width:100%;aspect-ratio:5/3;height:auto;object-fit:contain}
+.gallery{position:relative;display:inline-flex;margin:24px auto 9px;gap:3px;border:1px solid var(--line);border-radius:24px;padding:4px;background:var(--panel)}
+.gallery button{touch-action:manipulation;padding:6px 17px;border-radius:22px;font-size:14px;color:var(--soft)}
 .gallery button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #screenNote{font-size:13px;color:var(--soft);min-height:24px}
 #zoom{border:0;max-width:97vw;max-height:95vh;padding:0;background:#18191c;border-radius:15px;overflow:auto}

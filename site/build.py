@@ -10,12 +10,29 @@ def build(output):
     if any(output.iterdir()):
         raise ValueError("Use an empty output directory")
     (output / ".nojekyll").touch()
-    for name in ("index.html", "app.js", "style.css", "model.js", "preview.png"):
-        copyfile(site / name, output / name)
+    # Publish one atomic document so cached, delayed or blocked scripts
+    # cannot leave the navigation and gallery on a different release.
+    html = (site / "index.html").read_text(encoding="utf-8")
+    for name in ("style.css", "model.js", "app.js"):
+        css = name.endswith(".css")
+        tag = "style" if css else "script"
+        reference = (f'<link rel="stylesheet" href="{name}">' if css
+                     else f'<script src="{name}" defer></script>')
+        if html.count(reference) != 1:
+            raise ValueError(f"Expected one reference to {name}")
+        content = (site / name).read_text(encoding="utf-8")
+        if f"</{tag}" in content.lower():
+            raise ValueError(f"Unexpected closing tag in {name}")
+        inline = f"<{tag}>\n{content}\n</{tag}>"
+        html = html.replace(reference, inline if css else "")
+        if not css:
+            html = html.replace("</body>", inline + "\n</body>")
+    (output / "index.html").write_text(html, encoding="utf-8", newline="\n")
     copyfile(site.parent / "desktop/icon.svg", output / "mark.svg")
-    for name, source in (("paper.png", "trials.png"), ("paper-en.png", "paper-en-dark.png")):
-        copyfile(site.parent / "docs" / source, output / name)
-    for name, source in (("copy", "adjust-copy"), ("leverage", "adjust-leverage"),
+    # Existing social links still request this legacy URL.
+    copyfile(site.parent / "docs/live-poster.png", output / "preview.png")
+
+    for name, source in (("live", "live-poster"), ("copy", "adjust-copy"), ("leverage", "adjust-leverage"),
                          ("timeline", "entry-timeline"), ("gaps", "entry-gaps"),
                          ("okx", "okx-positions")):
         for suffix in (".png", "-en.png"):

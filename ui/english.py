@@ -1,6 +1,7 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "分享实盘曲线": "Share live chart",
     "快速导航": "Quick navigation", "查找页面或设置": "Find a page or setting",
     "离线使用指南": "Offline guide",
     "↑ ↓ 选择     Enter 打开     Esc 取消": "↑ ↓ Select     Enter Open     Esc Cancel",

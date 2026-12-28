@@ -1810,6 +1810,9 @@ class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, Setting
         self._sync_failed = False
         self._shown_epoch = snap.get("broker_epoch", 0)
         self._last_pnl = snap.get("pnl") or {}
+        if (self.following and self.mode_box.currentData() == "live"
+                and self._equity_verified and self._account_matches()):
+            self.live_series.append(self._live_scope(), self._last_pnl)
         self._refresh_sim()
         self._render_lead_pos()
         self._render_pnl(self._last_pnl)
@@ -2321,6 +2324,7 @@ class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, Setting
         # profile later fails or the profile is read-only.
         self.runtime.configure({**self.runtime.config, "portfolio_id": new_id})
         self.lead_feed.reset()
+        self.live_series.reset()
         self.cfg["portfolio_id"] = new_id
         self._snapshot_time = 0
         self._snapshot_key = self._comparison = None

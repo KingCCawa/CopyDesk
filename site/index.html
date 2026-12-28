@@ -4,17 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CopyDesk · 币安与 OKX 桌面跟单工作台</title>
-<meta name="description" content="CopyDesk is an open-source desktop workspace for Binance Futures and OKX. 无需登录，在线体验多交易员模拟跟单对比。支持 Windows、macOS、Linux。">
-<meta property="og:title" content="CopyDesk · Compare traders before you copy">
-<meta property="og:description" content="用相同的虚拟本金比较交易员。交互演示使用虚构数据，无需账户。">
+<meta name="description" content="CopyDesk is an open-source desktop workspace for Binance Futures and OKX. 查看实盘跟单分享图示例，核对仓位与成交。支持 Windows、macOS、Linux。">
+<meta property="og:title" content="CopyDesk · 实盘跟单分享图 / Live copy report">
+<meta property="og:description" content="币安实盘跟单净值分享图。示例数据，仅展示版式。">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://raw.githubusercontent.com/KingCCawa/CopyDesk/gh-pages/preview.png?v=2">
+<meta property="og:image" content="https://kingccawa.github.io/CopyDesk/live.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="720">
+<meta property="og:image:alt" content="CopyDesk · 实盘跟单海报模板，示例数据 / Live copy template with illustrative data">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kingccawa.github.io/CopyDesk/live-en.png">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css">
 <link rel="canonical" href="https://kingccawa.github.io/CopyDesk/">
 <meta name="theme-color" content="#121419">
-<script src="model.js?v=2" defer></script>
-<script src="app.js?v=2" defer></script>
+<script src="model.js" defer></script>
+<script src="app.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -30,8 +35,8 @@
 <section class="intro">
 <div class="pitch">
 <a class="release" href="https://github.com/KingCCawa/CopyDesk/releases/latest"><span></span><b data-en="Free & open source">免费开源</b> &nbsp; / &nbsp; MIT &nbsp; ↗</a>
-<h1><span data-en="Compare first.">先模拟，</span><em data-en="Copy later.">再跟单。</em></h1>
-<p data-en="A desktop workspace for Binance Futures and OKX. Compare paper portfolios, inspect every fill and check your position size.">币安与 OKX 桌面跟单工作台。用相同的虚拟本金比较交易员，查清每一笔成交，再核对仓位。</p>
+<h1><span data-en="Review fills.">看成交，</span><em data-en="Track risk.">查回撤。</em></h1>
+<p data-en="A desktop workspace for Binance Futures and OKX. Review fills and share your live equity curve without revealing account balances.">币安与 OKX 桌面跟单工作台。核对每笔成交，追踪净值变化，分享实盘跟单曲线时隐藏账户金额。</p>
 <div class="heroBtns">
 <a class="primary" id="download" href="#get"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-en="Download CopyDesk">下载 CopyDesk</span></a>
 <a href="#demo" class="alt"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 3v17h17M7 15l5-6 3 2 6-7"/></svg><span data-en="Try the demo">在线体验</span></a>
@@ -40,17 +45,20 @@
 </div>
 <div class="showcase">
  <div class="screen">
-  <button id="expand" aria-label="放大预览"><img id="product" width="1440" height="926" fetchpriority="high" src="paper.png" alt="CopyDesk">
+  <button id="expand" aria-label="放大预览"><img id="product" width="1200" height="720" fetchpriority="high" src="live.png" alt="CopyDesk">
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
  </div>
  <div class="gallery" role="group" aria-label="CopyDesk">
-  <button data-screen="paper" aria-pressed="true" data-en="Paper copy">模拟跟单</button>
+  <button data-screen="live" aria-pressed="true" data-en="Live poster">实盘分享图</button>
   <button data-screen="gaps" data-en="Missed entries">漏单分析</button>
   <button data-screen="okx" data-en="OKX positions">OKX 仓位</button>
  </div>
- <p id="screenNote" aria-live="polite"></p>
+ <p id="screenNote" aria-live="polite">实盘跟单分享图 · 示例数据 · 源码版</p>
+ <a id="original" href="live.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
 </div>
-<dialog id="zoom"><button id="dismiss" aria-label="关闭">×</button><img alt="CopyDesk"></dialog>
+<dialog id="zoom"><button id="dismiss" aria-label="关闭">×</button><img alt="CopyDesk">
+ <button class="step" id="backScreen" aria-label="上一张">‹</button>
+ <button class="step" id="nextScreen" aria-label="下一张">›</button></dialog>
 </section>
 <div class="demoHeading">
  <div><div class="eyebrow">01 &nbsp; / &nbsp; PAPER COPY</div>
@@ -65,7 +73,8 @@
 <div class="terminal">
 <aside>
 <div class="row"><span data-en="Traders">交易员</span><span data-en="Return">收益率</span></div>
-<div id="traders"></div>
+<div id="traders" role="group" aria-label="Traders"></div>
+<button id="compare" aria-pressed="true" data-en="Compare all">对比全部</button>
 <label class="funds"><span data-en="Starting balance each">每人初始本金</span><select id="funds"><option value="1000">1,000 USDT</option><option value="5000">5,000 USDT</option><option value="10000">10,000 USDT</option></select></label>
 </aside>
 <article>
@@ -73,7 +82,7 @@
 <div id="plot" tabindex="0" role="group" aria-label="Balance comparison">
 <svg id="chart" role="img" aria-label="USDT"></svg><div id="tip" hidden></div>
 </div>
-<div class="row hint"><span data-en="Click the chart to find a trade. Use ← → to inspect each day.">点图表定位成交，按 ← → 逐日查看。</span><button id="reset" data-en="Reset">重置</button></div>
+<div class="row hint"><span data-en="Select a trader to review. Click the chart to locate a trade.">点交易员切换复盘，点图表查看当天成交。</span><button id="reset" data-en="Reset">重置</button></div>
 </article>
 </div>
 <section id="ledger">

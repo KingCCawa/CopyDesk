@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QWidget
 from datetime import datetime
 import i18n
 from pnl_tracker import curve_stats
+from core.live_report import LiveSeries
 from ui.activity import ActivityMixin
 from ui.reconciliation import ReconciliationMixin
 from ui.segments import Segments
@@ -203,7 +204,15 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         periods.addWidget(self.pnl_span)
         self.pnl_mode = label("", "help")
         self.pnl_mode.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        periods.addWidget(self.pnl_mode)
+        self.live_series = LiveSeries()
+        self.share_live = QPushButton("分享实盘曲线")
+        self.share_live.setObjectName("small")
+        self.share_live.hide()
+        self.share_live.clicked.connect(self._share_live)
+        actions = QHBoxLayout()
+        actions.addWidget(self.pnl_mode, 1)
+        actions.addWidget(self.share_live)
+        periods.addLayout(actions)
         head.addLayout(periods)
         bl.addLayout(head)
         self.pnl_curve = EquityCurve()
@@ -337,6 +346,18 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         if self.pnl_span.currentIndex() != index:
             self.pnl_span.setCurrentIndex(index)
 
+    def _live_scope(self):
+        return self._broker_epoch, self.cfg.get("portfolio_id")
+
+    def _share_live(self):
+        from ui.live_poster import show_live_poster
+        if self.mode_box.currentData() != "live":
+            return
+        report = None
+        if self._last_pnl.get("mode") == "live" and self._account_matches():
+            report = self.live_series.report(self._live_scope(), self.pnl_span.currentData())
+        show_live_poster(self, report, i18n.get_language() == "en")
+
     def _sync_pnl_period(self, index):
         if index < self.lead_period.count():
             self.lead_period.setCurrentIndex(index)
@@ -375,6 +396,7 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         # 再叠加一次 `realized` 就是双算 —— 之前那版就多算了一遍。
         total = st["pnl"] if st["n"] else 0.0
         mode = pnl.get("mode") or self.mode_box.currentData()
+        self.share_live.setVisible(mode == "live" and self.mode_box.currentData() == "live")
 
         def put(key: str, text: str, val: float | None = None):
             lab = self.pnl_metrics[key]

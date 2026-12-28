@@ -7,7 +7,7 @@
 
 # CopyDesk
 
-### 用同样的本金，看看不同交易员会怎么做。
+### 核对每笔成交，追踪净值变化。
 
 **币安合约和 OKX 永续合约的桌面跟单工作台。**<br>无需 API Key，就能查看公开仓位，用虚拟本金比较币安交易员的收益和回撤。
 
@@ -15,18 +15,19 @@
 
 **[官网与在线演示](https://kingccawa.github.io/CopyDesk/)**　·　[下载](#install)　·　[快速上手](#start)　·　[中文指南](docs/GUIDE.zh-CN.md)　·　[反馈问题](https://github.com/KingCCawa/CopyDesk/issues)　·　[English](README.md)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/trials.png">
-  <img src="docs/paper-zh-light.png" width="920" alt="CopyDesk 模拟跟单，按相同本金比较七位交易员，并查看选中交易员的已实现余额曲线">
-</picture>
+<a href="docs/live-poster.png"><img src="docs/live-poster.png" width="840" alt="币安实盘跟单分享图，使用示例数据展示净值变化和最大回撤"></a>
 
-<sub>模拟数据，非实盘业绩　·　<a href="docs/paper-zh-light.png">浅色</a>　·　<a href="docs/trials.png">深色</a>　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Screenshots.zip">下载截图包</a></sub>
+<sub>实盘跟单分享图 · 示例数据 · 仅源码版　·　<a href="docs/GUIDE.zh-CN.md#live-share">如何导出</a>　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.0.0/CopyDesk-Screenshots.zip">下载截图包</a></sub>
 
 </div>
 
-## 浮动盈亏和已实现盈亏怎么看？
+## 实盘跟单分享图怎么看？
 
-上图中，每位交易员的模拟本金都是 **1,000 USDT**。North Pier 的 49 USDT 收益已经全部实现。River 07 亏了 24.50 USDT，其中 9 USDT 来自已平仓交易，另外 15.50 USDT 仍是浮亏。
+上图用虚构数值展示[实盘跟单分享图](docs/GUIDE.zh-CN.md#live-share)的版式。实际导出使用本次币安实盘跟单的净值变化，包含浮动盈亏，也会受出入金影响。图中隐藏金额、交易员和合约。
+
+## 模拟跟单的浮动盈亏和已实现盈亏怎么看？
+
+在[模拟跟单工作台](docs/trials.png)中，每位交易员的模拟本金都是 **1,000 USDT**。North Pier 的 49 USDT 收益已经全部实现。River 07 亏了 24.50 USDT，其中 9 USDT 来自已平仓交易，另外 15.50 USDT 仍是浮亏。
 
 选中交易员，打开 **收益曲线**，逐笔查看平仓如何改变余额。切到 **模拟持仓**，查看哪些仓位还在影响总盈亏。
 

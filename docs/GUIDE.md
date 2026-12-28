@@ -129,9 +129,18 @@ Select a trader with paper fills and click **Analyze and share** next to the det
 - **Compare** adds up to two peers. The chart uses the latest start and earliest end across traders, then applies the trailing period. Return divides realized P&L in that window by the original paper balance. Drawdown measures the decline from the peak of starting capital plus realized P&L in the window. Histories may have gaps. Traders without matched exits have no line.
 - **Poster** hides names, IDs, markets and amounts. The QR links only to the project repository. Review the visible dates and performance curve before copying or saving the PNG. No image is uploaded.
 
-[Sample poster](paper-poster-en.png) · [Interactive demo](https://kingccawa.github.io/CopyDesk/#demo)
+[Paper poster](paper-poster-en.png) · [Interactive demo](https://kingccawa.github.io/CopyDesk/#demo)
 
 The website uses fictional data and a demo-only fee toggle. Desktop charts use zero-slippage paper fills and exclude fees, funding, floating P&L and liquidation. Simulated results do not predict live results.
+
+<a name="live-share"></a>
+#### Binance live copy poster (source build)
+
+In the Binance live P&L view, choose a period, click **Share live chart**, review the preview and choose **Copy image** or **Save PNG**. Export requires two verified live copy samples and a positive starting value. Public monitoring, testnet and paper histories are excluded.
+
+The interval ends at the last sample and includes up to 20,000 points from this session. Restarting copy, switching traders or quitting clears this buffer. Times are local. The chart uses the workspace capital basis plus open P&L. Transfers can affect the change, so it cannot be attributed solely to a trader. Maximum drawdown measures the largest percentage decline from a preceding peak.
+
+[View the layout with illustrative numbers](live-poster-en.png). The PNG excludes account details, trader names, symbols and amounts. The QR links to the project repository. CopyDesk does not upload the image.
 
 <a name="binance-copy-multiplier"></a>
 <a name="sizing"></a>

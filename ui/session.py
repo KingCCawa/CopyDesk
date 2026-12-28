@@ -149,6 +149,8 @@ class SessionMixin:
         self.archive_btn.setEnabled(not (running or self.following))
 
     def _set_follow(self, on, reason="", *, log=True):
+        if on and not self.following:
+            self.live_series.reset()
         self.following = bool(on)
         if hasattr(self, "engine"):
             self.engine.set_follow_enabled(on)

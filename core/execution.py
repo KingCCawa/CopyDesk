@@ -550,7 +550,11 @@ class ExecutionMixin:
             self.engine.realized_loss = max(0.0, -float(realized or 0.0))
         except Exception:
             pass
-        return {"mode": mode, "curve": curve, "trades": hist,
+        # Only the freshly captured point is eligible. Persisted curves are
+        # grouped by environment and can include earlier account sessions.
+        sample = ((ts, snap["equity"] + snap["unreal"])
+                  if mode == "live" and self.following else None)
+        return {"mode": mode, "curve": curve, "trades": hist, "live_sample": sample,
                 "pos_rows": pos_rows, "unreal": snap["unreal"],
                 "realized": realized}
 

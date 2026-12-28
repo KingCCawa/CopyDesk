@@ -17,7 +17,7 @@ const DemoModel = (() => {
       const exit = entry + sign * initial * delta / quantity;
       const fee = withFees ? (entry + exit) * quantity * .0005 : 0;
       const pnl = sign * (exit - entry) * quantity - fee;
-      const balance = balances.at(-1) + pnl;
+      const balance = balances[balances.length-1] + pnl;
       peak = Math.max(peak, balance);
       const decline = (peak - balance) / peak;
       if (decline > drawdown) {
@@ -29,7 +29,7 @@ const DemoModel = (() => {
       balances.push(balance);
       trades.push({day, symbol, side:sign === 1 ? "Long" : "Short", entry, exit, quantity, fee, pnl, balance});
     }
-    return {balances, trades, drawdown, trough, winRate:wins/days, totalFees, pnl:balances.at(-1)-initial};
+    return {balances, trades, drawdown, trough, winRate:wins/days, totalFees, pnl:balances[balances.length-1]-initial};
   }
 
   function sizing(balance, share, multiplier, requested, limit) {

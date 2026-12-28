@@ -2,7 +2,9 @@
 
 [Open the live site](https://kingccawa.github.io/CopyDesk/)
 
-Run `python site/build.py dist/site` from the repository root with a new or empty output folder. Open `dist/site/index.html` directly for a local preview. The build copies only the site, product icon and twelve localized screenshots. It needs no dependencies or account.
+Run `python site/build.py dist/site` from the repository root with a new or empty output folder. Open `dist/site/index.html` directly for a local preview. The build embeds CSS and both scripts in the page and copies only public images. The preview.png alias and social previews use the sample live poster. It needs no dependencies or account.
+
+Run `python site/sample_poster.py` from the repository root with desktop dependencies and a Qt platform that has Chinese and Latin fonts to regenerate the two watermarked live layout samples. The generator only uses synthetic data and never opens an account or database.
 
 GitHub Pages serves the root of the `gh-pages` branch. To update it, build into a fresh directory, review its contents, then commit those files including `.nojekyll` to that branch. Pushing to `main` alone does not publish the website. The download links always target the latest GitHub release.
 
