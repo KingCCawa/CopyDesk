@@ -27,6 +27,15 @@ class SourceUpdate(unittest.TestCase):
     def run_update(self):
         source_update.update(self.root, self.zip)
 
+    def test_website_content_cannot_be_installed_as_desktop_source(self):
+        with ZipFile(self.zip, "a") as archive:
+            archive.writestr("site/README.md", "Web project only")
+        with self.assertRaisesRegex(ValueError, "Unexpected distribution path site/README.md"):
+            self.run_update()
+        self.assertFalse((self.root / "site").exists())
+        self.assertEqual((self.root / "gui.py").read_bytes(), b"old")
+        self.assertFalse(list(self.root.parent.glob("CopyDesk-backup-*")))
+
     def test_keeps_state_and_backs_up_only_replaced_files(self):
         kept = [".env", "state.db", "state-x.db-wal", "gui-config.json", "paper-trials.json",
                 "paper-trials.json.sample.bak", "logs/app.log"]
