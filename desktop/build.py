@@ -138,7 +138,8 @@ def main():
         args.extend(["--osx-bundle-identifier", "io.github.kingccawa.copydesk"])
     run(*args, "desktop/entry.py")
     for path in APP.rglob("*"):
-        if (path.name in {".env", "gui-config.json", "gui.lock"}
+        if (path.name in {".env", "gui-config.json", "gui.lock", "notifications.dat"}
+                or path.match(".notify-*")
                 or path.match("paper-trials.json*") or path.match("state*.db*")):
             raise ValueError(f"Private file in build: {path.name}")
     {"darwin": mac, "win32": windows, "linux": linux}[sys.platform]()

@@ -21,6 +21,14 @@ from core.okx import (LeadMonitor, Plan, account_status, amendment, change_copy,
                       number, one, ranked)
 
 
+def _new_rows(previous, rows):
+    """First refresh establishes a baseline. Tolerate a temporarily incomplete response."""
+    fresh = [] if previous is None else [r for r in rows if r.key not in previous]
+    keys = dict.fromkeys(r.key for r in rows)
+    keys.update(previous or {})
+    return dict.fromkeys(list(keys)[:600]), fresh
+
+
 def local_time(value):
     try:
         return datetime.fromtimestamp(int(value) / 1000).strftime("%m-%d %H:%M:%S")
@@ -600,10 +608,12 @@ class OkxPage(QWidget):
             report.show_rows(data)
             i18n.set_text(self.status, "只读查询完成，未更改跟单设置。")
             if job == "fills" and report.auto.isChecked():
-                keys = {r.key for r in data}
-                if self._last_fills is not None and keys - self._last_fills and self.app:
+                self._last_fills, fresh = _new_rows(self._last_fills, data)
+                if fresh and self.app:
                     self.app._play_sound()
-                self._last_fills = keys
+                    self.app._notify("OKX", self.mode.currentData(), "orders", [
+                        ({"买入": "BUY", "卖出": "SELL"}.get(r.side, "FILL"), r.instrument, "")
+                        for r in fresh])
         elif job == "ranks":
             self.ranks.setProperty("nativeItems", True)
             self.ranks.clear()
@@ -632,11 +642,13 @@ class OkxPage(QWidget):
             self.history.setEmptyHint("本次查询没有返回已平仓记录")
             events = activity(current, history)
             self.feed.show_rows(events)
-            keys = {e.key for e in events}
-            if (self._seen is not None and keys - self._seen and self.timer.isActive()
-                    and self.app is not None):
+            self._seen, fresh = _new_rows(self._seen, events)
+            if fresh and self.timer.isActive() and self.app is not None:
                 self.app._play_sound()
-            self._seen = keys
+                self.app._notify("OKX", "watch", "lead", [
+                    ("OPEN" if e.key[0] == "open" else "CLOSE", e.instrument,
+                     {"多": "LONG", "空": "SHORT"}.get(e.side, ""))
+                    for e in fresh])
         elif job == "check":
             settings, limits = data
             if self._loaded is not None and self._loaded != settings:
@@ -654,6 +666,9 @@ class OkxPage(QWidget):
             else:
                 self.start.setEnabled(True)
         elif job == "write":
+            if self.app:
+                action = ("AMEND" if self._amending else "START") if data else "STOP"
+                self.app._notify("OKX", self.mode.currentData(), "status", [(action, "", "")])
             message = "已修改跟单设置" if self._amending else "已启动交易所跟单"
             i18n.set_text(self.status, (message if data else "已停止跟单，请手动管理已有仓位")
                           + " · 请再次核对状态")

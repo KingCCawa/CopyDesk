@@ -109,6 +109,10 @@
 
 <a name="dev"></a>
 
+## 操作提醒
+
+当前源码版支持将 **带单员操作、账户操作、风控和跟单状态** 推送到 QQ、微信、钉钉、企业微信和邮箱。默认全部关闭，可同时启用多个渠道。[配置渠道并发送测试消息](docs/GUIDE.zh-CN.md#notifications)。
+
 ## 文档与开发
 
 [在线逐笔复盘](https://kingccawa.github.io/CopyDesk/#demo) · [仓位计算器](https://kingccawa.github.io/CopyDesk/#sizing) · [源码架构与事件流](docs/ARCHITECTURE.md)

@@ -464,6 +464,10 @@ class SettingsMixin:
         account.addStretch()
         lay = general
         lay.addWidget(self.workspace.background)
+        notices = make_card("消息通知", "接收带单员操作、账户操作、风控和跟单状态提醒。默认关闭。")
+        notify_btn = QPushButton("配置消息通知")
+        notify_btn.clicked.connect(self._open_notifications)
+        notices.addWidget(notify_btn, 0, Qt.AlignLeft)
         freq = make_card(
             "轮询间隔",
             "间隔过短可能触发接口限流。请求失败时程序会延长重试间隔。")

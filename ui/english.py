@@ -1,6 +1,9 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "通知": "Alerts", "消息通知": "Notifications", "配置消息通知": "Configure notifications",
+    "接收带单员操作、账户操作、风控和跟单状态提醒。默认关闭。":
+        "Receive lead activity, account activity, risk and copy status alerts. Off by default.",
     "分享实盘曲线": "Share live chart",
     "快速导航": "Quick navigation", "查找页面或设置": "Find a page or setting",
     "离线使用指南": "Offline guide",

@@ -61,6 +61,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication,
                                QVBoxLayout, QWidget)
 
 from core import desktop
+from core.notifications import Receipt
+from ui.notifications import NotificationsMixin
 from core.version import VERSION
 from ui import sounds
 from core.targets import binance_id
@@ -328,7 +330,7 @@ from core.execution import ExecutionMixin
 from ui.settings import SettingsMixin
 
 
-class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, SettingsMixin, TerminalWindow):
+class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, SettingsMixin, TerminalWindow):
     def __init__(self, enable_store: bool = True):
         super().__init__()
         self.setWindowTitle("CopyDesk（跟单台）")
@@ -423,6 +425,7 @@ class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, Setting
         self._mute_sound = False
         # 自检 / 离屏实例打开它：不请求真实行情接口（首次 TLS 可能十几秒）
         self._offline = False
+        self._init_notifications()
 
         self._build_widgets()
         for i, button in enumerate(self.navigation.items):
@@ -1534,6 +1537,8 @@ class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, Setting
         self.engine = CopyEngine(self.executor, self.rule,
                                  store=self.store,
                                  portfolio_id=self.cfg["portfolio_id"])
+        if self._net_allowed:
+            self.engine.action_sink = self._queue_notice_action
         # 引擎 _restore 已把跟单开关归到「只监控」：按钮同步显示「检查并跟单」，
         # 启动后轮询照跑但不下单，用户必须手动点才开始跟。log=False 避免
         # 在界面初始化阶段刷一条状态变更日志。
@@ -1856,7 +1861,7 @@ class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, Setting
                               f"仅有效期内的未平批次可用于开仓")
             i18n.set_text(self.status, f"基线已建立 · 目标 {nick} · {bal_txt} · "
                                 f"{m['mode']}{age_txt}")
-            self._announce(snap.get("signals", []), meta, snap["actions"])
+            self._announce(snap.get("signals", []), meta, snap["actions"], push=False)
             return
 
         r = snap["result"]
@@ -2039,8 +2044,15 @@ class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, Setting
                 if isinstance(item, RuntimeEvent):
                     self._present_runtime(item)
                     continue
+                if isinstance(item, Receipt):
+                    self._receive_notification(item)
+                    continue
                 kind = item[0]
-                if kind == "risk_stop":
+                if kind == "notice_action":
+                    _, generation, mode, topic, entry = item
+                    if generation == self.notifications.generation:
+                        self._notify("Binance", mode, topic, [entry])
+                elif kind == "risk_stop":
                     self._set_follow(False, "后台风控触发")
                 elif kind == "log":
                     self._log(item[1], item[2])
@@ -2166,7 +2178,7 @@ class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, Setting
         except (TypeError, ValueError):
             pass
 
-    def _announce(self, signals: list, meta: dict, actions: list) -> None:
+    def _announce(self, signals: list, meta: dict, actions: list, *, push=True) -> None:
         """把带单员本轮新操作渲染成播报卡片，并按节流发声。
 
         两条铁律，否则播报会变成噪音：
@@ -2212,6 +2224,9 @@ class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, Setting
         # 组内也按时间倒序：播报是「最新在最上面」，同一轮进来多条时
         # 不能靠上游给的顺序（引擎给的是重放用的正序）。
         fresh.sort(key=lambda x: x["ts"], reverse=True)
+        if push and fresh:
+            self._notify("Binance", "watch", "lead",
+                         [(s["action"], s["symbol"], s["side"]) for s in fresh])
         funds.sort(key=lambda x: float(x.get("wall") or 0), reverse=True)
         # 昵称只认本次会话确认过的那个；没确认就写「未确认」，
         # 不用配置缓存冒充（缓存可能是上一个带单员的）。
@@ -2456,6 +2471,7 @@ class App(SessionMixin, PortfolioMixin, OperationsMixin, ExecutionMixin, Setting
             QTimer.singleShot(300, self.close)
             return
         self.monitor.lock.release()
+        self.notifications.close()
         okx.shutdown()
         self.workspace.background.close_window()
         self.trial_page.stop()

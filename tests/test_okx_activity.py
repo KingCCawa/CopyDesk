@@ -183,6 +183,25 @@ class ReportWindow(unittest.TestCase):
             page.mode.setCurrentIndex(1)
             self.assertFalse(page.fills.rows or any(t.text() for t in page.tokens))
 
+    def test_public_notifications_exclude_baseline_and_failed_writes(self):
+        page = self.page
+        page.app = Mock()
+        row = dict(subPosId="123", instId="BTC-USDT-SWAP", posSide="long",
+                   openTime="1700000000123", closeTime="1700001000123")
+        current = position(row, {})
+        closed = position(row, {}, True)
+        page.timer.start()
+        page._finish("snapshot", ("abc", [current], [], {}), "")
+        page._finish("snapshot", ("abc", [], [], {}), "")
+        page.app._notify.assert_not_called()
+        page._finish("snapshot", ("abc", [], [closed], {}), "")
+        page._finish("snapshot", ("abc", [], [closed], {}), "")
+        page._finish("write", None, "failed")
+        page.app._notify.assert_called_once_with("OKX", "watch", "lead",
+                                                  [("CLOSE", "BTC-USDT-SWAP", "LONG")])
+        page._finish("write", True, "")
+        page.app._notify.assert_called_with("OKX", "demo", "status", [("START", "", "")])
+
     def test_sound_only_on_new_fills_and_stop_on_navigation(self):
         page = self.page
         page.app = Mock()
@@ -190,9 +209,11 @@ class ReportWindow(unittest.TestCase):
         with patch.object(page, "_run"):
             page.fills.auto.click()
             self.assertTrue(page.account_timer.isActive())
-            for dataset in ([TRADE], [TRADE], [TRADE, SECOND], [SECOND]):
+            for dataset in ([TRADE], [], [TRADE], [TRADE, SECOND], [SECOND], [TRADE, SECOND]):
                 page._finish("fills", fills(client(*dataset)), "")
             page.app._play_sound.assert_called_once_with()
+            page.app._notify.assert_called_once_with("OKX", "demo", "orders",
+                                                      [("SELL", "ETH-USDT-SWAP", "")])
             page.pages.setCurrentIndex(4)
             self.assertFalse(page.account_timer.isActive())
             page._finish("fills", None, "error")

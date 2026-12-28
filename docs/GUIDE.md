@@ -2,7 +2,7 @@
 
 [Back to CopyDesk](../README.md) · [简体中文](GUIDE.zh-CN.md)
 
-[Install](#install) · [Quick start](#start) · [Paper copy](#paper) · [Sizing](#sizing) · [Execution review](#review) · [Accounts and risk](#accounts) · [OKX](#okx) · [Development](#dev)
+[Install](#install) · [Quick start](#start) · [Paper copy](#paper) · [Sizing](#sizing) · [Execution review](#review) · [Notifications](#notifications) · [Accounts and risk](#accounts) · [OKX](#okx) · [Development](#dev)
 
 > [!IMPORTANT]
 > **Binance copying runs on your computer. OKX Copy Trading runs at the exchange.** Quitting CopyDesk interrupts local monitoring. Submitted orders can still fill, and an active OKX copy relationship continues until you stop it at OKX.
@@ -249,6 +249,39 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 - **Export CSV** saves the current filtered or grouped rows from Copy P&L, Account Fills or Activity Feed. Files omit names, trader codes and order IDs but still contain times and amounts.
 
 For either private page, click **Account Check**, select the environment and enter the matching OKX credentials with read access. Return to the page and click **Refresh account** or press **F5**. No trader code or copy activation is required. Optional 15-second refresh stops when you leave the page. After the first successful snapshot, new fills can trigger a sound. Clearing credentials or switching environments clears the reports.
+
+<a name="notifications"></a>
+
+## Notifications
+
+The current source build ships with all destinations off. Open **Settings → General → Configure notifications**, or choose **Alerts** in the Binance Activity Feed or the OKX toolbar.
+
+1. Choose the events to receive. Enabled destinations share this selection.
+2. Enter the details for a channel. **Send test now** immediately sends a generic message to that destination, even while disabled. No exchange key is required. Check actual delivery after the service accepts it.
+3. Enable the channel, review the destination list and choose **Save and apply**. Repeat for other channels. To stop alerts, uncheck the channel and save.
+
+| Channel | Setup |
+| --- | --- |
+| QQ | [Bind a QQ bot on PushPlus](https://www.pushplus.plus/doc/channel/qq.html) and enter your personal token. Messages go to your linked account. |
+| WeChat | Bind your WeChat account on [PushPlus](https://www.pushplus.plus/doc/guide/api.html) and enter your personal token for official account messages. |
+| DingTalk | Enter the full [custom group robot](https://open.dingtalk.com/document/robots/custom-robot-access) webhook. Supply the signing secret if enabled. Include `CopyDesk` in any keyword filter. |
+| WeCom | Paste the full [group robot webhook](https://developer.work.weixin.qq.com/document/path/91770). |
+| Email | Enable SMTP with your provider. Enter the host, port, sender address and app password. Choose SSL/TLS (default 465) or STARTTLS (default 587). Leave the recipient blank to send to yourself. |
+
+**Events**
+
+- Lead alerts cover public activity after the initial baseline. Check your account separately for actual execution.
+- Binance account alerts cover CopyDesk entry orders, repricing, cancellations, timeouts, ended orders and manual or copied exits. Risk alerts include protective actions and risk stops. Status alerts cover starting and stopping copy.
+- OKX lead alerts require public auto-refresh. Account fills require auto-refresh on the Account Fills page and stop when you leave it. Fills can include unrelated trades. Successful copy starts, edits and stops through the workspace can trigger status alerts.
+- Messages use the workspace language and include venue, environment, local notification time, contract and action where applicable. They omit balances, amounts, account and order IDs, and exchange keys. Background paper copy is excluded.
+
+**Privacy and delivery**
+
+PushPlus relays QQ and personal WeChat alerts. Everyone in a robot’s group can read its messages. Email connects directly to the configured SMTP server. Alerts use independent connections outside the trading proxy. Keep tokens, webhook URLs and app passwords private.
+
+Windows saves `notifications.dat` encrypted for the current user by default. Other systems default to session only. Opting into storage there writes owner-only plain text. Uncheck local storage and save to remove the file. Disabling a channel retains its settings. Clear the fields and save to remove credentials.
+
+CopyDesk must be running and observing events. Each destination has a separate queue. Congestion and a two-minute expiry can cause skips. Changing settings or quitting discards pending messages. Requests already sent cannot be recalled. Quotas, network errors and recipient filters can prevent delivery. Verify activity at the exchange.
 
 <a name="accounts"></a>
 

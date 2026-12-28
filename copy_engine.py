@@ -150,6 +150,7 @@ class CopyEngine(OrderLifecycle):
         # 序号：每 append 一次 +1，取「序号大于起点」的那些。
         self.review = ReviewBook()
         self._action_seq = 0
+        self.action_sink = None
         self.actions: deque[dict] = deque(maxlen=500)
         self.log = logger or logging.getLogger(__name__)
         self.store = store
@@ -558,6 +559,12 @@ class CopyEngine(OrderLifecycle):
         self._action_seq += 1
         action["_no"] = self._action_seq
         self.actions.append(action)
+        if self.action_sink is not None:
+            try:
+                self.action_sink(action)
+            except Exception:
+                # Optional observers must never interrupt order handling.
+                pass
         return action
 
     def _actions_since(self, start_no: int) -> list[dict]:

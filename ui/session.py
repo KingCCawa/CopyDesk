@@ -149,6 +149,7 @@ class SessionMixin:
         self.archive_btn.setEnabled(not (running or self.following))
 
     def _set_follow(self, on, reason="", *, log=True):
+        changed = bool(on) != self.following
         if on and not self.following:
             self.live_series.reset()
         self.following = bool(on)
@@ -171,6 +172,11 @@ class SessionMixin:
             self._inputs["signal_max_age_s"].setEnabled(not on)
         if not log:
             return
+        if changed:
+            risk = not on and reason in ("触发风险限制", "触发爆仓/回撤止损", "后台风控触发")
+            action = "RISK_STOP" if risk else ("START" if on else "STOP")
+            self._notify("Binance", self.mode_box.currentData(), "risk" if risk else "status",
+                         [(action, "", "")])
         if on:
             self._log("INFO", "跟单已启动")
         else:

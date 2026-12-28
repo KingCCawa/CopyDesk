@@ -109,6 +109,10 @@ Press `Ctrl+8` and choose **Load Traders** to browse public positions and recent
 
 <a name="dev"></a>
 
+## Operation alerts
+
+The current source build can send **lead activity, account activity, risk and copy status** alerts to QQ, WeChat, DingTalk, WeCom and email. All channels start off. [Set up notifications and send a test](docs/GUIDE.md#notifications).
+
 ## Documentation
 
 [Explore the interactive ledger](https://kingccawa.github.io/CopyDesk/#demo) · [Try the position calculator](https://kingccawa.github.io/CopyDesk/#sizing) · [Source architecture in Chinese](docs/ARCHITECTURE.md)
