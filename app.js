@@ -19,26 +19,28 @@ traders.forEach(([name,color,path],i) => {
   button.onclick = () => {
     if (active[i] && active.filter(Boolean).length === 1) return;
     active[i] = !active[i];
-    draw();
+    selectTrader();
   };
   people.append(button);
 });
-// All periods use the tail of one fictional series. Two fills per day,
-// each sized as a fixed fraction of the initial balance.
-function series(i) {
-  const funds = Number($("#funds").value);
-  const fee = $("#cost").checked ? 2 * .0005 * [.8, .3, 1.2][i] : 0;
-  const points = [funds];
-  for(let d=91-days; d<=90; ++d) {
-    const delta = [.0048,.0026,-.0005][i] + [.016,.009,.023][i] *
-      (Math.sin(d*.83+i*2) + .9*Math.sin(2.4*d+2*i) + .52*Math.cos(d*.31+i));
-    points.push(points.at(-1) + funds*(delta-fee));
-  }
-  return points;
+let page=0, pinned=null, portfolios;
+const pageSize=4;
+const selected=()=>portfolios[+$("#inspect").value];
+function refresh(){
+  portfolios=traders.map((_,i)=>DemoModel.portfolio(i,days,+$("#funds").value,$("#cost").checked));
+  selectTrader();
+}
+function selectTrader(){
+  const select=$("#inspect");
+  if(!active[+select.value]) select.value=active.indexOf(true);
+  page=0;
+  pinned=cursor=null;
+  review();
+  draw();
 }
 function draw() {
   const w=plot.clientWidth, h=plot.clientHeight;
-  const rows=traders.map((t,i)=>series(i)), show=rows.filter((r,i)=>active[i]).flat();
+  const rows=portfolios.map(p=>p.balances), show=rows.filter((r,i)=>active[i]).flat();
   const low=Math.min(...show), high=Math.max(...show), dy=(high-low)*1.16;
   const x=d=>d*(w-65)/days, y=v=>18+(high+(high-low)*.08-v)/dy*(h-48);
   const chart=$("#chart");
@@ -63,34 +65,153 @@ function draw() {
     svg+=`<path d="M${path}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="${x(days)}" cy="${y(row.at(-1))}" r="3.6" fill="${color}"/>`;
   });
-  tip.hidden=cursor===null;
+  const day=cursor??pinned;
+  tip.hidden=day===null;
   if(!tip.hidden){
-    const xx=x(cursor);
+    const xx=x(day);
     svg+=`<path d="M${xx} 10V${h-26}" stroke="#fff8" stroke-dasharray="3 3"/>`;
-    tip.textContent="D"+cursor+"  ·  USDT"+rows.map((r,i)=>active[i]?"\n"+traders[i][0]+"   "+fmt(r[cursor]):"").join("");
+    tip.textContent="D"+day+"  ·  USDT"+rows.map((r,i)=>active[i]?"\n"+traders[i][0]+"   "+fmt(r[day]):"").join("");
     tip.style.left=Math.max(0,xx>w/2?xx-tip.offsetWidth-10:xx+10)+"px";
   }
   chart.innerHTML=svg;
   all("[data-days]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.days===days));
 }
-function range(n){ days=n; cursor=null; draw(); }
+function range(n){ days=n; refresh(); }
 all("[data-days]").forEach(b=>b.onclick=()=>range(+b.dataset.days));
-$("#funds").onchange=$("#cost").onchange=draw;
-$("#reset").onclick=()=>{ active.fill(true); $("#cost").checked=false; $("#funds").value="1000"; range(30); };
+$("#funds").onchange=$("#cost").onchange=refresh;
+$("#reset").onclick=()=>{ active.fill(true); $("#inspect").value="0"; $("#cost").checked=false; $("#funds").value="1000"; range(30); };
 plot.onpointerdown=plot.onpointermove=e=>{
   cursor=Math.max(0,Math.min(days,Math.round(days*(e.clientX-plot.getBoundingClientRect().left)/(plot.clientWidth-65))));
   draw();
 };
 plot.onblur=plot.onpointerleave=()=>{cursor=null;draw();};
 plot.onkeydown=e=>{
-  if (e.key==="Escape") cursor=null;
+  if (e.key==="Escape") {cursor=pinned=null; review();}
   else if(["ArrowLeft","ArrowRight"].includes(e.key)) {
     e.preventDefault();
-    cursor=Math.min(days,Math.max(0,(cursor??(e.key==="ArrowRight"?-1:days+1))+(e.key==="ArrowRight"?1:-1)));
+    cursor=Math.min(days,Math.max(0,(cursor??pinned??(e.key==="ArrowRight"?-1:days+1))+(e.key==="ArrowRight"?1:-1)));
   } else return;
   draw();
 };
 new ResizeObserver(draw).observe(plot);
+function review(){
+  const {trades,pnl,winRate,drawdown,totalFees,trough}=selected();
+  $("#profit").textContent=(pnl>0?"+":"")+fmt(pnl);
+  $("#profit").className=pnl<0?"down":"up";
+  $("#drawdown").textContent=fmt(100*drawdown)+"%";
+  $("#wins").textContent=fmt(100*winRate)+"%";
+  $("#fees").textContent=fmt(totalFees);
+  $("#worst").disabled=trough===null;
+  const summary=$("#selection");
+  summary.hidden=pinned===null;
+  if(!summary.hidden){
+    const label=pinned===trough?(english?"Max drawdown":"最大回撤低点"):(english?"Balance":"余额");
+    summary.textContent=`${label} · D${pinned} · ${fmt(selected().balances[pinned])} USDT`;
+  }
+  $("#prev").disabled=page===0;
+  $("#next").disabled=(page+1)*pageSize>=days;
+  $("#page").textContent=(page+1)+" / "+Math.ceil(days/pageSize);
+  const end=days-page*pageSize;
+  $("#transactions").innerHTML=trades.slice(Math.max(0,end-pageSize),end).reverse().map(t=>{
+    const side=english?t.side:(t.side==="Long"?"多":"空");
+    return `<tr class="${pinned===t.day?"selected":""}">
+      <td><button data-day="${t.day}">D${t.day}</button></td><td>${t.symbol}</td>
+      <td class="${t.side==="Long"?"up":"down"}">${side}</td>
+      <td>${fmt(t.entry)}</td><td>${fmt(t.exit)}</td><td>${fmt(t.fee)}</td>
+      <td class="${t.pnl<0?"down":"up"}">${fmt(t.pnl)}</td><td>${fmt(t.balance)}</td></tr>`;
+  }).join("");
+}
+function locate(day){
+  pinned=day;
+  cursor=null;
+  if(day) page=Math.floor((days-day)/pageSize);
+  review();
+  draw();
+}
+$("#transactions").onclick=e=>{
+  const row=e.target.closest("tr");
+  if(!row) return;
+  const day=+row.querySelector("button").dataset.day;
+  locate(day===pinned?null:day);
+  if(!e.detail) $('[data-day="'+day+'"]').focus({preventScroll:true});
+};
+$("#inspect").onchange=e=>{active[+e.target.value]=true;selectTrader();};
+$("#worst").onclick=()=>locate(selected().trough);
+$("#prev").onclick=()=>{--page;locate(null);};
+$("#next").onclick=()=>{++page;locate(null);};
+plot.onclick=()=>{if(cursor!==null) locate(cursor===pinned?null:cursor);};
+$("#csv").onclick=()=>{
+  const name=traders[+$("#inspect").value][0];
+  const header=english?"Day,Symbol,Side,Entry,Exit,Quantity,Fees,Net P&L,Balance":"日期,合约,方向,开仓价,平仓价,数量,手续费,净盈亏,余额";
+  const lines=selected().trades.map(t=>[
+    t.day,t.symbol,english?t.side:(t.side==="Long"?"多":"空"),
+    ...[t.entry,t.exit,t.quantity,t.fee,t.pnl,t.balance].map(n=>n.toFixed(10))
+  ].join(","));
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob(["\uFEFF",[header,...lines].join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  link.download=`CopyDesk-demo-${name}-${days}D.csv`;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+
+let screenName="paper";
+const captions={
+  paper:["比较交易员的模拟收益与回撤","Compare paper returns and drawdowns"],
+  gaps:["查看哪些入场信号没有成交","Review entries that did not fill"],
+  okx:["核对 OKX 持仓与保证金","Check OKX positions and margin"]
+};
+function showScreen(){
+  const note=captions[screenName][+english];
+  $("#product").src=screenName+(english?"-en":"")+".png";
+  $("#product").alt="CopyDesk · "+note;
+  $("#screenNote").textContent=(english?"Sample data · ":"示例数据 · ")+note;
+  all("[data-screen]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.screen===screenName));
+}
+all("[data-screen]").forEach(b=>b.onclick=()=>{screenName=b.dataset.screen;showScreen();});
+$("#expand").onclick=()=>{
+  $("#zoom img").src=$("#product").src;
+  $("#zoom img").alt=$("#product").alt;
+  $("#zoom").showModal();
+};
+$("#dismiss").onclick=()=>$("#zoom").close();
+$("#zoom").onclick=e=>{if(e.target===$("#zoom")) $("#zoom").close();};
+function calculate(){
+  const balance=$("#balance").valueAsNumber;
+  const mult=+$("#mult").value, lev=+$("#lev").value;
+  $("#multVal").textContent=mult.toFixed(1)+"×";
+  $("#levVal").textContent=lev+"×";
+  if(!Number.isFinite(balance) || !$("#balance").validity.valid){
+    for(const id of ["#target","#margin","#applied"]) $(id).textContent="—";
+    $("#used").style.width="0";
+    $("#calcnote").classList.add("warn");
+    $("#calcnote").textContent=english?"Enter 1 to 1,000,000,000 USDT.":"请输入 1 至 1,000,000,000 USDT。";
+    return;
+  }
+  const {target,leverage,margin,shortfall}=DemoModel.sizing(balance,parseFloat($("#weight").value),mult,lev,parseInt($("#cap").value,10));
+  $("#target").textContent=fmt(target);
+  $("#margin").textContent=fmt(margin)+" USDT";
+  $("#applied").textContent=leverage+"×";
+  $("#used").style.width=Math.min(100,margin/balance*100)+"%";
+  const note=[];
+  $("#calcnote").classList.toggle("warn",shortfall>0);
+  if(lev>leverage) note.push(english?`Capped at ${leverage}× for this example. `:`按示例上限 ${leverage}× 试算。`);
+  if(shortfall>0) note.push(english?`Margin exceeds balance by ${fmt(shortfall)} USDT.`:`保证金比本金多 ${fmt(shortfall)} USDT，无法覆盖。`);
+  else note.push(english?`Margin uses ${fmt(margin/balance*100)}% of your balance.`:`预计占用本金的 ${fmt(margin/balance*100)}%。`);
+  $("#calcnote").textContent=note.join("");
+}
+$(".inputs").oninput=calculate;
+$("#calcReset").onclick=()=>{
+  all(".inputs input").forEach(el=>el.value=el.defaultValue);
+  all(".inputs select").forEach(el=>el.selectedIndex=[...el.options].findIndex(o=>o.defaultSelected));
+  calculate();
+};
+function localizeControls(){
+  for(const [id,zh,en] of [
+    ["expand","放大预览","Expand preview"],["dismiss","关闭","Close"],
+    ["inspect","选择复盘对象","Review trader"],["plot","余额对比","Balance comparison"],
+    ["prev","上一页","Previous page"],["next","下一页","Next page"]
+  ]) $("#"+id).setAttribute("aria-label",english?en:zh);
+}
 function language(en){
   english=en;
   document.documentElement.lang=en?"en":"zh-CN";
@@ -105,6 +226,10 @@ function language(en){
   $("#theme").setAttribute("aria-label",en?"Toggle theme":"切换主题");
   all(".guide").forEach(a=>a.href=a.href.replace(/GUIDE(?:\.zh-CN)?\.md/,en?"GUIDE.md":"GUIDE.zh-CN.md"));
   all("#features img").forEach(img=>img.src=img.getAttribute("src").replace(/(-en)?\.png$/,en?"-en.png":".png"));
+  localizeControls();
+  showScreen();
+  calculate();
+  review();
   draw();
 }
 $("#language").onclick=()=>language(!english);
@@ -119,4 +244,5 @@ $("#share").onclick=async()=>{
 };
 const os=/Win/.test(navigator.platform)?"Windows":/Mac/.test(navigator.platform)?"macOS":/Linux.*(x86_64|amd64)/.test(navigator.platform)?"Linux":null;
 if(os) $('[data-os="'+os+'"]').classList.add("current");
+refresh();
 language(!navigator.language.toLowerCase().startsWith("zh"));
