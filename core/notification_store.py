@@ -31,6 +31,13 @@ def _windows(data, decrypt=False):
         c.windll.kernel32.LocalFree(c.c_void_p(dest.data))
 
 
+def _selection(values, allowed):
+    if (not isinstance(values, list) or not all(v in allowed for v in values)
+            or len(values) != len(set(values))):
+        raise ValueError("selection")
+    return tuple(values)
+
+
 def read_settings(path: Path):
     try:
         data = path.read_bytes()
@@ -43,16 +50,20 @@ def read_settings(path: Path):
     obj = json.loads(data.decode("utf-8"))
     if not isinstance(obj, dict):
         raise ValueError("settings")
-    for name, allowed in (("enabled", CHANNELS), ("topics", TOPICS)):
-        values = obj.get(name)
-        if (not isinstance(values, list) or not all(v in allowed for v in values)
-                or len(values) != len(set(values))):
-            raise ValueError(name)
-        obj[name] = tuple(values)
+    obj["enabled"] = _selection(obj.get("enabled"), CHANNELS)
+    obj["topics"] = _selection(obj.get("topics"), TOPICS)
+    routes = ()
+    if "routes" in obj:
+        groups = obj.pop("routes")
+        if not isinstance(groups, dict) or set(groups) != set(CHANNELS):
+            raise ValueError("routes")
+        routes = tuple((ch, _selection(groups[ch], TOPICS)) for ch in CHANNELS)
     if not all(isinstance(v, str) for k, v in obj.items() if k not in ("enabled", "topics")):
         raise ValueError("fields")
-    settings = Settings(**obj)
+    settings = Settings(**obj, routes=routes)
     for ch in settings.enabled:
+        if not settings.topics_for(ch):
+            raise ValueError("empty channel")
         validate(settings, ch)
     return settings
 
@@ -61,7 +72,12 @@ def save_settings(path: Path, cfg: Settings, remember: bool):
     if not remember:
         path.unlink(missing_ok=True)
         return
-    data = json.dumps(asdict(cfg), ensure_ascii=False).encode("utf-8")
+    obj = asdict(cfg)
+    if cfg.routes:
+        obj["routes"] = dict(cfg.routes)
+    else:
+        obj.pop("routes")
+    data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
     if os.name == "nt":
         data = _windows(data)
     fd, tmp = tempfile.mkstemp(prefix=".notify-", dir=path.parent)

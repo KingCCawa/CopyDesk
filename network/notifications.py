@@ -32,6 +32,13 @@ class Settings:
     user: str = ""
     password: str = ""
     recipient: str = ""
+    # Empty for v1.1.0 profiles, where all destinations used the same filter.
+    routes: tuple = ()
+
+    def topics_for(self, channel):
+        if not self.routes:
+            return self.topics
+        return dict(self.routes).get(channel, ())
 
 
 HOOKS = {

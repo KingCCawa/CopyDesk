@@ -219,6 +219,29 @@ class Routing(unittest.TestCase):
 
 
 class Preferences(unittest.TestCase):
+    def test_upgrade_and_route_channels_independently(self):
+        from PySide6.QtWidgets import QApplication, QPushButton
+        from ui.notifications import NotificationDialog
+
+        app = QApplication.instance() or QApplication([])
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.dat"
+            save_settings(path, replace(CFG, topics=("lead",)), True)
+            service = Notifications(Mock(), read_settings(path), send=Mock())
+            service._queue = Mock()
+            dialog = NotificationDialog(None, service, path, True)
+            self.addCleanup(dialog.close)
+            dialog.tabs.setCurrentIndex(4)
+            page = dialog.stack.currentWidget()
+            next(b for b in page.findChildren(QPushButton) if b.text() in ("仅风控", "Risk only")).click()
+            dialog.save_btn.click()
+            service.configure(read_settings(path))
+            self.assertEqual(service.settings.topics_for("mail"), ("risk",))
+            self.assertEqual(service.settings.topics_for("qq"), ("lead",))
+            for topic, action in (("lead", "OPEN"), ("orders", "ENTRY"), ("risk", "LIQ_GUARD")):
+                service.notify("Binance", "live", topic, [(action, "BTCUSDT", "LONG")])
+            self.assertEqual([c.args[0] for c in service._queue.call_args_list], ["qq", "mail"])
+
     def test_draft_switch_validation_test_and_save(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PySide6.QtWidgets import QApplication, QLineEdit

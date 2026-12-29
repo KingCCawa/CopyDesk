@@ -43,16 +43,9 @@ class NotificationDialog(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(22, 20, 22, 20)
         root.setSpacing(12)
-        root.addWidget(label(t("接收哪些提醒", "Events to receive"), "h2"))
-        types = QHBoxLayout()
-        for key, title in zip(TOPICS, (t("带单员操作", "Lead activity"), t("账户操作", "Account activity"),
-                                       t("风控提醒", "Risk alerts"), t("跟单状态", "Copy status"))):
-            box = self.topics[key] = CheckBox(title)
-            box.setChecked(key in cfg.topics)
-            types.addWidget(box)
-        root.addLayout(types)
-        root.addWidget(self.note(t("所有已启用渠道共用上述选项。消息含平台、环境、时间、合约与操作，不含账户金额。",
-                                   "All enabled channels share these events. Alerts include venue, environment, time, contract and action. Amounts are omitted.")))
+        root.addWidget(label(t("按渠道设置提醒", "Choose alerts by channel"), "h2"))
+        root.addWidget(self.note(t("各渠道独立选择提醒。消息含合约与操作，不含账户金额。",
+                                   "Choose events separately for each channel. Alerts omit account amounts.")))
         names = ("QQ", t("微信", "WeChat"), t("钉钉", "DingTalk"), t("企业微信", "WeCom"), t("邮箱", "Email"))
         initial = CHANNELS.index(cfg.enabled[0]) if cfg.enabled else 0
         self.tabs = Segments(list(zip(names, CHANNELS)), compact=True, selected=initial,
@@ -68,9 +61,28 @@ class NotificationDialog(QDialog):
             layout = QVBoxLayout(page)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(10)
+            controls = QHBoxLayout()
             box = self.enabled[ch] = CheckBox(t(f"启用{name}通知", f"Enable {name} alerts"))
             box.setChecked(ch in cfg.enabled)
-            layout.addWidget(box)
+            controls.addWidget(box)
+            controls.addStretch()
+            for title, keys in ((t("仅风控", "Risk only"), ("risk",)), (t("全选", "All"), TOPICS)):
+                preset = QPushButton(title)
+                preset.setProperty("role", "secondary")
+                preset.clicked.connect(lambda _, channel=ch, selected=keys:
+                                       self.set_topics(channel, selected))
+                controls.addWidget(preset)
+            layout.addLayout(controls)
+            types = QHBoxLayout()
+            self.topics[ch] = {}
+            selected = cfg.topics_for(ch)
+            for key, title in zip(TOPICS, (t("带单员操作", "Lead activity"), t("账户操作", "Account activity"),
+                                           t("风控提醒", "Risk alerts"), t("跟单状态", "Copy status"))):
+                event = self.topics[ch][key] = CheckBox(title)
+                event.setChecked(key in selected)
+                event.toggled.connect(self.summary)
+                types.addWidget(event)
+            layout.addLayout(types)
             form = QFormLayout()
             form.setVerticalSpacing(7)
             if ch in ("qq", "wechat"):
@@ -163,10 +175,18 @@ class NotificationDialog(QDialog):
         edit.textEdited.connect(self.edited)
         return edit
 
+    def set_topics(self, ch, keys):
+        for key, box in self.topics[ch].items():
+            box.setChecked(key in keys)
+
     def summary(self):
-        names = [self.names[ch] for ch, box in self.enabled.items() if box.isChecked()]
-        self.active.setText(self.t("保存后接收提醒的渠道 · ", "Channels after saving · ") +
-                            (" / ".join(names) if names else self.t("全部关闭", "All off")))
+        groups = []
+        for ch, box in self.enabled.items():
+            if box.isChecked():
+                count = sum(item.isChecked() for item in self.topics[ch].values())
+                groups.append(f"{self.names[ch]} {count}/{len(TOPICS)}")
+        self.active.setText(self.t("保存后 · ", "After saving · ") +
+                            ("   ".join(groups) if groups else self.t("全部关闭", "All off")))
 
     def edited(self):
         self.results[self.tabs.currentData()] = ""
@@ -174,7 +194,9 @@ class NotificationDialog(QDialog):
 
     def draft(self):
         return Settings(enabled=tuple(k for k, v in self.enabled.items() if v.isChecked()),
-                        topics=tuple(k for k, v in self.topics.items() if v.isChecked()),
+                        topics=self.service.settings.topics,
+                        routes=tuple((ch, tuple(key for key, box in choices.items() if box.isChecked()))
+                                     for ch, choices in self.topics.items()),
                         security=self.security.currentText(),
                         **{k: v.text() if k == "password" else v.text().strip() for k, v in self.fields.items()})
 
@@ -215,19 +237,22 @@ class NotificationDialog(QDialog):
 
     def apply(self):
         cfg = self.draft()
-        if cfg.enabled and not cfg.topics:
-            self.warning.setText(self.t("请至少选择一种提醒。", "Select at least one event."))
-            self.warning.show()
-            return
-        if not all(self.check(cfg, ch) for ch in cfg.enabled):
-            return
+        for ch in cfg.enabled:
+            if not cfg.topics_for(ch):
+                self.tabs.setCurrentIndex(CHANNELS.index(ch))
+                self.result.setText(self.t("请至少选择一种提醒，或关闭此渠道。",
+                                           "Select an event or disable this channel."))
+                return
+            if not self.check(cfg, ch):
+                return
         try:
             save_settings(self.path, cfg, self.remember.isChecked())
         except (OSError, ValueError):
             self.warning.setText(self.t("保存失败，仍使用原配置。", "Save failed. Previous settings are still active."))
             self.warning.show()
             return
-        self.service.configure(cfg)
+        if cfg != self.service.settings:
+            self.service.configure(cfg)
         self.accept()
 
 

@@ -103,11 +103,14 @@ class Notifications:
 
     def notify(self, platform, mode, topic, entries, english=False):
         cfg = self.settings
-        if self.closed or not cfg.enabled or topic not in cfg.topics:
+        if self.closed or not cfg.enabled:
+            return
+        targets = [ch for ch in cfg.enabled if topic in cfg.topics_for(ch)]
+        if not targets:
             return
         text = message(platform, mode, topic, entries, english)
         if text:
-            for channel in cfg.enabled:
+            for channel in targets:
                 self._queue(channel, cfg, text, 0)
 
     def test(self, channel, draft, request_id, english=False):

@@ -256,7 +256,7 @@ For either private page, click **Account Check**, select the environment and ent
 
 All destinations are off by default. Open **Settings → General → Configure notifications**, or choose **Alerts** in the Binance Activity Feed or the OKX toolbar.
 
-1. Choose the events to receive. Enabled destinations share this selection.
+1. Choose a channel and select events. **Current source builds** support separate choices per channel. For example, choose lead activity for WeChat, **Risk only** for DingTalk and **All** for email. A count of 1/4 means one of four event types is selected. The v1.1.0 installers use shared filters. Upgrading preserves that selection for each channel.
 2. Enter the details for a channel. **Send test now** immediately sends a generic message to that destination, even while disabled. No exchange key is required. Check actual delivery after the service accepts it.
 3. Enable the channel, review the destination list and choose **Save and apply**. Repeat for other channels. To stop alerts, uncheck the channel and save.
 
