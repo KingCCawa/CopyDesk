@@ -176,6 +176,7 @@ class OkxPage(QWidget):
         account_area, self.account = scroll_host()
         self.pages.addTab(account_area, "OKX 官方跟单")
         self.pnl = Report("pnl")
+        self.pnl.share.clicked.connect(self._share_pnl)
         self.feed = Report("activity")
         self.fills = Report("fills")
         self.pages.addTab(self.pnl, "跟单盈亏")
@@ -388,6 +389,11 @@ class OkxPage(QWidget):
         dialog = PositionComparison(self, self.public_snapshot, self.holdings, self.mode.currentText())
         dialog.exec()
         dialog.deleteLater()
+
+    def _share_pnl(self):
+        from ui.live_poster import show_okx_poster
+        if self.pnl.window_report is not None:
+            show_okx_poster(self, self.pnl.window_report, self.mode.currentData(), i18n.get_language() == "en")
 
     def _related_fills(self, query):
         self.pages.setCurrentWidget(self.fills)

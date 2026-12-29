@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QFileDialog, QMessageBox, QHBoxLayout, QLineEdit,
 
 import i18n
 from core.okx_activity import totals
-from core.okx_review import PnlHistory, csv_bytes, orders
+from core.okx_review import PnlHistory, close_stats, csv_bytes, orders, pnl_window
 from ui.chart import EquityCurve
 from theme_qss import CURRENT
 from ui.table import DataTable
@@ -155,11 +155,10 @@ class Report(ReportBase):
     def __init__(self, kind):
         super().__init__(kind)
         body, tools = self.layout(), self.tools
-        self.detail = QPushButton("跟单盈亏曲线" if kind == "pnl" else "按订单合并")
+        self.detail = QPushButton({"pnl": "跟单盈亏曲线", "fills": "按订单合并", "activity": "平仓分析"}[kind])
         self.detail.setCheckable(True)
         self.detail.setProperty("role", "secondary")
         self.detail.toggled.connect(self._style_toggle)
-        self.detail.setVisible(kind != "activity")
         self.detail.toggled.connect(self.render)
         tools.addWidget(self.detail)
         self.history = PnlHistory()
@@ -169,6 +168,9 @@ class Report(ReportBase):
             self.trader.setMaximumWidth(230)
             self.trader.currentIndexChanged.connect(self._draw_history)
             tools.addWidget(self.trader)
+            self.share = QPushButton("分享盈亏")
+            self.share.setToolTip("图片含区间变化金额和时间，不含昵称或带单员代码。")
+            tools.addWidget(self.share)
         self.add_export()
         self.metrics = []
         if kind == "pnl":
@@ -205,7 +207,44 @@ class Report(ReportBase):
             self.empty = "本次查询没有公开开平仓记录"
         timestamp = "0000-00-00 00:00:00" + (".000" if kind == "fills" else "")
         self.add_table(heads, widths, timestamp)
+        if kind == "activity":
+            self.stats_heads = ["合约", "方向", "币种", "平仓笔数", "盈利笔数", "亏损笔数", "持平笔数",
+                                "盈亏缺失", "样本胜率", "已实现盈亏"]
+            self.analysis = DataTable(self.stats_heads, [154, 74, 85, 87, 88, 86, 86, 110, 103, 140], False)
+            self.analysis.setHorizontalHeaderLabels(self.stats_heads)
+            self.analysis.setEmptyHint("没有符合筛选条件的平仓记录")
+            self.analysis.setEditTriggers(DataTable.NoEditTriggers)
+            self.analysis.setSelectionBehavior(DataTable.SelectRows)
+            self.analysis.verticalHeader().hide()
+            self.analysis.verticalHeader().setDefaultSectionSize(39)
+            self.analysis.horizontalHeader().setFixedHeight(35)
+            self.analysis.setShowGrid(False)
+            self.analysis.setAlternatingRowColors(True)
+            self.analysis.cellDoubleClicked.connect(self._inspect_contract)
+            body.addWidget(self.analysis, 1)
         self.reset()
+
+    def _inspect_contract(self, index, column):
+        if 0 <= index < len(self.stats) and self.stats[index].instrument:
+            self.search.setText(self.stats[index].instrument)
+            self.detail.setChecked(False)
+
+    def _show_stats(self, rows):
+        self.stats = close_stats(rows)
+        self.export.setEnabled(bool(self.stats))
+        self.analysis.setRowCount(len(self.stats))
+        for i, r in enumerate(self.stats):
+            rate = "—" if r.win_rate is None else f"{r.win_rate:.1%}"
+            cells = (r.instrument or "未公开", r.side, r.currency or "—", r.count, r.wins, r.losses,
+                     r.flat, r.missing, rate, fmt(r.total))
+            for c, value in enumerate(cells):
+                item = QTableWidgetItem(str(value))
+                if c == 9 and r.total:
+                    item.setForeground(QColor(CURRENT["POS" if r.total > 0 else "NEG"]))
+                self.analysis.setItem(i, c, item)
+        i18n.set_text(self.hint, "胜率只统计已知盈亏，持平计入分母。双击合约查看播报。")
+        if i18n.get_language() == "en":
+            i18n.apply_widget(self)
 
     def _style_toggle(self, checked):
         self.detail.setProperty("role", "accent" if checked else "secondary")
@@ -216,21 +255,19 @@ class Report(ReportBase):
         row = self.visible_rows[index] if 0 <= index < len(self.visible_rows) else None
         points = self.history.points(row) if row else ()
         show = self.detail.isChecked()
+        self.window_report = pnl_window(points, row.currency) if row else None
+        self.share.setVisible(show)
+        self.share.setEnabled(self.window_report is not None)
         self.chart.setVisible(show and bool(points))
         self.chart.unit = row.currency if row else ""
         self.chart.set_data([(ts, float(value)) for ts, value in points])
         if not show:
             i18n.set_text(self.hint, "按带单员查看本次刷新期间的累计盈亏变化。")
-        elif len(points) < 2:
+        elif self.window_report is None:
             i18n.set_text(self.hint, "至少需要两次有效刷新。可开启每 15 秒刷新。")
         else:
-            high = points[0][1]
-            drop = 0
-            for _, value in points:
-                high = max(high, value)
-                drop = max(drop, high - value)
-            change = money(points[-1][1] - points[0][1], row.currency)
-            decline = money(drop, row.currency)
+            change = money(self.window_report.points[-1][1], row.currency)
+            decline = money(self.window_report.decline, row.currency)
             self.hint.setText(f"{i18n.translate('区间变化')}  {change}   ·   "
                               f"{i18n.translate('最大回落')}  {decline}")
 
@@ -241,6 +278,10 @@ class Report(ReportBase):
             heads = ["序号", "币种", "累计盈亏", "今日盈亏", "浮动盈亏", "保证金", "总额度", "开始跟单时间"]
             records = ((i, r.currency, r.total, r.today, r.unrealized, r.margin, r.allocation,
                         local_time(r.since)) for i, r in enumerate(rows, 1))
+        elif self.kind == "activity" and self.detail.isChecked():
+            heads = self.stats_heads
+            records = ((r.instrument, t(r.side), r.currency, r.count, r.wins, r.losses, r.flat, r.missing,
+                        None if r.win_rate is None else f"{r.win_rate:.1%}", r.total) for r in self.stats)
         elif self.kind == "activity":
             heads = ["操作时间", "操作", "合约", "方向", "均价", "杠杆", "已实现盈亏", "币种"]
             records = ((local_time(r.time, True), t("开仓" if r.key[0] == "open" else "平仓"),
@@ -267,7 +308,7 @@ class Report(ReportBase):
         match = self.search.text().strip().casefold()
         if self.kind == "fills" and match.startswith("#"):
             rows = [r for r in self.rows if r.order and r.order.casefold() == match[1:]]
-        elif self.kind == "fills" and match.endswith("-swap"):
+        elif self.kind in ("activity", "fills") and match.endswith("-swap"):
             rows = [r for r in self.rows if r.instrument.casefold() == match]
         else:
             rows = [r for r in self.rows if match in (
@@ -287,6 +328,15 @@ class Report(ReportBase):
             if grouped:
                 rows = [g.fill for g in self.groups]
         if self.kind == "activity":
+            analysis = self.detail.isChecked()
+            self.grid.setVisible(not analysis)
+            self.analysis.setVisible(analysis)
+            if analysis:
+                self.grid.setRowCount(0)
+                self._show_stats(rows)
+                return
+            self.analysis.setRowCount(0)
+            self.stats = []
             i18n.set_text(self.hint, "公开播报不代表账户实际成交。")
         if self.metrics:
             selected = self.trader.currentData()

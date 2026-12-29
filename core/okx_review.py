@@ -9,6 +9,61 @@ import time
 from core.okx_activity import Fill
 
 
+@dataclass(frozen=True)
+class PnlWindow:
+    points: tuple
+    currency: str
+    decline: Decimal
+
+
+def pnl_window(points, currency):
+    """Only differences leave the account view. Allocation is not an equity baseline."""
+    if len(points) < 2 or not currency or points[-1][0] <= points[0][0]:
+        return None
+    start = high = points[0][1]
+    drop = Decimal(0)
+    relative = []
+    for stamp, value in points:
+        high = max(high, value)
+        drop = max(drop, high - value)
+        relative.append((stamp, value - start))
+    return PnlWindow(tuple(relative), currency, drop)
+
+
+@dataclass(frozen=True)
+class CloseStats:
+    instrument: str
+    side: str
+    currency: str
+    count: int
+    wins: int
+    losses: int
+    flat: int
+    missing: int
+    total: Decimal | None
+
+    @property
+    def win_rate(self):
+        known = self.count - self.missing
+        return self.wins / known if known else None
+
+
+def close_stats(events):
+    groups = {}
+    for event in events:
+        if event.key[0] == "closed":
+            key = (event.instrument, event.side, event.currency)
+            groups.setdefault(key, []).append(event.pnl)
+    results = []
+    for key, values in groups.items():
+        known = [x for x in values if x is not None]
+        missing = len(values) - len(known)
+        results.append(CloseStats(*key, len(values), sum(x > 0 for x in known),
+                                  sum(x < 0 for x in known), known.count(0), missing,
+                                  sum(known) if key[2] and not missing else None))
+    return sorted(results, key=lambda r: (-r.count, r.instrument, r.side, r.currency))
+
+
 class PnlHistory:
     """Keep observations only while the same current copy relationship exists."""
 

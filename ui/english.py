@@ -1,6 +1,14 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "分享盈亏": "Share P&L", "平仓分析": "Close analysis",
+    "图片含区间变化金额和时间，不含昵称或带单员代码。":
+        "Includes amounts and dates. Omits names and trader codes.",
+    "亏损笔数": "Losses", "持平笔数": "Flat",
+    "盈亏缺失": "Missing P&L", "样本胜率": "Win rate",
+    "没有符合筛选条件的平仓记录": "No matching closed positions",
+    "胜率只统计已知盈亏，持平计入分母。双击合约查看播报。":
+        "Win rate includes flat closes and excludes missing P&L. Double-click a contract to see events.",
     "仓位对照": "Compare positions", "仅看单方可见": "One side only", "公开张数": "Lead contracts",
     "账户张数": "My contracts", "可见范围": "Observed on", "双方可见": "Both",
     "仅公开可见": "Lead only", "仅账户可见": "Account only", "没有可对照的仓位": "No positions to compare",

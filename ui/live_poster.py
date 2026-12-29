@@ -1,4 +1,4 @@
-"""Local preview and explicit PNG export. The painter sees percentages only."""
+"""Local preview and explicit PNG export for identity-free session reports."""
 from datetime import datetime
 from pathlib import Path
 
@@ -11,6 +11,22 @@ from ui.poster_common import _qr, _text
 
 
 def render_live(report, en=False, *, example=False):
+    return _render(report, en, example, None)
+
+
+def render_okx(report, mode, en=False):
+    if mode not in ("demo", "live"):
+        raise ValueError("Unknown OKX environment")
+    return _render(report, en, False, mode)
+
+
+def _amount(value, signed=False):
+    if value and (abs(value) * 10000 < 1 or abs(value) >= 1000000):
+        return format(value, "+.3E" if signed else ".3E")
+    return format(value, "+.4f" if signed else ".4f").rstrip("0").rstrip(".")
+
+
+def _render(report, en, example, mode):
     points = report.points
     start, end = points[0][0], points[-1][0]
     gain = points[-1][1]
@@ -38,33 +54,47 @@ def render_live(report, en=False, *, example=False):
         p.setPen(QPen(QColor(gold), 5))
         p.drawPath(logo)
         label(124, 73, "CopyDesk", 38, bold=True)
-        label(355, 70, "BINANCE   /   LIVE COPY" if en else "币安   /   实盘跟单", 23, gold, True)
+        if mode:
+            brand = ("OKX   /   LIVE COPY" if en else "OKX   /   实盘跟单") if mode == "live" else (
+                "OKX   /   DEMO COPY" if en else "OKX   /   模拟环境")
+        else:
+            brand = "BINANCE   /   LIVE COPY" if en else "币安   /   实盘跟单"
+        label(355, 70, brand, 23, gold, True)
         if example:
             p.setPen(Qt.NoPen)
             p.setBrush(QColor("#473c2c"))
             p.drawRoundedRect(QRectF(938, 31, 210, 55), 13, 13)
             label(958 if en else 992, 67, "SAMPLE DATA" if en else "示例数据", 24, gold, True)
         p.fillRect(54, 110, 1092, 1, QColor("#3b3e44"))
-        label(54, 166, "Equity change" if en else "区间净值变化", 25, muted)
-        label(48, 264, f"{gain:+.2%}", 95, accent, True, 581)
-        for x, cn, eng, value in ((658, "最大回撤", "Max drawdown", f"{report.drawdown:.2%}"),
-                                  (925, "区间最高涨幅", "Peak gain", f"{report.peak:+.2%}")):
+        if mode:
+            title = ("P&L change" if en else "区间盈亏变化") + " · " + report.currency
+            amount = _amount(gain, True)
+            stats = ((658, "最大回落", "Largest decline", _amount(report.decline)),
+                     (925, "采样次数", "Samples", str(len(points))))
+        else:
+            title = "Equity change" if en else "区间净值变化"
+            amount = f"{gain:+.2%}"
+            stats = ((658, "最大回撤", "Max drawdown", f"{report.drawdown:.2%}"),
+                     (925, "区间最高涨幅", "Peak gain", f"{report.peak:+.2%}"))
+        label(54, 166, title, 25, muted)
+        label(48, 264, amount, min(95, 900 // len(amount)), accent, True, 581)
+        for x, cn, eng, value in stats:
             label(x, 182, eng if en else cn, 22, muted)
-            label(x, 252, value, 41, text, True, 222)
+            label(x, 252, value, min(41, 335 // len(value)), text, True, 222)
 
         lo = min(v for _, v in points)
-        hi = report.peak
+        hi = max(v for _, v in points)
         if lo == hi:
-            lo, hi = -.01, .01
+            lo, hi = (-1, 1) if mode else (-.01, .01)
         for i in range(4):
             level = hi - (hi-lo)*i/3
             y = 324 + 67*i
             p.fillRect(55, y, 875, 1, QColor("#33373d"))
-            label(944, y+7, f"{level:.2%}", 18, muted, width=193)
+            label(944, y+7, _amount(level) if mode else f"{level:.2%}", 18, muted, width=193)
         path = QPainterPath()
         for idx, (ts, value) in enumerate(points):
             x = 55 + (ts-start)/(end-start)*875
-            y = 324 + (hi-value)/(hi-lo)*201
+            y = 324 + float((hi-value)/(hi-lo))*201
             (path.lineTo if idx else path.moveTo)(x, y)
         area = QPainterPath(path)
         area.lineTo(930, 552)
@@ -82,11 +112,16 @@ def render_live(report, en=False, *, example=False):
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(accent))
         p.drawEllipse(path.currentPosition(), 7, 7)
-        interval = "   —   ".join(datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M")
+        clock = "%Y-%m-%d %H:%M:%S" if mode else "%Y-%m-%d %H:%M"
+        interval = "   —   ".join(datetime.fromtimestamp(t).strftime(clock)
                                   for t in (start, end))
         label(54, 596, interval, 22, text, True)
-        label(54, 642, ("Includes open P&L and account transfers." if en else
-                        "净值含浮动盈亏，出入金也会影响曲线。"), 20, muted)
+        if mode:
+            note = ("One trader · Change in cumulative copy P&L since first sample." if en else
+                    "单一带单员 · 以首个采样点为基准，显示累计跟单盈亏的变化。")
+        else:
+            note = "Includes open P&L and account transfers." if en else "净值含浮动盈亏，出入金也会影响曲线。"
+        label(54, 642, note, 20, muted)
         label(54, 682, "github.com/KingCCawa/CopyDesk", 19, gold)
         _qr(p, 998, 550)
     return image
@@ -105,14 +140,28 @@ def show_live_poster(parent, report, en):
         layout.addWidget(close)
         dialog.exec()
         return
-    image = render_live(report, en)
+    message = ("Current live session only. Dates and percentages are visible."
+               if en else "仅本次实盘跟单。图片保留时间与百分比，分享前请核对。")
+    _preview(dialog, render_live(report, en), en, message, "CopyDesk-Live.png")
+
+
+def show_okx_poster(parent, report, mode, en):
+    dialog = QDialog(parent)
+    dialog.setWindowTitle("OKX · Share copy P&L" if en else "OKX · 分享跟单盈亏")
+    QVBoxLayout(dialog)
+    message = ("The image shows amounts, currency, environment and times. Check before sharing."
+               if en else "图片含盈亏变化金额、币种、环境和时间，不含昵称和账户标识。分享前请核对。")
+    _preview(dialog, render_okx(report, mode, en), en, message, f"CopyDesk-OKX-{mode}.png")
+
+
+def _preview(dialog, image, en, caption, filename):
+    parent, layout, title = dialog.parentWidget(), dialog.layout(), dialog.windowTitle()
     preview = QLabel()
     width = min(840, int(parent.screen().availableGeometry().height() * 1.1),
                 int(parent.screen().availableGeometry().width() * .85))
     preview.setPixmap(QPixmap.fromImage(image).scaledToWidth(width, Qt.SmoothTransformation))
     layout.addWidget(preview)
-    message = QLabel("Current live session only. Dates and percentages are visible."
-                     if en else "仅本次实盘跟单。图片保留时间与百分比，分享前请核对。")
+    message = QLabel(caption)
     message.setWordWrap(True)
     layout.addWidget(message)
     row = QHBoxLayout()
@@ -129,7 +178,7 @@ def show_live_poster(parent, report, en):
         message.setText("Image copied" if en else "图片已复制")
 
     def save_image():
-        path, _ = QFileDialog.getSaveFileName(dialog, save.text(), "CopyDesk-Live.png", "PNG (*.png)")
+        path, _ = QFileDialog.getSaveFileName(dialog, save.text(), filename, "PNG (*.png)")
         if not path:
             return
         if not path.lower().endswith(".png"):
