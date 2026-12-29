@@ -2,15 +2,18 @@
 import itertools
 import os
 
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QDialog, QFormLayout, QHBoxLayout, QLineEdit,
-                               QPushButton, QStackedWidget, QVBoxLayout, QWidget)
+                               QPushButton, QStackedWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 import i18n
 from core import desktop
 from core.notification_store import read_settings, save_settings
 from core.notifications import ACTIONS, Notifications
 from network.notifications import CHANNELS, TOPICS, Settings, validate
+from theme_qss import CURRENT
 from ui.segments import Segments
+from ui.table import DataTable
 from ui.widgets import CheckBox, ComboBox, card, label
 
 
@@ -24,6 +27,70 @@ _RESULTS = {
     "expired": ("消息已过期，已跳过。", "Message expired and was skipped."),
     "pending": ("正在发送测试消息…", "Sending test…"),
 }
+
+
+class DeliveryHistory(QDialog):
+    """The parent keeps receiving events while this sheet is open."""
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.prefs = parent
+        t = parent.t
+        self.setWindowTitle(t("发送记录", "Delivery history"))
+        self.resize(680, 424)
+        self.kinds = dict(zip(TOPICS, (t("带单员操作", "Lead activity"), t("账户操作", "Account activity"),
+                                      t("风控提醒", "Risk alerts"), t("跟单状态", "Copy status"))))
+        self.kinds["test"] = t("测试消息", "Test message")
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 16, 18, 16)
+        row = QHBoxLayout()
+        self.channel = ComboBox()
+        self.channel.addItem(t("所有渠道", "All channels"), "")
+        for key, name in parent.names.items():
+            self.channel.addItem(name, key)
+        self.errors = CheckBox(t("仅看异常", "Issues only"))
+        row.addWidget(self.channel)
+        row.addWidget(self.errors)
+        row.addStretch()
+        self.summary = label("", "caption")
+        row.addWidget(self.summary)
+        root.addLayout(row)
+        columns = [t("本机时间", "Local time"), t("渠道", "Channel"), t("平台", "Platform"),
+                   t("类型", "Event"), t("发送结果", "Result")]
+        grid = self.grid = DataTable(columns, [124, 80, 76, 115, 240], True)
+        grid.setHorizontalHeaderLabels(columns)
+        grid.verticalHeader().hide()
+        grid.verticalHeader().setDefaultSectionSize(36)
+        grid.horizontalHeader().setFixedHeight(35)
+        grid.setSelectionBehavior(DataTable.SelectRows)
+        grid.setEditTriggers(DataTable.NoEditTriggers)
+        grid.setShowGrid(False)
+        grid.setWordWrap(False)
+        root.addWidget(grid)
+        root.addWidget(parent.note(t("仅保留本次运行最近 50 条结果。服务受理后，请以实际收件为准。",
+                                     "Last 50 results this session. Service acceptance does not confirm delivery.")))
+        self.channel.currentIndexChanged.connect(self.refresh)
+        self.errors.toggled.connect(self.refresh)
+
+    def refresh(self):
+        t = self.prefs.t
+        selected = self.channel.currentData()
+        rows = [r for r in self.prefs.service.history if not selected or r[1] == selected]
+        issues = [r for r in rows if r[-1] != "accepted"]
+        self.summary.setText(t(f"{len(rows)} 条 · {len(issues)} 条异常",
+                               f"{len(rows)} results · {len(issues)} issues"))
+        if self.errors.isChecked():
+            rows = issues
+        self.grid.setEmptyHint("没有符合条件的发送记录")
+        self.grid.setRowCount(len(rows))
+        for n, (stamp, ch, platform, topic, result) in enumerate(rows):
+            values = (stamp, self.prefs.names[ch], platform or "—", self.kinds[topic],
+                      t("已受理", "Accepted") if result == "accepted" else t(*_RESULTS[result]))
+            for c, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                item.setToolTip(value)
+                if c == 4 and result != "accepted":
+                    item.setForeground(QColor(CURRENT["WARN"]))
+                self.grid.setItem(n, c, item)
 
 
 class NotificationDialog(QDialog):
@@ -43,7 +110,13 @@ class NotificationDialog(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(22, 20, 22, 20)
         root.setSpacing(12)
-        root.addWidget(label(t("按渠道设置提醒", "Choose alerts by channel"), "h2"))
+        self.history = None
+        heading = QHBoxLayout()
+        heading.addWidget(label(t("按渠道设置提醒", "Choose alerts by channel"), "h2"), 1)
+        recent = QPushButton(t("发送记录", "Delivery history"))
+        recent.clicked.connect(self.show_history)
+        heading.addWidget(recent)
+        root.addLayout(heading)
         root.addWidget(self.note(t("各渠道独立选择提醒。消息含合约与操作，不含账户金额。",
                                    "Choose events separately for each channel. Alerts omit account amounts.")))
         names = ("QQ", t("微信", "WeChat"), t("钉钉", "DingTalk"), t("企业微信", "WeCom"), t("邮箱", "Email"))
@@ -207,7 +280,15 @@ class NotificationDialog(QDialog):
         status = self.results.get(ch, self.service.last.get(ch))
         self.result.setText(self.t(*_RESULTS[status]) if status else "")
 
+    def show_history(self):
+        if self.history is None:
+            self.history = DeliveryHistory(self)
+        self.history.refresh()
+        self.history.open()
+
     def receive(self, receipt):
+        if self.history is not None and self.history.isVisible():
+            self.history.refresh()
         ch = receipt.channel
         if receipt.test_id:
             if self.pending.get(ch) != receipt.test_id:
@@ -286,7 +367,7 @@ class NotificationsMixin:
             dialog.deleteLater()
 
     def _receive_notification(self, receipt):
-        if receipt.generation != self.notifications.generation:
+        if not self.notifications.remember(receipt):
             return
         if not receipt.test_id:
             previous = self.notifications.last.get(receipt.channel)

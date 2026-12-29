@@ -300,6 +300,17 @@ QHeaderView::section {
 QHeaderView::section:first { border-top-left-radius: 7px; }
 QHeaderView::section:last { border-top-right-radius: 7px; }
 QTableCornerButton::section { background-color: $BG; border: none; }
+QFrame#tableFind { background-color: $PANEL; border: 1px solid $BORDER; border-radius: 8px; }
+QFrame#tableFind QLineEdit { border-radius: 5px; min-height: 18px; padding: 2px 6px; }
+QFrame#tableFind QLabel { color: $MUTED; font-size: 12px; }
+QFrame#tableFind QPushButton { padding: 0; min-height: 25px; min-width: 25px; border: none;
+    border-radius: 5px; background-color: transparent; font-size: 16px; }
+QFrame#tableFind QPushButton:hover { background-color: $HOVER; }
+QMenu { background-color: $PANEL; color: $TEXT; border: 1px solid $BORDER; padding: 5px; }
+QMenu::item { padding: 7px 16px; border-radius: 5px; }
+QMenu::item:selected { background-color: $SEL_BG; color: $INK; }
+QMenu::item:disabled { color: $FAINT; }
+QMenu::separator { height: 1px; background-color: $BORDER; margin: 4px; }
 
 /* ---------- 文本区 ---------- */
 QTextEdit, QPlainTextEdit {

@@ -40,10 +40,19 @@ def destinations(app):
         market = "OKX" if is_okx else i18n.translate("币安")
         if is_okx:
             tabs = app.okx_page.pages
+            aliases = {
+                app.okx_page.current: "仓位 持仓 positions holdings",
+                app.okx_page.history: "平仓 退出 closed exits",
+                app.okx_page.pnl: "盈亏曲线 趋势 pnl trend csv export",
+                app.okx_page.feed: "交易员 信号 signals activity",
+                app.okx_page.fills: "订单 成交分组 fills group orders csv export",
+                tabs.widget(2): "账户 api key 接入 setup",
+            }
             for index in range(tabs.count()):
                 text, words = page(tabs, index)
                 glyph = app.okx_page.navigation.items[index].symbol
-                yield market, text, glyph, words, partial(okx, index)
+                extra = aliases.get(tabs.widget(index), "")
+                yield market, text, glyph, f"{words} {extra}", partial(okx, index)
             return
         for index in range(app.nb.count()):
             text, words = page(app.nb, index)
@@ -56,7 +65,7 @@ def destinations(app):
                     name, keys = page(tabs, child)
                     extra = {(6, 0): "API key 选择带单员 trader", (6, 3): "语言 language 后台任务 background tasks",
                              (0, app.workspace.account): "跟单状态 同步 运行检查 copy status diagnostics",
-                             (0, app.workspace.paper): "零滑点 模拟跟单 交易员对比 paper copy trading zero slippage",
+                             (0, app.workspace.paper): "零滑点 模拟跟单 交易员对比 体检 海报 paper copy trading zero slippage insights poster",
                              (0, 2): "账户对账 reconciliation"}.get((index, child), "")
                     yield market, f"{text}  /  {name}", glyph, f"{words} {keys} {extra}", partial(binance, index, tabs, child)
             elif index == 2:
@@ -71,6 +80,14 @@ def destinations(app):
     on_okx = app.okx_button.isChecked()
     yield from market_pages(on_okx)
     yield from market_pages(not on_okx)
+    if not app.pnl_tabs.isTabVisible(app.workspace.paper):
+        yield ("CopyDesk", i18n.translate("后台模拟跟单"), "equity",
+               "模拟跟单 后台模拟 交易员对比 体检 海报 background paper copy insights poster",
+               app.workspace.background.show_session)
+    yield ("CopyDesk", i18n.translate("消息通知"), "pulse",
+           "消息通知 机器人 推送 微信 企业微信 钉钉 邮箱 邮件 qq wechat wecom dingtalk pushplus "
+           "smtp mail email alerts webhook bot notifications",
+           app._open_notifications)
     yield "CopyDesk", i18n.translate("离线使用指南"), "orders", "help F1 帮助 指南 offline guide", app._show_guide
 
 

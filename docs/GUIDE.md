@@ -61,6 +61,10 @@ If CopyDesk helps you, you can [star the project on GitHub](https://github.com/K
 
 Click the magnifying glass in the title bar or press **Ctrl+K** (**⌘K** on macOS). Try “copy quality”, “leverage” or “OKX”. Use **↑ / ↓** to select a result and **Enter** to open it. Navigation only opens pages or focuses settings. It never places orders.
 
+**Current source build** · Search for “QQ”, “SMTP”, “OKX fills” or “background paper copy” to jump directly to the relevant settings or workspace.
+
+Click a table and press **Ctrl+F** (**⌘F** on macOS). Enter words such as `BTC Long` to match multiple fields on a row. **Enter** and **Shift+Enter** move between matches. **Esc** closes search. Searching does not filter rows or change exports. Right-click to copy a cell, copy the row with or without headers, or reset column widths. **Ctrl+Shift+C** (**⌘⇧C** on macOS) copies the current row in visible column order. Check for private details before sharing.
+
 Click **EN** in the top bar to switch CopyDesk to English, or choose **运行配置 → 偏好设置 → 界面语言 → English**. Click **ZH** to switch back. Your choice is saved immediately. Some diagnostics and exchange messages may stay in their original language. Screenshots use offline examples.
 
 Click the sun or moon in the title bar to switch between the [light](adjust-light-en.png) and [dark](binance-setup-en.png) themes. The logo switches with the theme. The [light icon](../desktop/icon-light.svg) has a white background.
@@ -259,6 +263,8 @@ All destinations are off by default. Open **Settings → General → Configure n
 1. Choose a channel and select events. **Current source builds** support separate choices per channel. For example, choose lead activity for WeChat, **Risk only** for DingTalk and **All** for email. A count of 1/4 means one of four event types is selected. The v1.1.0 installers use shared filters. Upgrading preserves that selection for each channel.
 2. Enter the details for a channel. **Send test now** immediately sends a generic message to that destination, even while disabled. No exchange key is required. Check actual delivery after the service accepts it.
 3. Enable the channel, review the destination list and choose **Save and apply**. Repeat for other channels. To stop alerts, uncheck the channel and save.
+
+In the current source build, **Delivery history** shows up to 50 results in memory, including test messages. Filter by channel or choose **Issues only**. A service can accept a request before actual delivery. History omits message bodies, recipients and credentials and clears on exit.
 
 | Channel | Setup |
 | --- | --- |

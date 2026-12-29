@@ -1,5 +1,6 @@
 """Small, bounded, outbound-only notification workers, isolated from order execution."""
-from dataclasses import dataclass
+from collections import deque
+from dataclasses import dataclass, replace
 import queue
 import re
 import smtplib
@@ -66,6 +67,8 @@ class Receipt:
     result: str
     generation: int
     test_id: int = 0
+    platform: str = ""
+    topic: str = "test"
 
 
 class Notifications:
@@ -79,6 +82,15 @@ class Notifications:
         self.closed = False
         self.queues = {}
         self.last = {}
+        self.history = deque(maxlen=50)
+
+    def remember(self, receipt):
+        """Called on the UI thread. Retain only delivery metadata for this session."""
+        if self.closed or receipt.generation != self.generation:
+            return False
+        self.history.appendleft((time.strftime("%m-%d %H:%M:%S"), receipt.channel,
+                                 receipt.platform, receipt.topic, receipt.result))
+        return True
 
     def configure(self, settings):
         self.generation += 1
@@ -111,31 +123,32 @@ class Notifications:
         text = message(platform, mode, topic, entries, english)
         if text:
             for channel in targets:
-                self._queue(channel, cfg, text, 0)
+                self._queue(channel, cfg, text, 0, platform, topic)
 
     def test(self, channel, draft, request_id, english=False):
         self._queue(channel, draft, "CopyDesk · " + LABELS["test"][int(english)], request_id)
 
-    def _queue(self, channel, cfg, text, test_id):
+    def _queue(self, channel, cfg, text, test_id, platform="", topic="test"):
         if self.closed or channel not in CHANNELS:
             return
+        receipt = Receipt(channel, "accepted", self.generation, test_id, platform, topic)
         try:
             if channel not in self.queues:
                 inbox = queue.Queue(maxsize=32)
                 Thread(target=self._worker, name="notify-"+channel,
                        args=(channel, inbox), daemon=True).start()
                 self.queues[channel] = inbox
-            self.queues[channel].put_nowait((self.generation, self.clock(), cfg, text, test_id))
+            self.queues[channel].put_nowait((receipt, self.clock(), cfg, text))
         except (queue.Full, RuntimeError):
-            self.publish(Receipt(channel, "busy", self.generation, test_id))
+            self.publish(replace(receipt, result="busy"))
 
     def _worker(self, channel, inbox):
         while True:
             job = inbox.get()
             if job is None or self.closed:
                 return
-            generation, created, cfg, text, test_id = job
-            if generation != self.generation:
+            receipt, created, cfg, text = job
+            if receipt.generation != self.generation:
                 del job, cfg, text
                 continue
             result = "accepted"
@@ -151,6 +164,6 @@ class Notifications:
                 except Exception:
                     # Transport exceptions can contain webhook tokens or credentials.
                     result = "failed"
-            if generation == self.generation and not self.closed:
-                self.publish(Receipt(channel, result, generation, test_id))
+            if receipt.generation == self.generation and not self.closed:
+                self.publish(replace(receipt, result=result))
             del job, cfg, text

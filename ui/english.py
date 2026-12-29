@@ -1,6 +1,11 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "连同表头复制": "Copy row with headers",
+    "没有符合条件的发送记录": "No matching delivery records",
+    "查找当前表格": "Find in table", "复制单元格": "Copy cell", "复制可见行": "Copy visible row",
+    "恢复默认列宽": "Reset column widths", "上一个匹配项": "Previous match",
+    "下一个匹配项": "Next match", "关闭查找": "Close find",
     "通知": "Alerts", "消息通知": "Notifications", "配置消息通知": "Configure notifications",
     "接收带单员操作、账户操作、风控和跟单状态提醒。默认关闭。":
         "Receive lead activity, account activity, risk and copy status alerts. Off by default.",
