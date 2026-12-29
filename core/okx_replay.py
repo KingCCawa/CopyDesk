@@ -39,6 +39,7 @@ class PaperWatch:
     def __init__(self, code, started, capital, ticket, current, history):
         self.code = code
         self.started = started
+        self.accept_from = started
         self.balance = self.capital = Decimal(capital)
         self.ticket = Decimal(ticket)
         if not 0 < self.ticket <= self.capital:
@@ -111,9 +112,14 @@ class PaperWatch:
         floating = self.unrealized
         return self.balance + floating if floating is not None else None
 
-    def update(self, code, current, history, *, now=None):
+    def update(self, code, current, history, *, now=None, resume=False):
         if code != self.code:
             return
+        stamp = time.time_ns() // 1000000 if now is None else now
+        if resume:
+            # Keep prior reservations, but never retroactively copy entries opened while away.
+            self.accept_from = max(self.accept_from, stamp)
+            self.baseline = {str(r.ref) for r in (*current, *history)}
         # Never backfill an entry from an exit. Late reports cannot change a past decision.
         exits = {str(r.ref): r for r in history}
         self.missing = self.active.difference(str(r.ref) for r in current)
@@ -128,7 +134,7 @@ class PaperWatch:
         for r in current:
             key = str(r.ref)
             if (key not in self.baseline and key not in self.legs and key not in exits
-                    and millis(r.open_time) >= self.started):
+                    and millis(r.open_time) >= self.accept_from):
                 events.append((millis(r.open_time), 1, key, r))
         for _, opening, key, r in sorted(events, key=lambda e: e[:3]):
             if opening:
@@ -160,7 +166,7 @@ class PaperWatch:
                 entry = self.legs[key].record
                 if (r.instrument, r.side) == (entry.instrument, entry.side):
                     self.marks[key] = r.price
-        self._sample(time.time_ns() // 1000000 if now is None else now)
+        self._sample(stamp)
 
 
 @dataclass(frozen=True)

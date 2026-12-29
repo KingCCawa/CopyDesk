@@ -364,7 +364,10 @@ class OkxPage(QWidget):
         self._invalidate()
 
     def _new_code(self, *_):
-        self.clear_watch()
+        if self.watch:
+            self.watch_timer.stop()
+            self.watch.interrupt()
+            i18n.set_text(self.watch_button, "模拟跟单已暂停")
         self.public_snapshot = None
         self.history_rows = ()
         self.feed.reset()
@@ -381,7 +384,8 @@ class OkxPage(QWidget):
         for field in self.metrics:
             field.setText("—")
         i18n.set_text(self.summary, "请选择带单员并核对账户" if self.pages.currentIndex() == 2 else "等待查询")
-        i18n.set_text(self.status, "尚未更改交易所跟单关系")
+        i18n.set_text(self.status, "模拟记录已保留。重新查询原带单员即可恢复。" if self.watch
+                      else "尚未更改交易所跟单关系")
 
     def _select(self, index):
         code = self.ranks.itemData(index)
@@ -409,7 +413,7 @@ class OkxPage(QWidget):
         i18n.set_text(self.watch_button, "持续模拟跟单")
 
     def _watch_tick(self):
-        if not self.watch:
+        if not self.watch or not self.watch_timer.isActive():
             return
         i18n.set_text(self.watch_button, "查看模拟跟单")
         if (self.pages.currentIndex() in (0, 1, 4) and not self.timer.isActive()
@@ -738,8 +742,13 @@ class OkxPage(QWidget):
             code, current, history, stats = data
             self.public_snapshot = code, datetime.now(), tuple(current)
             self.history_rows = tuple(history)
-            if self.watch and not self.is_account_page():
-                self.watch.update(code, current, history)
+            if self.watch and self.watch.code == code and not self.is_account_page():
+                resume = not self.watch_timer.isActive()
+                self.watch.update(code, current, history, resume=resume)
+                if resume:
+                    self.watch_timer.start()
+                    i18n.set_text(self.watch_button, "查看模拟跟单")
+                    i18n.set_text(self.status, "模拟跟单已恢复，暂停期间的新仓已跳过。")
             if self.watch_dialog:
                 self.watch_dialog.render()
             display(self.current, current)

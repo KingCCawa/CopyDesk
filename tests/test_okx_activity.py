@@ -178,6 +178,34 @@ class ReportWindow(unittest.TestCase):
         for token in self.page.tokens:
             token.setText("example")
 
+    def test_watch_retained_on_edit_and_resumes_only_for_original_trader(self):
+        from dataclasses import replace
+        from core.okx_replay import PaperWatch
+        page = self.page
+        code, other = "AAAA000000000001", "BBBB000000000002"
+        page.pages.setCurrentWidget(page.feed)
+        page.code.setText(code)
+        page.watch = watch = PaperWatch(code, 100, 100, 100, [], [])
+        page.watch_timer.start()
+        row = position(dict(subPosId="1", instId="ETH-USDT-SWAP", posSide="long",
+                            openTime="110", openAvgPx="100", markPx="110"), {})
+        watch.update(code, [row], [], now=120)
+        page.code.clear()
+        self.assertFalse(page.watch_timer.isActive())
+        self.assertIsNone(watch.equity)
+        page.code.setText(other)
+        exit_row = replace(row, price=Decimal(125), timestamp="180")
+        page._finish("snapshot", (other, [], [exit_row], {}), "")
+        self.assertIs(page.watch, watch)
+        self.assertFalse(page.watch_timer.isActive())
+        self.assertEqual(watch.available, 0)
+        page.code.setText(code)
+        page._finish("snapshot", (code, [replace(row, ref="2")], [exit_row], {}), "")
+        self.assertTrue(page.watch_timer.isActive())
+        self.assertEqual((watch.balance, set(watch.legs)), (125, {"1"}))
+        watch.update(code, [replace(row, ref="3", open_time="190")], [])
+        self.assertFalse(watch.active)
+
     def test_account_books_and_exact_fill_lookup(self):
         page = self.page
         base = dict(instType="SWAP", instId="ETH-USDT-SWAP", posSide="net", posId="1",
