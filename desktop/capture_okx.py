@@ -103,7 +103,10 @@ def sample_reports(page):
             ("SOL", "4200011", "long", "sell", "3", "0", "189.4", "limit", "10:18:12"),
             ("BTC", "4200010", "long", "sell", "2", "0", "98200", "limit", "10:15:16"),
         ]]
-    page._finish("pending", pending(client), "")
+    with patch("ui.okx_account.datetime") as clock:
+        clock.now.return_value = datetime.fromtimestamp(timestamp("10:21:00") / 1000)
+        page._finish("pending", pending(client), "")
+    page.pending.oldest.setChecked(True)
 
 
 def capture():

@@ -116,7 +116,7 @@ class ReportBase(QWidget):
 
     def add_table(self, heads, widths, timestamp="0000-00-00 00:00:00"):
         kind = self.kind
-        date_col = {"pnl": 7, "holdings": 10, "pending": 10}.get(kind, 0)
+        date_col = {"pnl": 7, "holdings": 10, "pending": 12}.get(kind, 0)
         grid = self.grid = DataTable(heads, widths, False, samples={date_col: timestamp})
         grid.setHorizontalHeaderLabels(heads)
         if self.kind == "fills":

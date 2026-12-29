@@ -1,6 +1,12 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "成交进度": "Filled %", "成交进度 %": "Filled %", "全部时长": "All ages",
+    "至少 5 分钟": "5 min or more", "至少 30 分钟": "30 min or more",
+    "至少 1 小时": "1 h or more", "至少 1 天": "1 day or more",
+    "时长未知": "Unknown age", "最久优先": "Oldest first",
+    "从委托创建到本次刷新，按时:分:秒显示。": "From creation to the last refresh in hh:mm:ss.",
+    "累计成交张数占委托张数的比例。": "Filled contracts as a percentage of order size.",
     "模拟跟单已暂停": "Paper watch paused",
     "模拟记录已保留。重新查询原带单员即可恢复。": "Paper records retained. Load the original trader to resume.",
     "模拟跟单已恢复，暂停期间的新仓已跳过。": "Paper watch resumed. New positions during the pause were skipped.",

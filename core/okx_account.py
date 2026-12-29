@@ -43,6 +43,15 @@ class Pending:
     def remaining(self):
         return self.size - self.filled
 
+    def age_seconds(self, snapshot_ms):
+        if not 0 < self.created <= snapshot_ms:
+            return None
+        return (snapshot_ms - self.created) // 1000
+
+    @property
+    def progress(self):
+        return self.filled * 100 / self.size
+
 
 def _swap(row, field):
     inst, key = row.get("instId"), row.get(field)

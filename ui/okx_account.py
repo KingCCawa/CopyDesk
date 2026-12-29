@@ -16,6 +16,22 @@ from ui.table import DataTable
 from ui.widgets import CheckBox, ComboBox, card, label
 
 
+def order_age(seconds):
+    if seconds is None:
+        return "—"
+    hours, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours:02}:{minutes:02}:{secs:02}"
+
+
+def order_progress(percent):
+    if 0 < percent < Decimal("0.01"):
+        return "<0.01%"
+    if Decimal("99.99") < percent < 100:
+        return ">99.99%"
+    return f"{percent:.2f}%"
+
+
 class AccountBook(ReportBase):
     open_fills = Signal(str)
     snapshot_changed = Signal(bool)
@@ -26,10 +42,10 @@ class AccountBook(ReportBase):
         if self.orders:
             choices = ("全部挂单", "买入", "卖出", "部分成交", "只减仓")
             titles = ("当前挂单", "买入", "卖出", "部分成交")
-            self.heads = ["合约", "买卖", "持仓方向", "状态", "委托价", "剩余张数", "已成交张数", "委托张数",
+            self.heads = ["合约", "买卖", "持仓方向", "状态", "挂单时长", "成交进度", "委托价", "剩余张数", "已成交张数", "委托张数",
                           "委托类型", "只减仓", "委托时间", "更新时间", "订单号"]
-            widths = [165, 68, 85, 115, 100, 106, 103, 95, 112, 108, 190, 190, 210]
-            self.right = range(4, 8)
+            widths = [165, 68, 85, 115, 110, 110, 100, 106, 103, 95, 112, 108, 190, 190, 210]
+            self.right = range(4, 10)
             self.empty = "当前无未成交挂单"
         else:
             choices = ("全部持仓", "多", "空", "逐仓", "全仓")
@@ -45,6 +61,18 @@ class AccountBook(ReportBase):
             self.filter.addItem(choice, choice)
         self.filter.currentIndexChanged.connect(self.render)
         self.tools.addWidget(self.filter)
+        if self.orders:
+            self.age = ComboBox()
+            self.age.setMinimumWidth(152)
+            self.age.setAccessibleName("挂单时长")
+            for text, seconds in (("全部时长", 0), ("至少 5 分钟", 300), ("至少 30 分钟", 1800),
+                                  ("至少 1 小时", 3600), ("至少 1 天", 86400), ("时长未知", -1)):
+                self.age.addItem(text, seconds)
+            self.age.currentIndexChanged.connect(self.render)
+            self.tools.addWidget(self.age)
+            self.oldest = CheckBox("最久优先")
+            self.oldest.toggled.connect(self.render)
+            self.tools.addWidget(self.oldest)
         self.related = QPushButton("查看相关成交")
         self.related.clicked.connect(self._open_fills)
         self.tools.addWidget(self.related)
@@ -65,6 +93,9 @@ class AccountBook(ReportBase):
             strip.addWidget(box, 1)
             self.metrics.append(field)
         self.add_table(self.heads, widths)
+        if self.orders:
+            self.grid.horizontalHeaderItem(4).setToolTip("从委托创建到本次刷新，按时:分:秒显示。")
+            self.grid.horizontalHeaderItem(5).setToolTip("累计成交张数占委托张数的比例。")
         self.grid.setWordWrap(False)
         self.grid.setSelectionMode(self.grid.SelectionMode.SingleSelection)
         self.grid.itemSelectionChanged.connect(self._selection)
@@ -84,12 +115,17 @@ class AccountBook(ReportBase):
     def reset(self, failed=False):
         self.observed = None
         self.received_at = None
+        self.snapshot_ms = 0
+        if self.orders:
+            self.age.setCurrentIndex(0)
+            self.oldest.setChecked(False)
         self.filter.setCurrentIndex(0)
         super().reset(failed)
         self.snapshot_changed.emit(failed)
 
     def show_rows(self, rows):
         self.observed = datetime.now()
+        self.snapshot_ms = int(self.observed.timestamp() * 1000)
         self.received_at = time.monotonic()
         super().show_rows(rows)
         self.snapshot_changed.emit(False)
@@ -97,6 +133,13 @@ class AccountBook(ReportBase):
     def _matches(self, r, match, option):
         if match not in r.instrument.casefold() and not (self.orders and match in r.key.casefold()):
             return False
+        if self.orders and self.age.currentData():
+            age = r.age_seconds(self.snapshot_ms)
+            threshold = self.age.currentData()
+            if threshold == -1 and age is not None:
+                return False
+            if threshold > 0 and (age is None or age < threshold):
+                return False
         if not self.filter.currentIndex() or option == r.side:
             return True
         if self.orders:
@@ -114,9 +157,11 @@ class AccountBook(ReportBase):
     def _values(self, r, export=False):
         t = i18n.translate if export else str
         if self.orders:
-            cells = (r.instrument, t(r.side), t(r.position), t(r.state), r.price, r.remaining,
+            age = r.age_seconds(self.snapshot_ms)
+            cells = (r.instrument, t(r.side), t(r.position), t(r.state), age if export else order_age(age),
+                     r.progress if export else order_progress(r.progress), r.price, r.remaining,
                      r.filled, r.size, t(r.kind), t(r.reduce_only), local_time(r.created), local_time(r.updated))
-            return cells if export else (*cells, r.key)
+            return (*cells, local_time(self.snapshot_ms, True)) if export else (*cells, r.key)
         lev = r.leverage if export else (fmt(r.leverage) + "×" if r.leverage else "—")
         pnl = r.pnl if export else money(r.pnl, r.currency)
         cells = (r.instrument, t(r.side), t(r.mode), lev, r.size, r.entry, r.mark, pnl,
@@ -124,7 +169,10 @@ class AccountBook(ReportBase):
         return (*cells, r.currency) if export else cells
 
     def _csv(self):
-        heads = self.heads[:-1] if self.orders else [*self.heads, "币种"]
+        heads = [*self.heads, "币种"]
+        if self.orders:
+            heads = [*self.heads[:-1], "本机采样时间"]
+            heads[4:6] = ["已挂秒", "成交进度 %"]
         return csv_bytes([i18n.translate(h) for h in heads],
                          (self._values(r, True) for r in self.visible_rows))
 
@@ -136,6 +184,8 @@ class AccountBook(ReportBase):
         selected = (self.visible_rows[index].key if grid.selectedIndexes()
                     and 0 <= index < len(self.visible_rows) else None)
         rows = [r for r in self.rows if self._matches(r, match, option)]
+        if self.orders and self.oldest.isChecked():
+            rows.sort(key=lambda r: (r.age_seconds(self.snapshot_ms) is None, r.created))
         self.visible_rows = rows
         self.export.setEnabled(bool(rows))
         for field, value in zip(self.metrics, self._summary(rows)):
