@@ -5,13 +5,15 @@ from datetime import datetime
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QGridLayout, QHBoxLayout,
-                               QInputDialog, QLabel, QLineEdit, QPushButton, QTabWidget,
+                               QInputDialog, QLabel, QLineEdit, QMessageBox, QPushButton, QTabWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 import i18n
 from ui.navigation import Navigation
 from ui.table import DataTable
 from ui.okx_activity import Report, fmt
+from ui.okx_account import AccountBook, PositionComparison
+from core.okx_account import holdings, pending
 from core.okx_activity import activity, fills, relationships
 from ui.okx_plan import CopyForm, describe, limit_summary
 from ui.widgets import ComboBox, card, label, repolish, scroll_host
@@ -94,6 +96,7 @@ class OkxPage(QWidget):
         self.app = parent
         self._seen = None
         self.monitor = LeadMonitor()
+        self.public_snapshot = None
         self.busy = ""
         self._revision = 0
         self._pending = None
@@ -175,17 +178,26 @@ class OkxPage(QWidget):
         self.pnl = Report("pnl")
         self.feed = Report("activity")
         self.fills = Report("fills")
-        self.private = {3: self.pnl, 5: self.fills}
         self.pages.addTab(self.pnl, "跟单盈亏")
         self.pages.addTab(self.feed, "操作播报")
         self.pages.addTab(self.fills, "账户成交")
+        self.holdings = AccountBook("holdings")
+        self.pending = AccountBook("pending")
+        self.pages.addTab(self.holdings, "账户持仓")
+        self.pages.addTab(self.pending, "未成交挂单")
+        self.holdings.open_fills.connect(self._related_fills)
+        self.holdings.compare.clicked.connect(self._compare)
+        self.pending.open_fills.connect(self._related_fills)
+        self.readers = {"pnl": relationships, "fills": fills, "holdings": holdings, "pending": pending}
+        self.reports = {report.kind: report for report in (self.pnl, self.fills, self.holdings, self.pending)}
+        self.private = {self.pages.indexOf(r): r for r in self.reports.values()}
         for report in self.private.values():
             report.settings.clicked.connect(lambda: self.pages.setCurrentIndex(2))
             report.refresh.clicked.connect(self.refresh)
             report.auto.toggled.connect(self._account_toggle)
         self.navigation = Navigation(
-            self.pages, symbols=("positions", "trades", "settings", "equity", "pulse", "orders"),
-            sections=(("公开查询", (0, 4, 1)), ("我的账户", (3, 5, 2))))
+            self.pages, symbols=("positions", "trades", "settings", "equity", "pulse", "trades", "positions", "orders"),
+            sections=(("公开查询", (0, 4, 1)), ("我的账户", (3, 6, 7, 5, 2))))
         body.addWidget(self.navigation)
         body.addWidget(work, 1)
         self.pages.currentChanged.connect(self._tab_changed)
@@ -340,6 +352,7 @@ class OkxPage(QWidget):
         self._invalidate()
 
     def _new_code(self, *_):
+        self.public_snapshot = None
         self.feed.reset()
         self.auto.setChecked(False)
         self._invalidate()
@@ -363,6 +376,25 @@ class OkxPage(QWidget):
             self.ranks.setCurrentIndex(index)
             self.refresh()
 
+    def is_account_page(self):
+        return self.pages.currentIndex() == 2 or self.pages.currentIndex() in self.private
+
+    def _compare(self):
+        if not self.public_snapshot or not self.holdings.observed:
+            help_text = ("先在「当前带单」查询带单员仓位，再刷新账户持仓。" if not self.public_snapshot
+                         else "请先刷新账户持仓。")
+            QMessageBox.information(self, i18n.translate("仓位对照"), i18n.translate(help_text))
+            return
+        dialog = PositionComparison(self, self.public_snapshot, self.holdings, self.mode.currentText())
+        dialog.exec()
+        dialog.deleteLater()
+
+    def _related_fills(self, query):
+        self.pages.setCurrentWidget(self.fills)
+        self.fills.detail.setChecked(False)
+        self.fills.search.setText(query)
+        i18n.set_text(self.status, "仅筛选已加载的成交。按 F5 更新，未匹配不代表没有成交。")
+
     def _tab_changed(self, index):
         titles = self.pages.property("_i18n_src_tab")
         self.heading.setText(titles[index] if titles else self.pages.tabText(index))
@@ -370,13 +402,14 @@ class OkxPage(QWidget):
             i18n.apply_widget(self.heading)
         for report in self.private.values():
             report.auto.setChecked(False)
-        if index in self.private or index == 2:
+        if self.is_account_page():
             self.auto.setChecked(False)
         self.controls.setVisible(index not in self.private)
         self.market_metrics.setVisible(index in (0, 1, 4))
         self.auto.setEnabled(index in (0, 1, 4))
         if index in self.private:
-            i18n.set_text(self.summary, "当前跟单关系 · 只读" if index == 3 else "全账户永续成交 · 只读")
+            i18n.set_text(self.summary, {3: "当前跟单关系 · 只读", 5: "全账户永续成交 · 只读",
+                                         6: "全账户永续持仓 · 只读", 7: "全账户永续挂单 · 只读"}[index])
         elif index == 2:
             i18n.set_text(self.summary, "请选择带单员并核对账户")
             self.localize()
@@ -386,7 +419,7 @@ class OkxPage(QWidget):
 
     def _notice(self):
         index = self.pages.currentIndex()
-        live = index in (2, 3, 5) and self.mode.currentData() == "live"
+        live = self.is_account_page() and self.mode.currentData() == "live"
         self.notice.setProperty("state", "danger" if live else "")
         hints = {
             0: "公开仓位可能隐藏或延迟。币数和名义金额仅换算标准 USDT 线性永续。",
@@ -395,6 +428,8 @@ class OkxPage(QWidget):
             3: "仅统计筛选中的当前跟单。不同币种不合计，缺失值显示为 —。时间为本地时间。",
             4: "带单员公开记录，可能延迟。按本地开平仓时间排列，不代表你的实际成交。",
             5: "最近 3 天最多 100 笔，含手动交易，无法按带单员归属。成交时间为本地时间，手续费单列。",
+            6: "含手动仓位。名义价值按绝对值相加，浮盈仅汇总同币种。预估强平价会变化。",
+            7: "最多显示 100 笔普通挂单，含手动委托。不含独立策略单，撤单请前往 OKX。",
         }
         self.notice.setText(hints[index])
         if i18n.get_language() == "en":
@@ -478,7 +513,7 @@ class OkxPage(QWidget):
                 report.auto.setChecked(False)
                 i18n.set_text(self.status, str(exc))
                 return
-            self._run(report.kind, relationships if report is self.pnl else fills, creds)
+            self._run(report.kind, self.readers[report.kind], creds)
             return
         try:
             code = lead_code(self.code.text())
@@ -583,7 +618,7 @@ class OkxPage(QWidget):
             if revision != self._revision:
                 i18n.set_text(self.status, "输入已变化，请在原账户核实操作结果，切勿直接重试")
                 return
-        if job in ("snapshot", "check", "pnl", "fills") and revision != self._revision:
+        if (job in ("snapshot", "check") or job in self.reports) and revision != self._revision:
             i18n.set_text(self.status, "输入已变化，已忽略上次查询结果")
             return
         if job == "check" and not error and time.monotonic() - started >= self.VERIFY_SECONDS:
@@ -591,20 +626,22 @@ class OkxPage(QWidget):
             i18n.set_text(self.status, "核对结果已过期，请重新核对")
             return
         if error:
-            if job in ("pnl", "fills"):
-                report = self.pnl if job == "pnl" else self.fills
+            if job in self.reports:
+                report = self.reports[job]
                 report.auto.setChecked(False)
                 report.reset(failed=True)
-            if job == "snapshot" and self.pages.currentIndex() in (0, 1, 4):
-                i18n.set_text(self.summary, "查询失败 · 仍显示上次结果")
+            if job == "snapshot":
+                self.public_snapshot = None
+                if self.pages.currentIndex() in (0, 1, 4):
+                    i18n.set_text(self.summary, "查询失败 · 仍显示上次结果")
                 self._seen = None
             if job == "write":
                 i18n.set_text(self.state, "请先回交易所核实，切勿直接重试")
             i18n.set_text(self.status, error)
             return
         i18n.set_text(self.status, "更新于 " + datetime.now().strftime("%H:%M:%S"))
-        if job in ("pnl", "fills"):
-            report = self.pnl if job == "pnl" else self.fills
+        if job in self.reports:
+            report = self.reports[job]
             report.show_rows(data)
             i18n.set_text(self.status, "只读查询完成，未更改跟单设置。")
             if job == "fills" and report.auto.isChecked():
@@ -626,6 +663,7 @@ class OkxPage(QWidget):
                 self.ranks.showPopup()
         elif job == "snapshot":
             code, current, history, stats = data
+            self.public_snapshot = code, datetime.now(), tuple(current)
             display(self.current, current)
             display(self.history, history)
             if i18n.get_language() == "en":

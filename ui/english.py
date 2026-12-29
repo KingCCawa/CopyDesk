@@ -1,6 +1,30 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "仓位对照": "Compare positions", "仅看单方可见": "One side only", "公开张数": "Lead contracts",
+    "账户张数": "My contracts", "可见范围": "Observed on", "双方可见": "Both",
+    "仅公开可见": "Lead only", "仅账户可见": "Account only", "没有可对照的仓位": "No positions to compare",
+    "先在「当前带单」查询带单员仓位，再刷新账户持仓。":
+        "Load a trader in Open Positions, then refresh My Positions.",
+    "请先刷新账户持仓。": "Refresh My Positions first.",
+    "账户持仓": "My Positions", "全部持仓": "All positions", "持仓笔数": "Positions",
+    "多仓 / 空仓": "Long / Short", "名义价值 USD": "Notional USD", "总名义价值 USD": "Gross notional USD",
+    "预估强平价": "Est. liq. price", "更新时间": "Updated", "当前没有永续合约持仓": "No open perpetual positions",
+    "全账户永续持仓 · 只读": "All perpetual positions · Read only",
+    "全账户永续挂单 · 只读": "All open perpetual orders · Read only",
+    "按合约查看已加载的成交。": "Find loaded fills for this contract.",
+    "按订单号查看已加载的成交。": "Find loaded fills for this order.",
+    "查看相关成交": "View fills", "全部挂单": "All open orders", "当前挂单": "Open orders",
+    "只减仓": "Reduce only", "等待成交": "Open", "委托价": "Order price", "剩余张数": "Remaining",
+    "已成交张数": "Filled", "委托张数": "Size", "委托类型": "Order type", "委托时间": "Created",
+    "只挂单": "Post only", "限价": "Limit", "市价": "Market", "是": "Yes", "否": "No",
+    "账户记录异常，请在 OKX 核实": "Unexpected account data. Check OKX.",
+    "含手动仓位。名义价值按绝对值相加，浮盈仅汇总同币种。预估强平价会变化。":
+        "Includes manual positions. Gross exposure adds absolute values. P&L totals require one currency. Liquidation estimates can change.",
+    "最多显示 100 笔普通挂单，含手动委托。不含独立策略单，撤单请前往 OKX。":
+        "Up to 100 regular orders, including manual orders. Excludes standalone algo orders. Cancel orders on OKX.",
+    "仅筛选已加载的成交。按 F5 更新，未匹配不代表没有成交。":
+        "Searching loaded fills only. Press F5 to update. A missing match does not rule out a fill.",
     "连同表头复制": "Copy row with headers",
     "没有符合条件的发送记录": "No matching delivery records",
     "查找当前表格": "Find in table", "复制单元格": "Copy cell", "复制可见行": "Copy visible row",

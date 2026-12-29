@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from core.okx import position
+from core.okx_account import compare, exposure, holdings, pending
 from core.okx_activity import activity, fills, relationships, totals
 from network.okx import OkxClient, OkxError, Credentials
 
@@ -95,8 +96,12 @@ class Reports(unittest.TestCase):
         with OkxClient(creds) as c:
             relationships(c)
             fills(c)
+            holdings(c)
+            pending(c)
         for call, path in zip(req.call_args_list, ("copytrading/current-lead-traders?instType=SWAP",
-                                                   "trade/fills?limit=100&instType=SWAP"), strict=True):
+                                                   "trade/fills?limit=100&instType=SWAP",
+                                                   "account/positions?instType=SWAP",
+                                                   "trade/orders-pending?limit=100&instType=SWAP"), strict=True):
             self.assertEqual(call.args, ("GET", OkxClient.BASE + path))
             self.assertIn("OK-ACCESS-SIGN", call.kwargs["headers"])
             self.assertIsNone(call.kwargs["data"])
@@ -113,6 +118,34 @@ class ReportWindow(unittest.TestCase):
         self.addCleanup(self.page.shutdown)
         for token in self.page.tokens:
             token.setText("example")
+
+    def test_account_books_and_exact_fill_lookup(self):
+        page = self.page
+        base = dict(instType="SWAP", instId="ETH-USDT-SWAP", posSide="net", posId="1",
+                    pos="-2", notionalUsd="-100", ccy="USDT", upl="2")
+        rows = holdings(client(base, dict(base, posId="2", pos="0"),
+                               dict(base, posId="3", instId="BTC-USD-SWAP", pos="1", ccy="BTC")))
+        self.assertEqual(exposure(rows), (200, None, ""))
+        self.assertEqual((rows[0].side, rows[0].size), ("空", 2))
+        lead = position(dict(instId=base["instId"], subPosId="11", posSide="short", subPos="1"), {})
+        compared, hidden = compare([lead, position(dict(subPosId="12"), {})], rows)
+        self.assertEqual((compared[-1][2:], hidden), ((1, 2, "双方可见"), 1))
+        page.holdings.show_rows(rows)
+        page.holdings.filter.setCurrentIndex(2)
+        self.assertEqual(page.holdings.metrics[-1].text(), "2 USDT")
+        order = dict(TRADE, sz="5", accFillSz="3", state="partially_filled")
+        page.pending.show_rows(pending(client(order)))
+        self.assertEqual(page.pending.visible_rows[0].remaining, 2)
+        self.assertNotIn(",77", page.pending._csv().decode("utf-8-sig"))
+        page.fills.show_rows(fills(client(TRADE, dict(SECOND, ordId="177"))))
+        page.pages.setCurrentWidget(page.pending)
+        page.pending.grid.selectRow(0)
+        page.pending.related.click()
+        self.assertIs(page.pages.currentWidget(), page.fills)
+        self.assertEqual([r.order for r in page.fills.visible_rows], ["77"])
+        page.mode.setCurrentIndex(1)
+        self.assertFalse(any(r.rows or r.export.isEnabled() for r in page.reports.values()))
+        self.assertIsNone(page.holdings.observed)
 
     def test_trend_retains_selection_and_resets_on_environment_change(self):
         page = self.page

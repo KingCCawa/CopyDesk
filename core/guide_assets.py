@@ -1,7 +1,8 @@
 """Shared manifest for the guide, offline tests, installers and screenshot archive."""
 
 # Same index order as the OKX workspace, independent of the guide's display order.
-OKX_STEMS = ("okx-positions", "okx-history", "okx-settings", "okx-pnl", "okx-activity", "okx-fills")
+OKX_STEMS = ("okx-positions", "okx-history", "okx-settings", "okx-pnl", "okx-activity", "okx-fills",
+             "okx-holdings", "okx-pending")
 
 PAGES = (
     ("binance-setup", "币安接入", "Binance",
@@ -28,6 +29,12 @@ PAGES = (
     ("okx-pnl", "跟单盈亏", "Copy P&L",
      "示例数据。填写 OKX 凭证后，在「跟单盈亏」点「刷新账户数据」。筛选带单员查看小计。「账户成交」还包含手动交易。",
      "Sample data. Enter credentials in Account Check, then refresh Copy P&L. Filter by trader for subtotals. Account Fills includes manual trades."),
+    ("okx-holdings", "账户持仓", "My positions",
+     "填写账户凭证，点「刷新账户数据」。按方向或保证金模式筛选全账户永续仓位。双击按合约查看已加载的成交。含手动交易，不能据此判断跟单归属。",
+     "Enter credentials, then refresh. Filter perpetual positions by side or margin mode. Double-click for loaded fills on that contract. Manual positions are included."),
+    ("okx-pending", "未成交挂单", "Open orders",
+     "最多查看 100 笔普通永续挂单。双击按订单号筛选已加载的成交，按 F5 更新。未匹配不代表未成交。在 OKX 管理委托。",
+     "Up to 100 regular perpetual orders. Double-click for loaded fills by order ID. Press F5 to update. A missing match does not rule out a fill. Manage orders on OKX."),
     ("okx-fills", "账户成交", "Fills",
      "按合约筛选最近 3 天最多 100 笔永续成交。时间精确到毫秒，手续费单列。包含手动交易，无法按带单员归属。",
      "Filter up to 100 perpetual fills from the last 3 days. Local times show milliseconds. Fees are separate. Manual trades are included and trader attribution is unavailable."),

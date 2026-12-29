@@ -98,6 +98,8 @@ Open **Trade Events → Entry gaps**, select a signal and press `Enter`. Say the
 
 ## OKX
 
+**New in source** — [My Positions](docs/okx-holdings-en.png) and [Open Orders](docs/okx-pending-en.png). Compare your positions with a trader’s public snapshot by contract and side. Double-click an open order to check loaded fills. Both views are read-only and include manual trades.
+
 Track [copy P&L by trader](docs/okx-pnl-en.png), [group executions by order](docs/okx-fills-en.png) and export filtered rows. See the [review guide](docs/GUIDE.md#okx-review).
 
 Press `Ctrl+8` and choose **Load Traders** to browse public positions and recent exits without an API key. Connect your account to compare the trader’s activity with your own fills.

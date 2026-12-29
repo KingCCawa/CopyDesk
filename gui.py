@@ -1070,9 +1070,9 @@ class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, Exe
             return
         page = self.okx_page
         mode = ("OKX 实盘 · 真实资金" if page.mode.currentData() == "live" else "OKX 模拟环境"
-                ) if page.pages.currentIndex() in (2, 3, 5) else "公开查询"
+                ) if page.is_account_page() else "公开查询"
         background = "币安跟单中" if self.following else "币安监控中" if self.running.is_set() else ""
-        live = page.mode.currentData() == "live" and page.pages.currentIndex() in (2, 3, 5)
+        live = page.mode.currentData() == "live" and page.is_account_page()
         state = "live" if live else "normal"
         if self.okx_header.property("state") != state:
             self.okx_header.setProperty("state", state)

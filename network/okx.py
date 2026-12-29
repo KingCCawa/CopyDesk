@@ -40,7 +40,9 @@ class Credentials:
 
 class OkxClient:
     BASE = "https://www.okx.com/api/v5/"
-    PRIVATE = {"current-lead-traders", "copy-settings", "fills"}
+    READ_ROUTES = {"current-lead-traders": "copytrading/", "copy-settings": "copytrading/",
+                   "fills": "trade/", "orders-pending": "trade/", "positions": "account/"}
+    PRIVATE = frozenset(READ_ROUTES)
     WRITES = {"first-copy-settings", "amend-copy-settings", "stop-copy-trading"}
 
     def __init__(self, credentials=None):
@@ -67,7 +69,7 @@ class OkxClient:
             raise ValueError("未知 OKX 接口")
         if private and self.credentials is None:
             raise OkxError("需要独立的 OKX 凭证")
-        route = {"instruments": "public/", "fills": "trade/"}.get(endpoint, "copytrading/")
+        route = "public/" if endpoint == "instruments" else self.READ_ROUTES.get(endpoint, "copytrading/")
         method = "POST" if write else "GET"
         params = dict(params, instType="SWAP")
         suffix = route + endpoint + ("" if write else "?" + urlencode(params))

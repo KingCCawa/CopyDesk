@@ -248,11 +248,18 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 <a name="okx-review"></a>
 #### OKX review
 
+**New in source** — Two read-only account views include manual trades. Enter read credentials for the selected environment in **Account Check**, then press **F5** on the desired page.
+
+- [My Positions](okx-holdings-en.png) shows nonzero perpetual positions by contract, side and margin mode. Gross USD notional sums absolute values. P&L totals require complete figures in one currency. OKX liquidation prices are estimates and can change.
+- **Compare positions** — Load a trader in Open Positions, refresh My Positions and click Compare positions. The comparison freezes two separately timestamped snapshots and groups all rows by contract and side, regardless of table filters. Select **One side only** to inspect differences. Unidentifiable public rows are excluded. Missing quantities show as —. Public data can be delayed or hidden, so a difference cannot establish a missed fill.
+- [Open Orders](okx-pending-en.png) shows up to 100 regular perpetual orders. Filter for partially filled or reduce-only orders. Remaining contracts equal size minus cumulative fills. Standalone algo orders are excluded. Manage orders on OKX.
+- **View fills** — Double-click a position for loaded fills on the same contract or an order for its exact ID (prefixed with `#`). Press **F5** to update. A missing match does not rule out a fill outside the current window.
+
 - **Copy P&L → Copy P&L chart** shows the selected trader’s cumulative P&L across successful refreshes. Two samples reveal the change and the largest decline from a previous high in the reported currency. The four cards still summarize the filtered table. The chart holds up to 5,760 samples in memory. A failed request, a different relationship or currency, clearing credentials or switching environments resets the affected series.
 - **Account Fills → Group by order** supports contract and order ID searches. Fills are grouped by order, contract, side, position side and fee currency. The table shows fill count, total contracts and the contract-weighted average price. P&L and fees stay separate. Missing order IDs remain separate. Only part of an order may be visible in the current window.
-- **Export CSV** saves the current filtered or grouped rows from Copy P&L, Account Fills or Activity Feed. Files omit names, trader codes and order IDs but still contain times and amounts.
+- **Export CSV** saves filtered or grouped rows from Copy P&L, My Positions, Open Orders, Account Fills or Activity Feed. Files omit names, trader codes, position IDs and order IDs but still contain times and amounts.
 
-For either private page, click **Account Check**, select the environment and enter the matching OKX credentials with read access. Return to the page and click **Refresh account** or press **F5**. No trader code or copy activation is required. Optional 15-second refresh stops when you leave the page. After the first successful snapshot, new fills can trigger a sound. Clearing credentials or switching environments clears the reports.
+Private reports work without a trader code or active copying. Click **Refresh account** or press **F5**. Optional 15-second refresh stops when you leave the page. After the first successful snapshot on Account Fills, new fills can trigger a sound. Clearing credentials or switching environments clears the reports.
 
 <a name="notifications"></a>
 

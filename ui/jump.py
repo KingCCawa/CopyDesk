@@ -46,6 +46,8 @@ def destinations(app):
                 app.okx_page.pnl: "盈亏曲线 趋势 pnl trend csv export",
                 app.okx_page.feed: "交易员 信号 signals activity",
                 app.okx_page.fills: "订单 成交分组 fills group orders csv export",
+                app.okx_page.holdings: "我的仓位 我的持仓 仓位对照 对账 强平价 敞口 account holdings positions compare liquidation csv",
+                app.okx_page.pending: "订单 挂单 部分成交 只减仓 pending open orders reduce only csv",
                 tabs.widget(2): "账户 api key 接入 setup",
             }
             for index in range(tabs.count()):

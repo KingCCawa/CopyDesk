@@ -39,7 +39,8 @@ class TableFind(QFrame):
         table.currentCellChanged.connect(self.invalidate)
         model = table.model()
         for signal in (model.dataChanged, model.rowsInserted, model.rowsRemoved,
-                       model.modelReset, model.layoutChanged, table.horizontalHeader().geometriesChanged):
+                       model.modelReset, model.layoutChanged, table.horizontalHeader().geometriesChanged,
+                       table.verticalHeader().geometriesChanged):
             signal.connect(self.invalidate)
 
     def place(self):

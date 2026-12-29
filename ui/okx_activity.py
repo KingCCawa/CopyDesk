@@ -1,4 +1,4 @@
-"""Separate the leader's public events from the user's two private reports."""
+"""Separate the leader's public events from private account reports."""
 from datetime import datetime
 from pathlib import Path
 
@@ -56,7 +56,7 @@ def fill_row(r):
             fmt(r.price), money(r.pnl, r.currency), money(r.fee, r.currency), r.order or "—")
 
 
-class Report(QWidget):
+class ReportBase(QWidget):
     def __init__(self, kind):
         super().__init__()
         self.kind = kind
@@ -69,7 +69,7 @@ class Report(QWidget):
         self.search = QLineEdit()
         self.search.setClearButtonEnabled(True)
         self.search.setPlaceholderText("筛选昵称或带单员代码" if kind == "pnl" else
-                                       "合约或订单号" if kind == "fills" else "筛选合约")
+                                       "合约或订单号" if kind in ("fills", "pending") else "筛选合约")
         self.search.textChanged.connect(self.render)
         actions.addWidget(self.search, 1)
         self.stamp = label("", "caption")
@@ -85,6 +85,76 @@ class Report(QWidget):
                 actions.addWidget(btn)
         tools = QHBoxLayout()
         body.addLayout(tools)
+        self.tools = tools
+
+    def add_export(self):
+        tools = self.tools
+        self.hint = label("", "caption")
+        self.hint.setTextFormat(Qt.PlainText)
+        self.hint.setWordWrap(True)
+        tools.addWidget(self.hint, 1)
+        self.export = QPushButton("导出 CSV")
+        self.export.setToolTip("仅导出当前筛选结果，含时间和金额，省略昵称、带单员代码和订单号。")
+        self.export.clicked.connect(self._save_csv)
+        tools.addWidget(self.export)
+
+    def add_table(self, heads, widths, timestamp="0000-00-00 00:00:00"):
+        kind = self.kind
+        date_col = {"pnl": 7, "holdings": 10, "pending": 10}.get(kind, 0)
+        grid = self.grid = DataTable(heads, widths, False, samples={date_col: timestamp})
+        grid.setHorizontalHeaderLabels(heads)
+        if self.kind == "fills":
+            grid.horizontalHeader().moveSection(9, 2)
+        grid.setEditTriggers(DataTable.NoEditTriggers)
+        grid.setSelectionBehavior(DataTable.SelectRows)
+        grid.verticalHeader().hide()
+        grid.verticalHeader().setDefaultSectionSize(39)
+        grid.horizontalHeader().setFixedHeight(35)
+        grid.setShowGrid(False)
+        grid.setAlternatingRowColors(True)
+        for col in self.right:
+            grid.horizontalHeaderItem(col).setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.layout().addWidget(grid, 1)
+
+    def _save_csv(self):
+        if not self.visible_rows:
+            return
+        # Freeze the selection before opening a nested event loop.
+        content = self._csv()
+        caption = self.export.text()
+        path, _ = QFileDialog.getSaveFileName(
+            self, caption, f"CopyDesk-OKX-{self.kind}.csv", "CSV (*.csv)")
+        if not path:
+            return
+        if not path.lower().endswith(".csv"):
+            path += ".csv"
+            if Path(path).exists() and QMessageBox.question(
+                    self, caption, i18n.translate("替换现有文件？")) != QMessageBox.Yes:
+                return
+        output = QSaveFile(path)
+        if not (output.open(QIODevice.WriteOnly) and output.write(content) == len(content)
+                and output.commit()):
+            QMessageBox.warning(self, caption, i18n.translate("无法保存 CSV 文件。"))
+
+    def reset(self, failed=False):
+        self.rows = []
+        self.stamp.clear()
+        self.search.clear()
+        self.render()
+        self.grid.setEmptyHint("查询失败，请重试" if failed else
+                               "选择带单员或粘贴链接，点击「查询仓位」" if self.kind == "activity" else
+                               "先在「账户验证」填写凭证，再点击「刷新账户数据」")
+
+    def show_rows(self, rows):
+        self.rows = rows
+        i18n.set_text(self.stamp, "更新于 " + datetime.now().strftime("%H:%M:%S"))
+        self.render()
+
+
+class Report(ReportBase):
+    def __init__(self, kind):
+        super().__init__(kind)
+        body, tools = self.layout(), self.tools
         self.detail = QPushButton("跟单盈亏曲线" if kind == "pnl" else "按订单合并")
         self.detail.setCheckable(True)
         self.detail.setProperty("role", "secondary")
@@ -99,14 +169,7 @@ class Report(QWidget):
             self.trader.setMaximumWidth(230)
             self.trader.currentIndexChanged.connect(self._draw_history)
             tools.addWidget(self.trader)
-        self.hint = label("", "caption")
-        self.hint.setTextFormat(Qt.PlainText)
-        self.hint.setWordWrap(True)
-        tools.addWidget(self.hint, 1)
-        self.export = QPushButton("导出 CSV")
-        self.export.setToolTip("仅导出当前筛选结果，含时间和金额，省略昵称、带单员代码和订单号。")
-        self.export.clicked.connect(self._save_csv)
-        tools.addWidget(self.export)
+        self.add_export()
         self.metrics = []
         if kind == "pnl":
             strip = QHBoxLayout()
@@ -141,20 +204,7 @@ class Report(QWidget):
             self.format = event_row
             self.empty = "本次查询没有公开开平仓记录"
         timestamp = "0000-00-00 00:00:00" + (".000" if kind == "fills" else "")
-        grid = self.grid = DataTable(heads, widths, False, samples={7 if kind == "pnl" else 0: timestamp})
-        grid.setHorizontalHeaderLabels(heads)
-        if kind == "fills":
-            grid.horizontalHeader().moveSection(9, 2)
-        grid.setEditTriggers(DataTable.NoEditTriggers)
-        grid.setSelectionBehavior(DataTable.SelectRows)
-        grid.verticalHeader().hide()
-        grid.verticalHeader().setDefaultSectionSize(39)
-        grid.horizontalHeader().setFixedHeight(35)
-        grid.setShowGrid(False)
-        grid.setAlternatingRowColors(True)
-        for col in self.right:
-            grid.horizontalHeaderItem(col).setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        body.addWidget(grid, 1)
+        self.add_table(heads, widths, timestamp)
         self.reset()
 
     def _style_toggle(self, checked):
@@ -204,48 +254,25 @@ class Report(QWidget):
                         r.price, r.pnl, r.fee, r.currency, count) for r, count in items)
         return csv_bytes([t(h) for h in heads], records)
 
-    def _save_csv(self):
-        if not self.visible_rows:
-            return
-        # Freeze the selection before opening a nested event loop.
-        content = self._csv()
-        caption = self.export.text()
-        path, _ = QFileDialog.getSaveFileName(
-            self, caption, f"CopyDesk-OKX-{self.kind}.csv", "CSV (*.csv)")
-        if not path:
-            return
-        if not path.lower().endswith(".csv"):
-            path += ".csv"
-            if Path(path).exists() and QMessageBox.question(
-                    self, caption, i18n.translate("替换现有文件？")) != QMessageBox.Yes:
-                return
-        output = QSaveFile(path)
-        if not (output.open(QIODevice.WriteOnly) and output.write(content) == len(content)
-                and output.commit()):
-            QMessageBox.warning(self, caption, i18n.translate("无法保存 CSV 文件。"))
-
     def reset(self, failed=False):
         self.history.clear()
-        self.rows = []
-        self.stamp.clear()
-        self.search.clear()
-        self.render()
-        self.grid.setEmptyHint("查询失败，请重试" if failed else
-                               "选择带单员或粘贴链接，点击「查询仓位」" if self.kind == "activity" else
-                               "先在「账户验证」填写凭证，再点击「刷新账户数据」")
+        super().reset(failed)
 
     def show_rows(self, rows):
-        self.rows = rows
         if self.kind == "pnl":
             self.history.update(rows)
-        self.stamp.setText("更新于 " + datetime.now().strftime("%H:%M:%S"))
-        self.render()
+        super().show_rows(rows)
 
     def render(self):
         match = self.search.text().strip().casefold()
-        rows = [r for r in self.rows if match in (
-            r.name + " " + r.code if self.kind == "pnl" else
-            r.instrument + " " + r.order if self.kind == "fills" else r.instrument).casefold()]
+        if self.kind == "fills" and match.startswith("#"):
+            rows = [r for r in self.rows if r.order and r.order.casefold() == match[1:]]
+        elif self.kind == "fills" and match.endswith("-swap"):
+            rows = [r for r in self.rows if r.instrument.casefold() == match]
+        else:
+            rows = [r for r in self.rows if match in (
+                r.name + " " + r.code if self.kind == "pnl" else
+                r.instrument + " " + r.order if self.kind == "fills" else r.instrument).casefold()]
         self.visible_rows = rows
         self.export.setEnabled(bool(rows))
         grouped = self.kind == "fills" and self.detail.isChecked()

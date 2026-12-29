@@ -46,6 +46,7 @@ def sample_positions():
 
 def sample_reports(page):
     from core.okx_activity import fills, relationships
+    from core.okx_account import holdings, pending
     client = Mock()
     accounts = [
         ("Atlas", "12.31", "2.80", "-0.48", "18.44", "100"),
@@ -82,6 +83,27 @@ def sample_reports(page):
                                             fillPx="96721", fillTime=timestamp("10:20:43.512")))
     page._finish("fills", fills(client), "")
     page.fills.detail.setChecked(True)
+    client.request.return_value = [
+        dict(instType="SWAP", instId=coin+"-USDT-SWAP", posId=str(i), posSide=side, pos=size,
+             avgPx=avg, markPx=mark, upl=pnl, ccy="USDT", lever=lever, notionalUsd=value,
+             mgnMode=mode, uTime=timestamp(when))
+        for i, (coin, side, size, avg, mark, pnl, lever, value, mode, when) in enumerate([
+            ("BTC", "long", "2", "96720", "97060", "6.8", "10", "1941.2", "isolated", "10:20:43"),
+            ("ETH", "short", "4", "3426.4", "3432.8", "-2.56", "5", "1373.12", "cross", "10:06:27"),
+            ("SOL", "long", "6", "181.25", "181.87", "3.72", "5", "1091.22", "isolated", "09:47:11"),
+        ])]
+    page._finish("holdings", holdings(client), "")
+    client.request.return_value = [
+        dict(instType="SWAP", instId=coin+"-USDT-SWAP", ordId=order, posSide=side, side=action,
+             sz=size, accFillSz=done, px=price, state="live" if done == "0" else "partially_filled",
+             ordType=kind, cTime=timestamp(when), uTime=timestamp(when))
+        for coin, order, side, action, size, done, price, kind, when in [
+            ("BTC", "4200009", "long", "buy", "5", "2", "96721", "limit", "10:20:43"),
+            ("ETH", "4200012", "short", "buy", "4", "0", "3400", "post_only", "10:19:12"),
+            ("SOL", "4200011", "long", "sell", "3", "0", "189.4", "limit", "10:18:12"),
+            ("BTC", "4200010", "long", "sell", "2", "0", "98200", "limit", "10:15:16"),
+        ]]
+    page._finish("pending", pending(client), "")
 
 
 def capture():
@@ -107,7 +129,7 @@ def capture():
             window.resize(1360, 880 if index == 2 else 820)
             page.pages.setCurrentIndex(index)
             page.status.setText("Sample data  ·  Demo" if suffix else "示例数据  ·  模拟环境")
-            for report in (page.feed, page.pnl, page.fills):
+            for report in (page.feed, *page.private.values()):
                 report.stamp.setText("Updated 10:21:00" if suffix else "更新于 10:21:00")
             for _ in range(4):
                 app.processEvents()
