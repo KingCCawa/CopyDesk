@@ -248,6 +248,10 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 <a name="okx-review"></a>
 #### OKX review
 
+**Paper replay (source build)** — Query a trader and open Activity Feed → Paper replay. This freezes up to 100 public closes regardless of search filters. Enter virtual funds and a fixed entry notional, then press Enter. Each entry reserves funds until exit. Exits release funds before simultaneous entries. Insufficient capital skips an entry. The chart tracks settled balance and its drawdown. Replay uses disclosed USDT perpetual entry and exit prices with zero slippage. It excludes incomplete rows, fees, funding, open positions and liquidation. It neither connects to an OKX demo account nor follows future trades.
+
+**Risk Center (source build)** — Refresh My Positions and click Risk Center. The frozen snapshot covers all positions, including manual trades. The liquidation gap is mark minus estimated liquidation price for longs, reversed for shorts, divided by mark. Contract weight combines both sides by absolute USD notional over the account gross total. Any missing notional disables all weights. Local filters start at a gap of 10% or less and a weight of 50% or more. Flags only includes incomplete rows. Reopen after refreshing to check a new snapshot. This view sends no alerts or orders.
+
 - **Activity Feed → Close analysis** (source build) groups filtered public closes by contract, side and currency. Win rate divides wins by all known outcomes, including flat closes. Missing P&L or currency hides the group total. Export CSV or double-click a contract to return to its events. This sample covers up to 100 public closes and can differ from the 30-day ranking.
 - **Copy P&L → Copy P&L chart → Share P&L** (source build) previews a local image after two valid refreshes for the selected trader. Copy or save a PNG showing the change since the first retained sample and the largest decline in currency units. The image shows environment, currency, amounts and times. It omits names and trader codes.
 

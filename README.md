@@ -98,6 +98,8 @@ Open **Trade Events → Entry gaps**, select a signal and press `Enter`. Say the
 
 ## OKX
 
+In the source build, **Activity Feed → Paper replay** uses public closes with adjustable capital and entry size, without API keys. **My Positions → Risk Center** checks liquidation gaps and contract concentration on a frozen account snapshot. Both views export CSV and never place orders.
+
 In the source build, open **Activity Feed → Close analysis** to review public outcomes by contract and side. **Copy P&L chart → Share P&L** exports a PNG of one trader’s P&L change with the environment and amounts visible, without their name or code.
 
 **New in source** — [My Positions](docs/okx-holdings-en.png) and [Open Orders](docs/okx-pending-en.png). Compare your positions with a trader’s public snapshot by contract and side. Double-click an open order to check loaded fills. Both views are read-only and include manual trades.

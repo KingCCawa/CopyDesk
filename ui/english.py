@@ -1,6 +1,17 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "OKX 模拟跟单回放": "OKX paper copy replay", "模拟跟单回放": "Paper replay",
+    "请先查询带单员，需要至少一条公开平仓记录。": "Load a trader with at least one public close first.",
+    "虚拟本金": "Virtual capital", "单笔名义金额": "Per entry", "模拟余额 USDT": "Paper balance USDT",
+    "已平盈亏 USDT": "Realized P&L USDT", "余额最大回撤": "Balance drawdown",
+    "已模拟 / 跳过": "Copied / skipped", "回放结果": "Replay status", "盈亏 USDT": "P&L USDT",
+    "余额 USDT": "Balance USDT", "模拟平仓": "Paper exit", "不支持或资料不全": "Unsupported or missing",
+    "可用本金不足": "Insufficient capital", "暂无可回放的公开平仓": "No eligible public closes",
+    "OKX 风控中心": "OKX Risk Center", "强平距离 ≤": "Liq. gap ≤", "合约占比 ≥": "Weight ≥",
+    "仅提示项": "Flags only", "接近强平线": "Near liquidation", "集中合约数": "Concentrated contracts",
+    "数据不全": "Incomplete", "强平距离 %": "Liq. gap %", "合约占比 %": "Weight %",
+    "检查结果": "Findings", "合约集中": "Concentrated", "未触发阈值": "No threshold hit",
     "分享盈亏": "Share P&L", "平仓分析": "Close analysis",
     "图片含区间变化金额和时间，不含昵称或带单员代码。":
         "Includes amounts and dates. Omits names and trader codes.",

@@ -56,6 +56,22 @@ def fill_row(r):
             fmt(r.price), money(r.pnl, r.currency), money(r.fee, r.currency), r.order or "—")
 
 
+def save_csv(parent, caption, kind, content):
+    path, _ = QFileDialog.getSaveFileName(
+        parent, caption, f"CopyDesk-OKX-{kind}.csv", "CSV (*.csv)")
+    if not path:
+        return
+    if not path.lower().endswith(".csv"):
+        path += ".csv"
+        if Path(path).exists() and QMessageBox.question(
+                parent, caption, i18n.translate("替换现有文件？")) != QMessageBox.Yes:
+            return
+    output = QSaveFile(path)
+    if not (output.open(QIODevice.WriteOnly) and output.write(content) == len(content)
+            and output.commit()):
+        QMessageBox.warning(parent, caption, i18n.translate("无法保存 CSV 文件。"))
+
+
 class ReportBase(QWidget):
     def __init__(self, kind):
         super().__init__()
@@ -120,21 +136,7 @@ class ReportBase(QWidget):
         if not self.visible_rows:
             return
         # Freeze the selection before opening a nested event loop.
-        content = self._csv()
-        caption = self.export.text()
-        path, _ = QFileDialog.getSaveFileName(
-            self, caption, f"CopyDesk-OKX-{self.kind}.csv", "CSV (*.csv)")
-        if not path:
-            return
-        if not path.lower().endswith(".csv"):
-            path += ".csv"
-            if Path(path).exists() and QMessageBox.question(
-                    self, caption, i18n.translate("替换现有文件？")) != QMessageBox.Yes:
-                return
-        output = QSaveFile(path)
-        if not (output.open(QIODevice.WriteOnly) and output.write(content) == len(content)
-                and output.commit()):
-            QMessageBox.warning(self, caption, i18n.translate("无法保存 CSV 文件。"))
+        save_csv(self, self.export.text(), self.kind, self._csv())
 
     def reset(self, failed=False):
         self.rows = []

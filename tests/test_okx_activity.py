@@ -25,6 +25,22 @@ def client(*rows):
 
 
 class Reports(unittest.TestCase):
+    def test_paper_reserves_capital_and_risk_combines_sides(self):
+        from dataclasses import replace
+        from core.okx_replay import replay, assess
+        first = position(dict(subPosId="1", instId="ETH-USDT-SWAP", posSide="long",
+                              openTime="10", closeTime="20", openAvgPx="100", closeAvgPx="110"), {}, True)
+        overlap = replace(first, ref="2", open_time="11")
+        short = replace(first, ref="3", open_time="20", timestamp="30", side="空")
+        result = replay([short, overlap, first], 100, 100)
+        self.assertEqual((result.balance, result.drawdown), (100, Decimal(10) / 110))
+        self.assertEqual(sum(leg.change is None for leg in result.legs), 1)
+        row, = holdings(client(dict(TRADE, posId="7", pos="1", markPx="100",
+                                    liqPx="90", notionalUsd="50")))
+        checks = assess([row, replace(row, side="空", liquidation=Decimal(110))], 10, 75)
+        self.assertTrue(all(x.near and x.concentrated and x.weight == 100 for x in checks))
+        self.assertIsNone(assess([row, replace(row, notional=None)], 10, 75)[0].weight)
+
     def test_totals_preserve_pnl_fields_currency_and_unknown_values(self):
         other = dict(LEAD, uniqueCode="abC0123456789XYZ", margin="", todayPnl="NaN")
         rows = relationships(client(LEAD, other))

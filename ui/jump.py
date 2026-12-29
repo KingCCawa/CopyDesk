@@ -44,9 +44,9 @@ def destinations(app):
                 app.okx_page.current: "仓位 持仓 positions holdings",
                 app.okx_page.history: "平仓 退出 closed exits",
                 app.okx_page.pnl: "盈亏曲线 趋势 分享盈亏 海报 pnl trend share poster csv export",
-                app.okx_page.feed: "交易员 信号 平仓分析 胜率 signals activity close analysis win rate",
+                app.okx_page.feed: "交易员 信号 平仓分析 胜率 模拟跟单 回放 paper replay signals activity close analysis win rate",
                 app.okx_page.fills: "订单 成交分组 fills group orders csv export",
-                app.okx_page.holdings: "我的仓位 我的持仓 仓位对照 对账 强平价 敞口 account holdings positions compare liquidation csv",
+                app.okx_page.holdings: "我的仓位 我的持仓 仓位对照 对账 强平价 敞口 风控中心 集中度 risk account holdings positions compare liquidation csv",
                 app.okx_page.pending: "订单 挂单 部分成交 只减仓 pending open orders reduce only csv",
                 tabs.widget(2): "账户 api key 接入 setup",
             }

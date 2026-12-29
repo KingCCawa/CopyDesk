@@ -178,6 +178,9 @@ class OkxPage(QWidget):
         self.pnl = Report("pnl")
         self.pnl.share.clicked.connect(self._share_pnl)
         self.feed = Report("activity")
+        self.replay_button = button("模拟跟单回放", self._replay)
+        self.feed.tools.insertWidget(1, self.replay_button)
+        self.history_rows = ()
         self.fills = Report("fills")
         self.pages.addTab(self.pnl, "跟单盈亏")
         self.pages.addTab(self.feed, "操作播报")
@@ -188,6 +191,8 @@ class OkxPage(QWidget):
         self.pages.addTab(self.pending, "未成交挂单")
         self.holdings.open_fills.connect(self._related_fills)
         self.holdings.compare.clicked.connect(self._compare)
+        self.risk_button = button("风控中心", self._risk)
+        self.holdings.tools.insertWidget(3, self.risk_button)
         self.pending.open_fills.connect(self._related_fills)
         self.readers = {"pnl": relationships, "fills": fills, "holdings": holdings, "pending": pending}
         self.reports = {report.kind: report for report in (self.pnl, self.fills, self.holdings, self.pending)}
@@ -354,6 +359,7 @@ class OkxPage(QWidget):
 
     def _new_code(self, *_):
         self.public_snapshot = None
+        self.history_rows = ()
         self.feed.reset()
         self.auto.setChecked(False)
         self._invalidate()
@@ -387,6 +393,28 @@ class OkxPage(QWidget):
             QMessageBox.information(self, i18n.translate("仓位对照"), i18n.translate(help_text))
             return
         dialog = PositionComparison(self, self.public_snapshot, self.holdings, self.mode.currentText())
+        dialog.exec()
+        dialog.deleteLater()
+
+    def _replay(self):
+        from ui.okx_replay import PaperReplay
+        if self.public_snapshot is None or not self.history_rows:
+            QMessageBox.information(self, self.replay_button.text(),
+                                    i18n.translate("请先查询带单员，需要至少一条公开平仓记录。"))
+            return
+        code, observed, _ = self.public_snapshot
+        dialog = PaperReplay(self, f"{code}  ·  {observed:%Y-%m-%d %H:%M:%S}", self.history_rows)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def _risk(self):
+        from ui.okx_replay import RiskCenter
+        if not self.holdings.observed or not self.holdings.rows:
+            hint = "请先刷新账户持仓。" if not self.holdings.observed else "当前没有永续合约持仓"
+            QMessageBox.information(self, self.risk_button.text(), i18n.translate(hint))
+            return
+        source = f"{self.mode.currentText()}  ·  {self.holdings.observed:%Y-%m-%d %H:%M:%S}"
+        dialog = RiskCenter(self, source, self.holdings.rows)
         dialog.exec()
         dialog.deleteLater()
 
@@ -638,6 +666,7 @@ class OkxPage(QWidget):
                 report.reset(failed=True)
             if job == "snapshot":
                 self.public_snapshot = None
+                self.history_rows = ()
                 if self.pages.currentIndex() in (0, 1, 4):
                     i18n.set_text(self.summary, "查询失败 · 仍显示上次结果")
                 self._seen = None
@@ -670,6 +699,7 @@ class OkxPage(QWidget):
         elif job == "snapshot":
             code, current, history, stats = data
             self.public_snapshot = code, datetime.now(), tuple(current)
+            self.history_rows = tuple(history)
             display(self.current, current)
             display(self.history, history)
             if i18n.get_language() == "en":
