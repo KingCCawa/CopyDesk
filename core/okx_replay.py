@@ -217,8 +217,49 @@ def replay(history, capital, ticket):
     for value in curve.values():
         high = max(high, value)
         drop = max(drop, (high - value) / high)
-    ordered = sorted(legs.values(), key=lambda leg: millis(leg.record.timestamp), reverse=True)
+    # A skip is recorded at entry, a fill at exit. Break ties by input row
+    # so comparing two budgets aligns even identical timestamps and refs.
+    ordered = [legs[i] for i in sorted(legs, key=lambda i: (-millis(history[i].timestamp), i))]
     return Replay(tuple(ordered), tuple(curve.items()), balance, drop, peak)
+
+
+@dataclass(frozen=True)
+class SizeScenario:
+    ticket: int
+    result: Replay
+    filled: int
+    insufficient: int
+    differences: tuple
+
+    @property
+    def added(self):
+        return sum(new.change is not None for _, new in self.differences)
+
+    @property
+    def missed(self):
+        return len(self.differences) - self.added
+
+    @property
+    def participation_delta(self):
+        return sum(((new.change or 0) - (old.change or 0) for old, new in self.differences), Decimal(0))
+
+
+def compare_sizes(history, capital, baseline, custom):
+    """Replay the same entire snapshot for each whole-USDT amount, baseline first."""
+    history = tuple(history)
+    amounts = {max(1, capital * pct // 100) for pct in (5, 10, 25, 50, 100)}
+    amounts.add(custom)
+    cases = []
+    for ticket in (baseline, *sorted(amounts - {baseline})):
+        result = replay(history, capital, ticket)
+        reference = cases[0].result if cases else result
+        changes = tuple((a, b) for a, b in zip(reference.legs, result.legs, strict=True)
+                        if (a.change is None) != (b.change is None))
+        cases.append(SizeScenario(ticket, result,
+                                  sum(leg.change is not None for leg in result.legs),
+                                  sum(leg.status == "可用本金不足" for leg in result.legs),
+                                  changes))
+    return tuple(cases)
 
 
 @dataclass(frozen=True)

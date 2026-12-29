@@ -248,6 +248,12 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 <a name="okx-review"></a>
 #### OKX review
 
+<a name="okx-sizes"></a>
+
+**Paper replay → Compare sizes** (source build). The first row uses your current entry size. Compare it with 5%, 10%, 25%, 50% or 100% of starting capital, or enter a custom amount. Presets round down to whole USDT with a minimum of 1. Duplicate amounts appear once. Each run uses the entire snapshot regardless of table filters. Select a row to see which trades were added or missed. The comparison CSV includes the P&L breakdown. Applying a size changes only the open replay.
+
+For example, two overlapping trades return +10% and −10%. With 100 USDT and 50 per entry, both fit and net P&L is zero. At 60 per entry, only the first fits. Of the 6 USDT gain over the baseline, 1 comes from the larger first trade and 5 from missing the loss. Reversing the trade order changes the result. Drawdown uses realized balances and excludes intratrade fluctuations, fees, funding, slippage and liquidation.
+
 **Filter paper records** — Search by contract and filter by winning, losing or flat exits, or by skip reason. Double-click a row to select its exact contract. Clear the search to remove that filter. Paper watch also filters open positions, pending exits and missing marks. The count, realized subtotal and records CSV reflect matching rows. Summary cards, charts and equity CSV cover the full session.
 
 The last three columns in paper CSV files contain virtual capital, entry notional (both in USDT) and a local timestamp. Match watch records to equity samples by session start. Replay files use the public snapshot time so you can compare different settings on the same data. Trader codes are omitted.

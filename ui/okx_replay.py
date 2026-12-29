@@ -12,6 +12,7 @@ from core.okx_review import csv_bytes
 from theme_qss import CURRENT
 from ui.chart import EquityCurve
 from ui.okx_activity import fmt, local_time, save_csv
+from ui.okx_sizes import SizeComparison
 from ui.table import DataTable
 from ui.widgets import card, label, CheckBox, ComboBox, repolish
 
@@ -358,6 +359,9 @@ class PaperReplay(PaperDialog):
         self.reference_time = observed.strftime("%Y-%m-%d %H:%M:%S")
         source = f"{code}  ·  {self.reference_time}"
         super().__init__(parent, "OKX 模拟跟单回放", source, rows)
+        self.compare = QPushButton("Compare sizes" if self.en else "仓位对比")
+        self.compare.clicked.connect(self.compare_sizes)
+        self.tools.addWidget(self.compare)
         self.setup(["模拟余额 USDT", "已平盈亏 USDT", "余额最大回撤", "已模拟 / 跳过"],
                    ["合约", "方向", "盈亏 USDT", "回放结果", "余额 USDT", "平仓时间", "开仓均价", "平仓价", "开仓时间"],
                    [148, 64, 115, 176, 132, 182, 105, 105, 182],
@@ -372,8 +376,16 @@ class PaperReplay(PaperDialog):
         self.ticket.valueChanged.connect(self.render)
         self.render()
 
+    def compare_sizes(self):
+        dialog = SizeComparison(self, self.rows, self.capital.value(), self.ticket.value(),
+                                self.source.text(), self.reference_time)
+        if dialog.exec() == QDialog.Accepted:
+            self.ticket.setValue(dialog.selected_ticket)
+        dialog.deleteLater()
+
     def render(self):
         result = replay(self.rows, self.capital.value(), self.ticket.value())
+        self.compare.setEnabled(bool(result.curve) and self.capital.value() > 1)
         self.chart.set_data([(t / 1000, float(v)) for t, v in result.curve])
         records, colors = [], {}
         count = 0

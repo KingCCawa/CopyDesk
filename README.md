@@ -98,6 +98,8 @@ Open **Trade Events → Entry gaps**, select a signal and press `Enter`. Say the
 
 ## OKX
 
+**Paper replay → Compare sizes** (source build) replays the same trades at several entry sizes. See how much of the P&L difference comes from sizing and which trades were skipped when funds ran low. [Worked example](docs/GUIDE.md#okx-sizes)
+
 In the source build, open **Paper watch** or **Paper replay** and double-click a row to focus on one contract. Filter by exit result or skip reason. The realized subtotal and records CSV cover matching rows. The equity chart and equity CSV still cover the full session. You can pause and resume Paper watch.
 
 **Activity Feed → Paper watch** tracks newly observed public USDT perpetual positions without API keys. It reserves virtual funds until explicit exits. See [tracking limits and CSV export](docs/GUIDE.md#okx-review) in the current source build.

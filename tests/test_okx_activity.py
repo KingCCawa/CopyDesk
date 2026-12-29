@@ -25,6 +25,24 @@ def client(*rows):
 
 
 class Reports(unittest.TestCase):
+    def test_size_changes_align_simultaneous_exits_and_reuse_released_funds(self):
+        from dataclasses import replace
+        from core.okx_replay import compare_sizes
+        first = position(dict(subPosId="1", instId="ETH-USDT-SWAP", posSide="long",
+                              openTime="10", closeTime="20", openAvgPx="100", closeAvgPx="110"), {}, True)
+        second = replace(first, open_time="11", side="空")
+        later = replace(first, open_time="20", timestamp="30")
+        cases = compare_sizes([first, second, later, replace(first, opened=None)], 100, 50, 60)
+        self.assertEqual([c.ticket for c in cases], [50, 5, 10, 25, 60, 100])
+        base, custom = cases[0], cases[-2]
+        self.assertEqual((base.filled, base.result.balance, base.result.peak_used), (3, 105, 100))
+        self.assertEqual((custom.filled, custom.insufficient, custom.result.balance), (2, 1, 112))
+        (old, new), = custom.differences
+        self.assertIs(old.record, second)
+        self.assertIs(new.record, second)
+        self.assertEqual((old.change, new.change), (-5, None))
+        self.assertEqual((custom.added, custom.missed, custom.participation_delta), (0, 1, 5))
+
     def test_watch_chart_breaks_without_erasing_the_ledger(self):
         from dataclasses import replace
         from core.okx_replay import PaperWatch
