@@ -1,6 +1,7 @@
 """Separate the leader's public events from private account reports."""
 from datetime import datetime
 from pathlib import Path
+import time
 
 from PySide6.QtCore import QIODevice, QSaveFile, Qt
 from PySide6.QtGui import QColor
@@ -140,6 +141,8 @@ class ReportBase(QWidget):
 
     def reset(self, failed=False):
         self.rows = []
+        self.received_at = None
+        self.failed = failed
         self.stamp.clear()
         self.search.clear()
         self.render()
@@ -149,6 +152,8 @@ class ReportBase(QWidget):
 
     def show_rows(self, rows):
         self.rows = rows
+        self.received_at = time.monotonic()
+        self.failed = False
         i18n.set_text(self.stamp, "更新于 " + datetime.now().strftime("%H:%M:%S"))
         self.render()
 

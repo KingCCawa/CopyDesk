@@ -1,7 +1,6 @@
 """Positions and open orders share filters, read-only navigation and masked export."""
 from datetime import datetime
 from decimal import Decimal
-import time
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
@@ -114,7 +113,6 @@ class AccountBook(ReportBase):
 
     def reset(self, failed=False):
         self.observed = None
-        self.received_at = None
         self.snapshot_ms = 0
         if self.orders:
             self.age.setCurrentIndex(0)
@@ -126,7 +124,6 @@ class AccountBook(ReportBase):
     def show_rows(self, rows):
         self.observed = datetime.now()
         self.snapshot_ms = int(self.observed.timestamp() * 1000)
-        self.received_at = time.monotonic()
         super().show_rows(rows)
         self.snapshot_changed.emit(False)
 

@@ -1,6 +1,7 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "上次结果": "Previous results", "本页数据": "This view", "带单榜": "Trader rankings",
     "成交进度": "Filled %", "成交进度 %": "Filled %", "全部时长": "All ages",
     "至少 5 分钟": "5 min or more", "至少 30 分钟": "30 min or more",
     "至少 1 小时": "1 h or more", "至少 1 天": "1 day or more",

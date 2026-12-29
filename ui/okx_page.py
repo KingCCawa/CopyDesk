@@ -219,7 +219,44 @@ class OkxPage(QWidget):
         self.notice.setProperty("role", "caption")
         root.addWidget(self.notice)
         self.status = plain("退出程序会停止刷新，已开启的 OKX 官方跟单将继续。")
-        root.addWidget(self.status)
+        footer = QHBoxLayout()
+        footer.addWidget(self.status, 1)
+        self.freshness = label("", "caption")
+        self.freshness.setProperty("keepNativeLanguage", True)
+        footer.addWidget(self.freshness)
+        root.addLayout(footer)
+        self.freshness_timer = QTimer(self)
+        self.freshness_timer.setInterval(1000)
+        self.freshness_timer.timeout.connect(self._show_freshness)
+
+    def _show_freshness(self):
+        index = self.pages.currentIndex()
+        report = self.private.get(index) if self.is_account_page() else self.feed
+        age = None
+        if report is not None and report.received_at is not None:
+            age = max(0, int(time.monotonic() - report.received_at))
+        en = i18n.get_language() == "en"
+        failed = report is not None and report.failed
+        stale = age is not None and age >= 45
+        if age is None:
+            message = i18n.translate("查询失败，请重试") if failed else ""
+        else:
+            prefix = i18n.translate("上次结果" if failed else "数据过期" if stale else "本页数据")
+            amount, unit = ((age, "s" if en else "秒") if age < 60 else
+                            (age // 60, "min" if en else "分钟") if age < 3600 else
+                            (age // 3600, "h" if en else "小时"))
+            elapsed = f"{amount} {unit} ago" if en else f"{amount} {unit}前"
+            message = f"{prefix}  ·  {elapsed}"
+        self.freshness.setText(message)
+        state = "danger" if failed or stale else ""
+        if self.freshness.property("state") != state:
+            self.freshness.setProperty("state", state)
+            repolish(self.freshness)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._show_freshness()
+        self.freshness_timer.start()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -288,6 +325,7 @@ class OkxPage(QWidget):
         self._invalidate()
 
     def localize(self):
+        self._show_freshness()
         self.form.sync()
         if self.verified:
             _, settings, limits = self.verified
@@ -338,6 +376,7 @@ class OkxPage(QWidget):
             report.auto.setChecked(False)
             report.reset()
         self._last_fills = None
+        self._show_freshness()
 
     def _credentials_changed(self):
         self._clear_reports()
@@ -371,6 +410,7 @@ class OkxPage(QWidget):
         self.public_snapshot = None
         self.history_rows = ()
         self.feed.reset()
+        self._show_freshness()
         self.auto.setChecked(False)
         self._invalidate()
         self.ranks.setCurrentIndex(0)
@@ -483,8 +523,12 @@ class OkxPage(QWidget):
         elif index == 2:
             i18n.set_text(self.summary, "请选择带单员并核对账户")
             self.localize()
+        elif self.feed.failed:
+            i18n.set_text(self.summary, "查询失败 · 仍显示上次结果" if self.feed.received_at is not None
+                          else "查询失败，请重试")
         else:
             i18n.set_text(self.summary, self.code.text().strip() or "浏览公开带单员，无需 API Key")
+        self._show_freshness()
         self._notice()
 
     def _notice(self):
@@ -507,6 +551,7 @@ class OkxPage(QWidget):
         repolish(self.notice)
 
     def hideEvent(self, event):
+        self.freshness_timer.stop()
         for report in self.private.values():
             report.auto.setChecked(False)
         super().hideEvent(event)
@@ -695,12 +740,15 @@ class OkxPage(QWidget):
             self._invalidate()
             i18n.set_text(self.status, "核对结果已过期，请重新核对")
             return
+        origin = {"snapshot": "公开查询", "ranks": "带单榜", "holdings": "账户持仓",
+                  "pending": "未成交挂单", "fills": "账户成交", "pnl": "跟单盈亏"}.get(job)
         if error:
             if job in self.reports:
                 report = self.reports[job]
                 report.auto.setChecked(False)
                 report.reset(failed=True)
             if job == "snapshot":
+                self.feed.failed = True
                 self.public_snapshot = None
                 self.history_rows = ()
                 if self.watch:
@@ -708,17 +756,21 @@ class OkxPage(QWidget):
                 if self.watch_dialog:
                     self.watch_dialog.render()
                 if self.pages.currentIndex() in (0, 1, 4):
-                    i18n.set_text(self.summary, "查询失败 · 仍显示上次结果")
+                    i18n.set_text(self.summary, "查询失败 · 仍显示上次结果" if self.feed.received_at is not None
+                                  else "查询失败，请重试")
                 self._seen = None
             if job == "write":
                 i18n.set_text(self.state, "请先回交易所核实，切勿直接重试")
-            i18n.set_text(self.status, error)
+            i18n.set_text(self.status, f"{origin} · {error}" if origin else error)
+            self._show_freshness()
             return
-        i18n.set_text(self.status, "更新于 " + datetime.now().strftime("%H:%M:%S"))
+        updated = "更新于 " + datetime.now().strftime("%H:%M:%S")
+        i18n.set_text(self.status, f"{origin} · {updated}" if origin else updated)
         if job in self.reports:
             report = self.reports[job]
             report.show_rows(data)
-            i18n.set_text(self.status, "只读查询完成，未更改跟单设置。")
+            self._show_freshness()
+            i18n.set_text(self.status, f"{origin} · 只读查询完成，未更改跟单设置。")
             if job == "fills" and report.auto.isChecked():
                 self._last_fills, fresh = _new_rows(self._last_fills, data)
                 if fresh and self.app:
@@ -765,6 +817,7 @@ class OkxPage(QWidget):
             self.history.setEmptyHint("本次查询没有返回已平仓记录")
             events = activity(current, history)
             self.feed.show_rows(events)
+            self._show_freshness()
             self._seen, fresh = _new_rows(self._seen, events)
             if fresh and self.timer.isActive() and self.app is not None:
                 self.app._play_sound()
@@ -798,6 +851,7 @@ class OkxPage(QWidget):
 
     def shutdown(self):
         self._closed = True
+        self.freshness_timer.stop()
         self.clear_watch()
         self.auto.setChecked(False)
         self._clear_credentials()
