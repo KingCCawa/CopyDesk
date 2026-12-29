@@ -134,10 +134,18 @@ class WatchDialog(SnapshotDialog):
         self.curve_export.clicked.connect(self.export_equity)
         trend_line = QHBoxLayout()
         trend_line.addWidget(self.trend_label, 1)
+        self.pause = QPushButton()
+        self.pause.setAutoDefault(False)
+        self.pause.clicked.connect(self.toggle_pause)
+        trend_line.addWidget(self.pause)
         trend_line.addWidget(self.curve_export)
         self.body.insertLayout(4, trend_line)
         self.body.insertWidget(5, self.chart)
         self.grid.setEmptyHint("等待新公开仓位")
+        self.render()
+
+    def toggle_pause(self):
+        self.page.toggle_watch_pause()
         self.render()
 
     def export_equity(self):
@@ -185,6 +193,10 @@ class WatchDialog(SnapshotDialog):
     def render(self):
         watch = self.page.watch
         self.show_trend(watch)
+        self.pause.setVisible(bool(watch))
+        self.pause.setEnabled(self.page.watch_matches() and
+                              (self.page.watch_paused or self.page.watch_timer.isActive()))
+        self.pause.setText(i18n.translate("继续模拟跟单" if self.page.watch_paused else "暂停模拟跟单"))
         self.capital.setEnabled(not watch)
         self.ticket.setEnabled(not watch)
         self.toggle.setEnabled(bool(watch or self.page.public_snapshot))
@@ -214,8 +226,16 @@ class WatchDialog(SnapshotDialog):
                             r.price if leg.change is not None else None, local_time(millis(r.open_time)),
                             local_time(millis(r.timestamp)) if leg.change is not None else "—"))
         message = i18n.translate("启动时间") + " " + local_time(watch.started)
-        if not self.page.watch_timer.isActive():
-            message += "   ·   " + i18n.translate("已暂停。复制右上角代码，回到操作播报查询原带单员即可恢复。")
+        if not self.page.watch_matches():
+            message += "   ·   " + i18n.translate("已暂停。复制右上角代码，回到操作播报查询原带单员。")
+        elif self.page.watch_paused:
+            message += "   ·   " + i18n.translate("模拟跟单已手动暂停，需手动继续。")
+        elif not self.page.watch_timer.isActive():
+            message += "   ·   " + i18n.translate("请先查询带单员仓位。")
+        elif self.page.feed.failed:
+            message += "   ·   " + i18n.translate("查询失败，保留原记录等待刷新")
+        elif self.page.watch_rebase:
+            message += "   ·   " + i18n.translate("等待恢复后的首次有效查询，跳过暂停期间的新仓。")
         elif self.page.public_snapshot:
             message += "   ·   " + i18n.translate("更新于") + self.page.public_snapshot[1].strftime(" %H:%M:%S")
         else:
@@ -224,7 +244,7 @@ class WatchDialog(SnapshotDialog):
             message += "   ·   " + i18n.translate("已达记录上限，仅继续结算")
         message += f"   ·   {i18n.translate('模拟持仓')} {len(watch.active)}   ·   {i18n.translate('待确认平仓')} {len(watch.missing)}"
         floating, equity = watch.unrealized, watch.equity
-        if floating is None and self.page.watch_timer.isActive():
+        if floating is None and self.page.watch_timer.isActive() and not self.page.watch_rebase:
             message += "   ·   " + i18n.translate("标记价不全，暂停汇总净值")
         self.status.setText(message)
         self.draw([f"{equity:,.2f}" if equity is not None else "—",

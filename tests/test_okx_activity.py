@@ -206,6 +206,38 @@ class ReportWindow(unittest.TestCase):
         watch.update(code, [replace(row, ref="3", open_time="190")], [])
         self.assertFalse(watch.active)
 
+    def test_manual_pause_survives_public_refresh_and_account_navigation(self):
+        from dataclasses import replace
+        from core.okx_replay import PaperWatch
+        page = self.page
+        code = "AAAA000000000001"
+        page.code.setText(code)
+        page.pages.setCurrentWidget(page.feed)
+        page.watch = watch = PaperWatch(code, 100, 100, 100, [], [])
+        page.watch_timer.start()
+        row = position(dict(subPosId="1", instId="ETH-USDT-SWAP", posSide="long",
+                            openTime="110", openAvgPx="100", markPx="110"), {})
+        watch.update(code, [row], [], now=120)
+        page.toggle_watch_pause()
+        closed = replace(row, price=Decimal(125), timestamp="180")
+        page.pages.setCurrentWidget(page.holdings)
+        page.pages.setCurrentWidget(page.feed)
+        page._finish("snapshot", (code, [], [closed], {}), "")
+        self.assertTrue(page.watch_paused)
+        self.assertFalse(page.watch_timer.isActive())
+        self.assertEqual(watch.available, 0)
+        with patch.object(page, "refresh") as refresh:
+            page.toggle_watch_pause()
+            refresh.assert_called_once()
+        page._finish("snapshot", (code, [replace(row, ref="2")], [closed], {}), "")
+        self.assertEqual((watch.balance, set(watch.legs)), (125, {"1"}))
+        self.assertFalse(page.watch_rebase)
+        page.pages.setCurrentWidget(page.holdings)
+        page.pages.setCurrentWidget(page.feed)
+        paused_entry = replace(row, ref="3", open_time=str(watch.accept_from + 1))
+        page._finish("snapshot", (code, [paused_entry], [], {}), "")
+        self.assertFalse(watch.active)
+
     def test_account_books_and_exact_fill_lookup(self):
         page = self.page
         base = dict(instType="SWAP", instId="ETH-USDT-SWAP", posSide="net", posId="1",

@@ -181,6 +181,8 @@ class OkxPage(QWidget):
         self.replay_button = button("模拟跟单回放", self._replay)
         self.feed.tools.insertWidget(1, self.replay_button)
         self.watch = self.watch_dialog = None
+        self.watch_paused = False
+        self.watch_rebase = False
         self.watch_button = button("持续模拟跟单", self._show_watch)
         self.feed.tools.insertWidget(1, self.watch_button)
         self.watch_timer = QTimer(self)
@@ -424,8 +426,8 @@ class OkxPage(QWidget):
         for field in self.metrics:
             field.setText("—")
         i18n.set_text(self.summary, "请选择带单员并核对账户" if self.pages.currentIndex() == 2 else "等待查询")
-        i18n.set_text(self.status, "模拟记录已保留。重新查询原带单员即可恢复。" if self.watch
-                      else "尚未更改交易所跟单关系")
+        i18n.set_text(self.status, "模拟跟单已手动暂停，需手动继续。" if self.watch_paused else
+                      "模拟记录已保留。重新查询原带单员即可恢复。" if self.watch else "尚未更改交易所跟单关系")
 
     def _select(self, index):
         code = self.ranks.itemData(index)
@@ -450,7 +452,27 @@ class OkxPage(QWidget):
     def clear_watch(self):
         self.watch_timer.stop()
         self.watch = None
+        self.watch_paused = self.watch_rebase = False
         i18n.set_text(self.watch_button, "持续模拟跟单")
+
+    def watch_matches(self):
+        try:
+            return bool(self.watch and lead_code(self.code.text()) == self.watch.code)
+        except ValueError:
+            return False
+
+    def toggle_watch_pause(self):
+        if not self.watch:
+            return
+        if not self.watch_paused:
+            self.watch_paused = self.watch_rebase = True
+            self.watch_timer.stop()
+            self.watch.interrupt()
+            i18n.set_text(self.watch_button, "模拟跟单已暂停")
+        elif self.watch_matches() and not self.is_account_page():
+            self.watch_paused = False
+            self.watch_timer.start()
+            self._watch_tick()
 
     def _watch_tick(self):
         if not self.watch or not self.watch_timer.isActive():
@@ -514,6 +536,7 @@ class OkxPage(QWidget):
             self.auto.setChecked(False)
             if self.watch:
                 self.watch.interrupt()
+                self.watch_rebase = True
         self.controls.setVisible(index not in self.private)
         self.market_metrics.setVisible(index in (0, 1, 4))
         self.auto.setEnabled(index in (0, 1, 4))
@@ -792,9 +815,11 @@ class OkxPage(QWidget):
             code, current, history, stats = data
             self.public_snapshot = code, datetime.now(), tuple(current)
             self.history_rows = tuple(history)
-            if self.watch and self.watch.code == code and not self.is_account_page():
-                resume = not self.watch_timer.isActive()
+            if (self.watch and self.watch.code == code and not self.watch_paused
+                    and not self.is_account_page()):
+                resume = self.watch_rebase or not self.watch_timer.isActive()
                 self.watch.update(code, current, history, resume=resume)
+                self.watch_rebase = False
                 if resume:
                     self.watch_timer.start()
                     i18n.set_text(self.watch_button, "查看模拟跟单")

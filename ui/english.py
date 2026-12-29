@@ -1,6 +1,9 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "模拟跟单已手动暂停，需手动继续。": "Manually paused. Select Resume paper copy to continue.",
+    "等待恢复后的首次有效查询，跳过暂停期间的新仓。":
+        "Waiting for a fresh snapshot. Entries from the pause will be skipped.",
     "上次结果": "Previous results", "本页数据": "This view", "带单榜": "Trader rankings",
     "成交进度": "Filled %", "成交进度 %": "Filled %", "全部时长": "All ages",
     "至少 5 分钟": "5 min or more", "至少 30 分钟": "30 min or more",
@@ -11,8 +14,8 @@ LABELS = {
     "模拟跟单已暂停": "Paper watch paused",
     "模拟记录已保留。重新查询原带单员即可恢复。": "Paper records retained. Load the original trader to resume.",
     "模拟跟单已恢复，暂停期间的新仓已跳过。": "Paper watch resumed. New positions during the pause were skipped.",
-    "已暂停。复制右上角代码，回到操作播报查询原带单员即可恢复。":
-        "Paused. Copy the code at the top right and load it in Activity Feed to resume.",
+    "已暂停。复制右上角代码，回到操作播报查询原带单员。":
+        "Paused. Copy the code at the top right and load it in Activity Feed.",
     "导出净值 CSV": "Export equity CSV", "连续区间": "Segment", "本机采样时间": "Local sample time",
     "等待下一次完整估值": "Waiting for fresh marks",
     "等待连续两次完整估值，暂停或缺价后重新绘图。":
