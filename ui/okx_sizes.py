@@ -1,42 +1,13 @@
 """Compare local OKX replay sizes without touching the active paper session."""
 from PySide6.QtCore import Qt, QSignalBlocker
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QDialog, QHBoxLayout, QPushButton, QSpinBox,
-                               QTableWidgetItem, QVBoxLayout)
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QPushButton, QSpinBox, QVBoxLayout)
 
 import i18n
 from core.okx_activity import millis
 from core.okx_replay import compare_sizes
 from core.okx_review import csv_bytes
-from theme_qss import CURRENT
-from ui.okx_activity import fmt, local_time, save_csv
-from ui.table import DataTable
+from ui.okx_activity import fmt, local_time, save_csv, report_table, fill_report
 from ui.widgets import label
-
-
-def _table(heads, widths):
-    table = DataTable(heads, widths, False)
-    table.setHorizontalHeaderLabels(heads)
-    table.setSelectionBehavior(DataTable.SelectRows)
-    table.setSelectionMode(DataTable.SingleSelection)
-    table.setEditTriggers(DataTable.NoEditTriggers)
-    table.verticalHeader().hide()
-    table.verticalHeader().setDefaultSectionSize(32)
-    table.setShowGrid(False)
-    table.setAlternatingRowColors(True)
-    return table
-
-
-def _fill(table, rows, signed=()):
-    table.setRowCount(len(rows))
-    for i, row in enumerate(rows):
-        for j, value in enumerate(row):
-            text = value if isinstance(value, str) else fmt(value)
-            item = QTableWidgetItem(text)
-            item.setToolTip(text)
-            if j in signed and value:
-                item.setForeground(QColor(CURRENT["POS" if value > 0 else "NEG"]))
-            table.setItem(i, j, item)
 
 
 class SizeComparison(QDialog):
@@ -80,12 +51,12 @@ class SizeComparison(QDialog):
                       tr("盈亏差额", "P&L vs base"), tr("余额最大回撤", "Max drawdown"),
                       tr("峰值占用", "Peak reserved"), tr("已模拟", "Filled"),
                       tr("本金不足", "No funds"), tr("资料不全等", "Invalid")]
-        self.grid = _table(self.heads, [142, 130, 130, 135, 134, 82, 102, 95])
+        self.grid = report_table(self.heads, [142, 130, 130, 135, 134, 82, 102, 95])
         body.addWidget(self.grid, 3)
         self.description = label("", "caption")
         self.description.setWordWrap(True)
         body.addWidget(self.description)
-        self.details = _table([tr("合约", "Contract"), tr("方向", "Side"),
+        self.details = report_table([tr("合约", "Contract"), tr("方向", "Side"),
                                tr("开仓时间", "Entry time"), tr("基准结果", "Base result"),
                                tr("对比结果", "Selected result"), tr("盈亏差 USDT", "P&L Δ USDT")],
                               [158, 75, 188, 183, 183, 134])
@@ -127,7 +98,7 @@ class SizeComparison(QDialog):
                                  len(r.legs)-case.filled-case.insufficient))
         target = next(i for i, case in enumerate(self.cases) if case.ticket == self.custom.value())
         with QSignalBlocker(self.grid):
-            _fill(self.grid, self.summary, (1, 2))
+            fill_report(self.grid, self.summary, (1, 2))
             self.grid.item(0, 0).setText(fmt(self.baseline) + self.word(" · 基准", " · Base"))
             self.grid.setCurrentCell(target, 0)
             self.grid.selectRow(target)
@@ -154,7 +125,7 @@ class SizeComparison(QDialog):
             f"新增 {added} 笔，少参与 {skipped} 笔，合计影响 {changed:+,.4f} USDT",
             f"Entry {case.ticket:,} USDT  ·  Shared trades {shared:+,.4f}  ·  "
             f"{added} added and {skipped} missed ({changed:+,.4f} USDT)"))
-        _fill(self.details, rows, (5,))
+        fill_report(self.details, rows, (5,))
 
     def save(self):
         headers = self.heads + [self.word("新增笔数", "Added"), self.word("少参与笔数", "Missed"),

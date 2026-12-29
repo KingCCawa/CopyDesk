@@ -1,6 +1,8 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "交易员画像": "Trader profile",
+    "按批次计算": "per entry",
     "全部记录": "All records", "盈利平仓": "Winning exits", "亏损平仓": "Losing exits",
     "持平平仓": "Flat exits", "跳过的记录": "Skipped entries",
     "模拟启动时间": "Paper session start", "回放数据查询时间": "Replay snapshot time",

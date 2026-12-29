@@ -184,7 +184,12 @@ class ReconciliationMixin:
             try:
                 self._checks_rows = compare_positions(**data, equity=equity, rule=self.rule)
                 wallet = data["wallet"]
+                bases = {v.get("entry_wallet", wallet) for v in data["totals"].values()}
+                if len(bases) == 1:
+                    wallet = next(iter(bases))
                 scale = f"{equity * self.rule.copy_multiplier / wallet:.6f}" if wallet > 0 and equity > 0 else "—"
+                if len(bases) > 1:
+                    scale = i18n.translate("按批次计算")
                 count = sum(not r.aligned for r in self._checks_rows)
                 source = "本程序权益" if pinned else "试算金额" if preview is not None else "模拟权益"
                 i18n.set_text(self.sim_summary,

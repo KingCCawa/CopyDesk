@@ -51,7 +51,9 @@ class LeadFeed:
             received = time.monotonic()
             wall = time.time()
             try:
-                if self._detail_cache is None or received - self._detail_ts >= 60:
+                new_entry = any(f.action == "OPEN" and f.key not in self._signal_clock.observations
+                                for f in fills)
+                if self._detail_cache is None or received - self._detail_ts >= 60 or new_entry:
                     data = self.api.detail()
                     balance = float(data.get("marginBalance") or 0)
                     if not isfinite(balance) or balance <= 0:

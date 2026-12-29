@@ -76,6 +76,8 @@ Each batch covers up to three traders, with a one-minute wait between batches. L
 
 ## How much will Binance copy?
 
+**What if the trader only withdraws funds?** The Binance source build saves the wallet estimate first observed for each entry. A balance change alone cannot increase an existing batch's catch-up target. Public balances do not reveal the cause of a change. [Sizing limits](docs/GUIDE.md#entry-basis)
+
 **The copy multiplier sets the target position. Order leverage affects the margin required.** Suppose proportional sizing gives a 1,000 USDT position. At a 1× copy multiplier, moving from 10× to 20× leverage reduces estimated initial margin from 100 to 50 USDT. The target stays at 1,000 USDT.
 
 | Copy multiplier · Target size | Order leverage · Estimated margin |
@@ -97,6 +99,8 @@ Open **Trade Events → Entry gaps**, select a signal and press `Enter`. Say the
 <a name="okx-gallery"></a>
 
 ## OKX
+
+In the source build, **Activity Feed → Trader profile** shows dependence on the largest win, P&L without it, loss streaks and typical holding time by currency. Add optional BTC context or inspect net increases observed across refreshes. [Sample limits](docs/GUIDE.md#okx-profile)
 
 **Paper replay → Compare sizes** (source build) replays the same trades at several entry sizes. See how much of the P&L difference comes from sizing and which trades were skipped when funds ran low. [Worked example](docs/GUIDE.md#okx-sizes)
 

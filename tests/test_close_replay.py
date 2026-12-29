@@ -49,6 +49,44 @@ class CloseReplayTests(TestCase):
         self.assert_position(engine, broker, .025)
         self.assertEqual(len(self.trade_types(broker)), 2)
 
+    def test_balance_only_change_never_resizes_old_entries_even_after_restart(self):
+        from dataclasses import replace
+        from core.reconciliation import capture_positions, compare_positions
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "state.db"
+            store = StateStore(path)
+            try:
+                engine, broker = self.engine(store=store)
+                engine.process([self.entry], lead_balance=300000)
+                for wallet in (150000, 150000, 600000):
+                    result = engine.process([self.entry], lead_balance=wallet)
+                    self.assertFalse(result["signals"])
+                    self.assert_position(engine, broker, .05)
+                    snapshot = capture_positions(engine, broker.get_positions(), {self.symbol: (.1, .001)})
+                    check, = compare_positions(**snapshot, equity=10000, rule=engine.rule)
+                    self.assertEqual((check.target, check.top_up), (.05, 0))
+            finally:
+                store.close()
+            store = StateStore(path)
+            try:
+                restored, broker = self.engine(store=store, broker=broker)
+                restored.process([self.entry], lead_balance=150000)
+                self.assert_position(restored, broker, .05)
+                self.assertEqual(len(self.trade_types(broker)), 1)
+                addition = replace(self.entry, ts=self.half.ts)
+                restored.process([self.entry, addition], lead_balance=150000)
+                self.assert_position(restored, broker, .15)
+                restored.process([self.entry, addition], lead_balance=75000)
+                self.assert_position(restored, broker, .15)
+                self.assertEqual(len(self.trade_types(broker)), 2)
+                close = replace(self.half, ts=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+                for balance in (150000, 75000):
+                    restored.process([self.entry, addition, close], lead_balance=balance)
+                    self.assertEqual(self.trade_types(broker), ["LIMIT", "LIMIT", "CLOSE"])
+                    self.assertEqual(restored._replay.totals[self.symbol, "LONG"]["entry_wallet"], 200000)
+            finally:
+                store.close()
+
     def test_partial_exit_not_replayed_after_restart(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "state.db"

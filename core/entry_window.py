@@ -1,5 +1,6 @@
 """A public history can arrive minutes late. Never date a catch-up order 'now'."""
 from math import isfinite
+from core.entry_basis import grouped_wallet
 
 
 def parse_age_limit(value):
@@ -19,6 +20,7 @@ def fresh(stamp, now, limit):
 def eligible_lots(replay, stamp_of, now, limit, after=0.0):
     """Keep the complete ledger for exits. Size new entries only from surviving fresh lots."""
     groups = {}
+    batches = {}
     for lot in replay.surviving:
         stamp = stamp_of(lot.ts)
         if not fresh(stamp, now, limit) or stamp <= after or lot.qty <= 0:
@@ -28,6 +30,12 @@ def eligible_lots(replay, stamp_of, now, limit, after=0.0):
         g["qty"] += lot.left
         g["notional"] += lot.notional * (lot.left / lot.qty)
         g["last_key"] = lot.key
+        if hasattr(lot, "entry_wallet"):
+            batches.setdefault((lot.symbol, lot.side), []).append(lot)
         # A grouped order expires as soon as any included lot expires.
         g["ts"] = min(g["ts"], lot.ts)
+    for key, lots in batches.items():
+        total = replay.totals[key]
+        groups[key]["entry_wallet"] = (total["entry_wallet"] if groups[key]["qty"] == total["qty"]
+                                       else grouped_wallet(lots, 0))
     return groups

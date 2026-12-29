@@ -25,6 +25,24 @@ def client(*rows):
 
 
 class Reports(unittest.TestCase):
+    def test_profile_keeps_currencies_and_days_separate(self):
+        from dataclasses import replace
+        from core.okx_profile import DAY, previous_days, regime, summarize, observed_increases
+        first = position(dict(subPosId="1", instId="ETH-USDT-SWAP", posSide="long",
+                              openTime=str(2*DAY), closeTime=str(3*DAY), openAvgPx="100",
+                              ccy="USDT", pnl="10", subPos="1"), {}, True)
+        loss = replace(first, pnl=Decimal(-3), timestamp=str(4*DAY))
+        result = summarize([loss, first, loss, replace(loss, timestamp=str(5*DAY))])
+        self.assertEqual((result.total, result.streak, result.without_best), (1, 2, -9))
+        self.assertEqual(summarize([replace(first, currency="")]).total, None)
+        with self.assertRaises(ValueError):
+            summarize([first, replace(loss, currency="BTC")])
+        days = previous_days([(DAY, 100, 102, 99, 101), (2*DAY, 100, 100, 90, 90)])
+        self.assertEqual(regime(first, days), "up")
+        self.assertFalse(list(observed_increases([first], [replace(first, pnl=None)], 1)))
+        change, = observed_increases([first], [replace(first, contracts=2, opened=99)], 1)
+        self.assertTrue(change.adverse)
+
     def test_size_changes_align_simultaneous_exits_and_reuse_released_funds(self):
         from dataclasses import replace
         from core.okx_replay import compare_sizes

@@ -47,7 +47,8 @@ def compare_positions(totals, positions, book, pending, unconfirmed, wallet, equ
         if not lead:
             target = 0.0
         elif all(isfinite(n) and n > 0 for n in (lead, notional, tick, step, wallet, equity)):
-            target = target_position(notional, lead, side, wallet, equity, tick, step, rule)["target_qty"]
+            target = target_position(notional, lead, side, leg.get("entry_wallet", wallet),
+                                     equity, tick, step, rule)["target_qty"]
         gap = None if target is None else round(target - booked, 12)
         if key in unconfirmed:
             status = "待核实"
@@ -84,7 +85,7 @@ def compare_positions(totals, positions, book, pending, unconfirmed, wallet, equ
             amount, reason = 0., "无有效批次"
         else:
             lot = eligible[key]
-            plan = target_position(lot["notional"], lot["qty"], side, wallet,
+            plan = target_position(lot["notional"], lot["qty"], side, lot.get("entry_wallet", wallet),
                                    equity, tick, step, rule)
             delta = round(plan["target_qty"] - booked, 12)
             if delta <= 0:

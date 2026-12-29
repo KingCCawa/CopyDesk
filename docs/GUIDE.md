@@ -173,6 +173,12 @@ Both dialogs use a fixed example. Suppose the trader has a 1,000 USDT wallet and
 
 **Target quantity = eligible trader quantity × (your capital basis ÷ trader wallet balance) × copy multiplier.** CopyDesk rounds down to the contract lot size. Reductions follow the fraction the trader closes. At the same size, higher leverage reduces the initial margin buffer on isolated positions. Larger positions magnify both gains and losses.
 
+<a name="entry-basis"></a>
+
+**Balance changes in the Binance source build**. Public data cannot verify a trader's transfers. CopyDesk saves each batch's first observed wallet estimate locally and refreshes the balance on new entry signals. With your capital and settings unchanged, a 0.05 BTC target remains 0.05 if the lead balance halves without a new trade. An equal new entry at the lower estimate adds 0.10 BTC for a combined 0.15 BTC. Partial exits preserve the blended ratio. Older installations can only use the last saved balance and current estimate when batch history is missing.
+
+Public fills can arrive late or be incomplete. Wallet estimates depend on visible positions and marks. Signal age, your equity, risk limits, pending orders and fills still matter. This does not control OKX native copying or cancel orders already sent.
+
 [See the synced portfolio estimate](binance-multiplier-en.png) · The side panel uses visible positions, including some that may be too old to copy. Here, 5× copying targets 450 USDT. At 2× leverage, estimated margin is 225 USDT, above the 100 USDT budget. The estimate for a 1% adverse move on each position excludes fees and funding and does not predict liquidation.
 
 #### When a contract has a lower leverage cap
@@ -247,6 +253,12 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 
 <a name="okx-review"></a>
 #### OKX review
+
+<a name="okx-profile"></a>
+
+**Activity Feed → Trader profile** (source build). Query positions first. The profile uses up to 100 returned public closes independently of feed filters. P&L is separated by currency and omitted for unknown units. Top win share divides the largest win by gross wins. Median duration uses valid times only. All closes in a millisecond must be losses to extend a streak. Missing P&L breaks it. Balance changes do not count as trading P&L.
+
+Optional BTC context uses the previous UTC day's Binance BTCUSDT futures move with ±1% thresholds. Missing days remain unmatched. The separate observation view retains up to 200 net increases across consecutive public snapshots at most 60 seconds apart. A falling long average or rising short average suggests adverse scaling. Individual fills cannot be reconstructed. Switching traders clears the observations.
 
 <a name="okx-sizes"></a>
 

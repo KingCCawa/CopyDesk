@@ -30,10 +30,12 @@ def exposure_preview(snapshot, equity, multiplier, leverage):
     if not snapshot or not snapshot.get("totals"):
         return None
     wallet = float(snapshot["wallet"])
-    legs = [float(row["notional"]) for row in snapshot["totals"].values() if row.get("qty", 0) > 0]
-    if not legs or not all(isfinite(v) and v > 0 for v in (wallet, equity, leverage, *legs)):
+    legs = [(float(row["notional"]), float(row.get("entry_wallet", wallet)))
+            for row in snapshot["totals"].values() if row.get("qty", 0) > 0]
+    if not legs or not all(isfinite(v) and v > 0 for v in (wallet, equity, leverage)) or any(
+            not isfinite(v) or v <= 0 for pair in legs for v in pair):
         return None
-    gross = sum(legs) / wallet * parse_multiplier(multiplier)
+    gross = sum(amount / basis for amount, basis in legs) * parse_multiplier(multiplier)
     return gross, gross * equity / leverage
 
 

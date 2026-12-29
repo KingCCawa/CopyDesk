@@ -73,6 +73,31 @@ def save_csv(parent, caption, kind, content):
         QMessageBox.warning(parent, caption, i18n.translate("无法保存 CSV 文件。"))
 
 
+def report_table(heads, widths):
+    table = DataTable(heads, widths, False)
+    table.setHorizontalHeaderLabels(heads)
+    table.setSelectionBehavior(DataTable.SelectRows)
+    table.setSelectionMode(DataTable.SingleSelection)
+    table.setEditTriggers(DataTable.NoEditTriggers)
+    table.verticalHeader().hide()
+    table.verticalHeader().setDefaultSectionSize(32)
+    table.setShowGrid(False)
+    table.setAlternatingRowColors(True)
+    return table
+
+
+def fill_report(table, rows, signed=()):
+    table.setRowCount(len(rows))
+    for i, row in enumerate(rows):
+        for j, value in enumerate(row):
+            text = value if isinstance(value, str) else fmt(value)
+            item = QTableWidgetItem(text)
+            item.setToolTip(text)
+            if j in signed and value:
+                item.setForeground(QColor(CURRENT["POS" if value > 0 else "NEG"]))
+            table.setItem(i, j, item)
+
+
 class ReportBase(QWidget):
     def __init__(self, kind):
         super().__init__()
@@ -81,7 +106,7 @@ class ReportBase(QWidget):
         body = QVBoxLayout(self)
         body.setContentsMargins(0, 4, 0, 0)
         body.setSpacing(12)
-        actions = QHBoxLayout()
+        self.actions = actions = QHBoxLayout()
         body.addLayout(actions)
         self.search = QLineEdit()
         self.search.setClearButtonEnabled(True)

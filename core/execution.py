@@ -614,7 +614,7 @@ class ExecutionMixin:
                 tick, step = self._symbol_steps(f.symbol)
                 t = target_position(
                     float(ctx.get("notional", f.notional)),
-                    float(ctx.get("qty", f.qty)), f.side, wallet, equity,
+                    float(ctx.get("qty", f.qty)), f.side, ctx.get("entry_wallet", wallet), equity,
                     tick, step, self.rule,
                     live_price=float((marks or {}).get(f.symbol, 0.0) or 0.0)) if tick and step else None
                 if t:

@@ -21,6 +21,7 @@ from ui.widgets import ComboBox, card, label, repolish, scroll_host
 from network.okx import OkxClient, Credentials, OkxError
 from core.okx import (LeadMonitor, Plan, account_status, amendment, change_copy, lead_code,
                       number, one, ranked)
+from core.okx_profile import observed_increases
 
 
 def _new_rows(previous, rows):
@@ -178,6 +179,10 @@ class OkxPage(QWidget):
         self.pnl = Report("pnl")
         self.pnl.share.clicked.connect(self._share_pnl)
         self.feed = Report("activity")
+        self.increases = ()
+        self.profile_button = button("交易员画像", self._show_profile)
+        self.profile_button.setEnabled(False)
+        self.feed.actions.addWidget(self.profile_button)
         self.replay_button = button("模拟跟单回放", self._replay)
         self.feed.tools.insertWidget(1, self.replay_button)
         self.watch = self.watch_dialog = None
@@ -411,6 +416,8 @@ class OkxPage(QWidget):
             i18n.set_text(self.watch_button, "模拟跟单已暂停")
         self.public_snapshot = None
         self.history_rows = ()
+        self.increases = ()
+        self.profile_button.setEnabled(False)
         self.feed.reset()
         self._show_freshness()
         self.auto.setChecked(False)
@@ -493,6 +500,15 @@ class OkxPage(QWidget):
         finally:
             self.watch_dialog = None
             dialog.deleteLater()
+
+    def _show_profile(self):
+        from ui.okx_profile import TraderProfile
+        if not self.public_snapshot:
+            return
+        code, observed, _ = self.public_snapshot
+        dialog = TraderProfile(self, code, observed, self.history_rows, self.increases)
+        dialog.exec()
+        dialog.deleteLater()
 
     def _replay(self):
         from ui.okx_replay import PaperReplay
@@ -772,6 +788,7 @@ class OkxPage(QWidget):
                 report.reset(failed=True)
             if job == "snapshot":
                 self.feed.failed = True
+                self.profile_button.setEnabled(False)
                 self.public_snapshot = None
                 self.history_rows = ()
                 if self.watch:
@@ -813,8 +830,17 @@ class OkxPage(QWidget):
                 self.ranks.showPopup()
         elif job == "snapshot":
             code, current, history, stats = data
-            self.public_snapshot = code, datetime.now(), tuple(current)
+            observed = datetime.now()
+            if self.public_snapshot:
+                owner, last, prior = self.public_snapshot
+                if owner != code:
+                    self.increases = ()
+                elif 0 < (observed - last).total_seconds() <= 60:
+                    changes = observed_increases(prior, current, int(observed.timestamp() * 1000))
+                    self.increases = (self.increases + tuple(changes))[-200:]
+            self.public_snapshot = code, observed, tuple(current)
             self.history_rows = tuple(history)
+            self.profile_button.setEnabled(bool(self.history_rows or self.increases))
             if (self.watch and self.watch.code == code and not self.watch_paused
                     and not self.is_account_page()):
                 resume = self.watch_rebase or not self.watch_timer.isActive()

@@ -30,6 +30,7 @@ from collections import deque
 from dataclasses import dataclass
 from datetime import datetime
 from math import floor, isfinite
+from decimal import Decimal
 from typing import Any
 
 from feed import Fill, Rule, entry_limit_price, EXAMPLE_PORTFOLIO_ID
@@ -60,6 +61,7 @@ from risk.limits import Limits
 from core.review import ReviewBook
 from core.entry_window import eligible_lots, fresh
 from core.exit_basis import ExitBasis
+from core.entry_basis import EntryBasis
 from core.sizing import target_position, entry_step
 from risk.capacity import entry_leverage, fit_entry
 from core.orders import EntryJournal, OrderLifecycle
@@ -157,6 +159,7 @@ class CopyEngine(OrderLifecycle):
         self.limits = Limits()
         self.journal = EntryJournal(store)
         self.exit_basis = ExitBasis(store, self.portfolio_id)
+        self.entry_basis = EntryBasis(store, self.portfolio_id)
         self.risk_locked = bool(store and store.get("risk_locked") == "1")
         self.orders_ready = True
         self.resume_cutoff = 0.0
@@ -325,14 +328,7 @@ class CopyEngine(OrderLifecycle):
                 {f"{s}|{side}": v for (s, side), v in self.ledger.items()}))
 
     def _update_wallet(self, ws, realized_delta: float = 0.0) -> dict | None:
-        """更新带单员钱包余额，并识别出入金。
-
-        钱包余额已经剔除了未实现盈亏，所以它只在两种情况下变：已实现盈亏、
-        出入金。realized_delta 是本轮新处理 CLOSE 的已实现盈亏，那属于交易
-        结果不是出入金，比较前先扣掉，否则每次平仓都会误报「保证金变动」。
-
-        口径切换（空仓 <-> 有仓）那一轮不比较：推算值和精确值不可比。
-        """
+        """记录钱包估算值，不根据余额差推断交易或出入金。"""
         prev = self.lead_wallet
         prev_anchored = self._wallet_anchored
         self.wallet_state = ws
@@ -377,6 +373,9 @@ class CopyEngine(OrderLifecycle):
         if self.store:
             self.store.set("exit_basis_v1", "{}")
         self.exit_basis = ExitBasis(self.store, self.portfolio_id)
+        if self.store:
+            self.store.set(self.entry_basis.KEY, "")
+        self.entry_basis = EntryBasis(self.store, self.portfolio_id)
         self.follow_start_wall = 0.0      # 由基线轮按窗口内最新成交时间确定
         self.seen.clear()
         self.review.rows.clear()
@@ -594,6 +593,9 @@ class CopyEngine(OrderLifecycle):
         return eligible_lots(replay, self._stamp, time.time(), self._entry_limit(), after)
 
     def _may_enter(self):
+        if self.wallet_state is not None and not (
+                isfinite(self.wallet_state.wallet) and self.wallet_state.wallet > 0):
+            return False
         deadline = self._entry_deadline
         if deadline is not None and (not isfinite(deadline) or time.monotonic() >= deadline):
             self.log.warning("本轮带单数据已过期，暂停新增委托并保留平仓处理")
@@ -616,6 +618,7 @@ class CopyEngine(OrderLifecycle):
             return False
         age_limit = self._entry_limit()
         oldest = self._stamp(f.ts)
+        group = self._replay.totals.get((symbol, f.side)) if self._replay else None
         if age_limit > 0:
             if not fresh(oldest, time.time(), age_limit):
                 note("信号过期")
@@ -687,6 +690,8 @@ class CopyEngine(OrderLifecycle):
         # 他的均价的幅度会全部变成数量偏差，界面上显示的应开数量就不是
         # 实盘真正会下的数量，等于让排查页骗人。
         base = self.lead_wallet if self.lead_wallet > 0 else self.rule.lead_balance
+        if group:
+            base = group.get("entry_wallet", base)
         try:
             qty_step = entry_step(self.executor.binance, symbol)
         except Exception:
@@ -718,7 +723,8 @@ class CopyEngine(OrderLifecycle):
         self._pos_seen[symbol] = have
         # 先按逐仓预算裁剪，再按交易所步进格式化：
         # 顺序反了的话，format_quantity 取整后的量可能又超出预算一点。
-        gap = max(0.0, target_qty - book)
+        # Binary subtraction can turn a 0.100 step-aligned gap into 0.099999…
+        gap = max(0.0, float(Decimal(str(target_qty)) - Decimal(str(book))))
         facts.update(target=target_qty, booked=book, requested=gap, limit=limit)
         if not target_qty:
             reasons.append("目标数量为零")
@@ -1359,14 +1365,14 @@ class CopyEngine(OrderLifecycle):
                 continue
             if tick <= 0 or step <= 0:
                 continue
-            t = target_position(notional, qty, side, base,
+            t = target_position(notional, qty, side, t.get("entry_wallet", base),
                                 self.rule.my_equity, tick, step, self.rule)
             limit = t["limit"]
             target_notional = t["target_notional"]
             target_qty = t["target_qty"]
             # 补差按「目标 - 已跟账本」：手动平掉的仓位账本没减，
             # 所以这里 gap 为 0，不会把用户平掉的仓偷偷补回来。
-            gap = target_qty - book
+            gap = float(Decimal(str(target_qty)) - Decimal(str(book)))
             if gap <= 0:
                 continue
             if gap * limit < max(5.0, target_notional * 0.05):
@@ -1776,15 +1782,17 @@ class CopyEngine(OrderLifecycle):
         rep = replay_lead(fills)
         self._replay = rep
         # 账本每轮由全量重放覆盖，不再靠增量累加（那样会漏历史仓、被加仓打乱）
-        self.ledger = {k: t["qty"] for k, t in rep.totals.items()}
-        self._save_ledger()
 
         # 敞口比例的分母用「钱包余额」而不是 marginBalance：后者含未实现
         # 盈亏，他浮亏越深分母越小，同一笔开仓算出的比例越大，跟单人会在
         # 最不该加仓的位置被动加杠杆。空仓时两者相等，是每次的校准点。
         balance = (float(lead_balance) if lead_balance is not None
                    else float(self.rule.lead_balance or 0.0))
-        self._update_wallet(wallet_state(rep, balance, marks or {}), 0.0)
+        observed = wallet_state(rep, balance, marks or {})
+        self.entry_basis.bind(rep, observed.wallet, self.lead_wallet, self.ledger)
+        self.ledger = {k: t["qty"] for k, t in rep.totals.items()}
+        self._save_ledger()
+        self._update_wallet(observed, 0.0)
 
         if self.needs_baseline:
             self.needs_baseline = False
@@ -1829,8 +1837,7 @@ class CopyEngine(OrderLifecycle):
         # With fresh-lot sizing, OPEN already uses final surviving quantities.
         # Queue reductions before entries but leave UI signals chronological.
         events = self.drain(fills, queue_closes=follow and self._entry_limit() > 0, monitoring=not follow)
-        # 已实现盈亏本身就会让钱包余额变化，那是交易结果不是出入金；
-        # 扣掉它才能把「他动了保证金」分离出来。按 key 去重，
+        # 已知平仓盈亏仅用于余额差额诊断，不能据此确认资金划转。按 key 去重，
         # _unsee 重试的同一笔 CLOSE 不会重复计入。
         realized = 0.0
         for f in events:

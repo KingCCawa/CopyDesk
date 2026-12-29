@@ -89,6 +89,15 @@ class FeedTests(TestCase):
         self.assertEqual(self.lead._detail_ts, previous)
         self.lead.api.fills.assert_called_once()
 
+    def test_new_entry_refreshes_recent_wallet_without_turning_balance_into_a_fill(self):
+        self.lead.fetch_events(self.cfg)
+        self.lead.api.detail.return_value = {"marginBalance": "600"}
+        self.assertEqual(self.lead.fetch_events(self.cfg)[0], [])
+        self.lead.api.fills.return_value = [Fill("2026-01-01 00:00:00", "OPEN", "LONG", "ETHUSDT", 3000, 1, 3000)]
+        self.assertEqual(self.lead.fetch_events(self.cfg)[1]["balance"], 600)
+        self.lead.fetch_events(self.cfg)
+        self.assertEqual(self.lead.api.detail.call_count, 2)
+
     def test_non_finite_balance_rejected(self):
         for invalid in ["nan", "inf", "-12", "0", None]:
             self.lead.api.detail.return_value = {"marginBalance": invalid}
