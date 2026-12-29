@@ -1,6 +1,7 @@
 """Positions and open orders share filters, read-only navigation and masked export."""
 from datetime import datetime
 from decimal import Decimal
+import time
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
@@ -17,6 +18,7 @@ from ui.widgets import CheckBox, ComboBox, card, label
 
 class AccountBook(ReportBase):
     open_fills = Signal(str)
+    snapshot_changed = Signal(bool)
 
     def __init__(self, kind):
         super().__init__(kind)
@@ -81,12 +83,16 @@ class AccountBook(ReportBase):
 
     def reset(self, failed=False):
         self.observed = None
+        self.received_at = None
         self.filter.setCurrentIndex(0)
         super().reset(failed)
+        self.snapshot_changed.emit(failed)
 
     def show_rows(self, rows):
         self.observed = datetime.now()
+        self.received_at = time.monotonic()
         super().show_rows(rows)
+        self.snapshot_changed.emit(False)
 
     def _matches(self, r, match, option):
         if match not in r.instrument.casefold() and not (self.orders and match in r.key.casefold()):

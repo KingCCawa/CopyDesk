@@ -1,7 +1,7 @@
 """Local OKX paper sessions, historical replay and account checks."""
 import time
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QTableWidgetItem
 
 import i18n
@@ -12,7 +12,7 @@ from theme_qss import CURRENT
 from ui.chart import EquityCurve
 from ui.okx_activity import fmt, local_time, save_csv
 from ui.table import DataTable
-from ui.widgets import card, label, CheckBox
+from ui.widgets import card, label, CheckBox, repolish
 
 
 class SnapshotDialog(QDialog):
@@ -276,8 +276,11 @@ class PaperReplay(SnapshotDialog):
 class RiskCenter(SnapshotDialog):
     kind = "risk"
 
-    def __init__(self, parent, source, rows):
-        super().__init__(parent, "OKX 风控中心", source, rows)
+    def __init__(self, parent):
+        super().__init__(parent, "OKX 风控中心", "", parent.holdings.rows)
+        self.page = parent
+        self.book = parent.holdings
+        self.failed = False
         self.distance = self.field("强平距离 ≤", 10, 100, "%")
         self.weight = self.field("合约占比 ≥", 50, 100, "%")
         self.only = CheckBox(i18n.translate("仅提示项"))
@@ -290,12 +293,82 @@ class RiskCenter(SnapshotDialog):
                     if self.en else "全账户持仓快照。强平距离以标记价为基准，合约占比按多空名义价值绝对值合计。"
                     "阈值只用于本次查看，不发送通知、不下单、不自动止损。"))
         self.grid.setEmptyHint("没有符合筛选条件的记录")
+        line = QHBoxLayout()
+        self.body.insertLayout(3, line)
+        self.freshness = label("", "caption")
+        self.freshness.setWordWrap(True)
+        line.addWidget(self.freshness, 1)
+        self.refresh = QPushButton(i18n.translate("刷新账户数据"))
+        self.refresh.setAutoDefault(False)
+        self.refresh.clicked.connect(self.request_update)
+        line.addWidget(self.refresh)
+        QShortcut(QKeySequence("F5"), self, activated=self.request_update)
+        self.clock = QTimer(self)
+        self.clock.timeout.connect(self.update_status)
+        self.clock.start(1000)
+        self.book.snapshot_changed.connect(self.receive)
         self.distance.valueChanged.connect(self.render)
         self.weight.valueChanged.connect(self.render)
         self.only.toggled.connect(self.render)
+        self.receive(False)
+
+    def request_update(self):
+        if self.page.pages.currentWidget() is self.book and not self.page.busy:
+            self.book.refresh.click()
+        self.update_status()
+
+    def save(self):
+        if not self.book.observed or not self.records:
+            return
+        headers = (["Environment", "Local sample time", "Gap limit %", "Weight limit %"] if self.en
+                   else ["环境", "本机采样时间", "强平距离阈值 %", "合约占比阈值 %"])
+        snapshot = (self.page.mode.currentText(), self.book.observed.strftime("%Y-%m-%d %H:%M:%S"),
+                    self.distance.value(), self.weight.value())
+        rows = ((*snapshot, *(i18n.translate(v) if isinstance(v, str) else v for v in row))
+                for row in self.records)
+        save_csv(self, self.export.text(), self.kind, csv_bytes(headers + self.heads, rows))
+
+    def receive(self, failed):
+        self.failed = failed
+        self.rows = tuple(self.book.rows)
+        if self.book.observed is None and not failed:
+            self.draw(["—"] * 4, [], {})
+            self.reject()
+            return
+        self.source.setText(self.page.mode.currentText() + (
+            f"  ·  {self.book.observed:%Y-%m-%d %H:%M:%S}" if self.book.observed else ""))
+        self.update_status()
         self.render()
 
+    def update_status(self):
+        busy = bool(self.page.busy)
+        self.refresh.setEnabled(not busy and self.page.pages.currentWidget() is self.book)
+        age = int(time.monotonic() - self.book.received_at) if self.book.received_at is not None else None
+        stale = age is None or age >= 45
+        if busy:
+            message = i18n.translate("正在请求 OKX…")
+        elif self.failed:
+            message = ("Refresh failed. Figures cleared. Press F5 to retry." if self.en else
+                       "刷新失败，已清空旧数据。按 F5 重试。")
+        else:
+            message = i18n.translate("每 15 秒刷新") if self.book.auto.isChecked() else (
+                "Manual refresh" if self.en else "手动刷新")
+        if age is not None:
+            message += f"  ·  {age}s since update" if self.en else f"  ·  {age} 秒前更新"
+            if stale:
+                message += "  ·  " + i18n.translate("数据过期")
+        self.freshness.setText(message)
+        state = "danger" if stale else ""
+        if self.freshness.property("state") != state:
+            self.freshness.setProperty("state", state)
+            repolish(self.freshness)
+
     def render(self):
+        if self.failed:
+            self.grid.setEmptyHint("查询失败，请重试")
+            self.draw(["—"] * 4, [], {})
+            return
+        self.grid.setEmptyHint("没有符合筛选条件的记录" if self.rows else "当前没有永续合约持仓")
         checked = assess(self.rows, self.distance.value(), self.weight.value())
         records, colors = [], {}
         incomplete = 0

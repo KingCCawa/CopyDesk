@@ -100,7 +100,7 @@ Open **Trade Events → Entry gaps**, select a signal and press `Enter`. Say the
 
 **Activity Feed → Paper watch** tracks newly observed public USDT perpetual positions without API keys. It reserves virtual funds until explicit exits. See [tracking limits and CSV export](docs/GUIDE.md#okx-review) in the current source build.
 
-In the source build, **Activity Feed → Paper replay** uses public closes with adjustable capital and entry size, without API keys. **My Positions → Risk Center** checks liquidation gaps and contract concentration on a frozen account snapshot. Both views export CSV and never place orders.
+In the source build, **Activity Feed → Paper replay** uses public closes with adjustable capital and entry size, without API keys. **My Positions → Risk Center** checks liquidation gaps and contract concentration on each account refresh. Both views export CSV and never place orders.
 
 In the source build, open **Activity Feed → Close analysis** to review public outcomes by contract and side. **Copy P&L chart → Share P&L** exports a PNG of one trader’s P&L change with the environment and amounts visible, without their name or code.
 

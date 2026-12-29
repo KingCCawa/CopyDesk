@@ -445,12 +445,10 @@ class OkxPage(QWidget):
 
     def _risk(self):
         from ui.okx_replay import RiskCenter
-        if not self.holdings.observed or not self.holdings.rows:
-            hint = "请先刷新账户持仓。" if not self.holdings.observed else "当前没有永续合约持仓"
-            QMessageBox.information(self, self.risk_button.text(), i18n.translate(hint))
+        if not self.holdings.observed:
+            QMessageBox.information(self, self.risk_button.text(), i18n.translate("请先刷新账户持仓。"))
             return
-        source = f"{self.mode.currentText()}  ·  {self.holdings.observed:%Y-%m-%d %H:%M:%S}"
-        dialog = RiskCenter(self, source, self.holdings.rows)
+        dialog = RiskCenter(self)
         dialog.exec()
         dialog.deleteLater()
 
