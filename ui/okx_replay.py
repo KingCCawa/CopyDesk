@@ -2,7 +2,8 @@
 import time
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QTableWidgetItem
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLineEdit, QMessageBox, QPushButton,
+                               QSpinBox, QVBoxLayout, QTableWidgetItem)
 
 import i18n
 from core.okx_replay import PaperWatch, replay, assess
@@ -12,7 +13,7 @@ from theme_qss import CURRENT
 from ui.chart import EquityCurve
 from ui.okx_activity import fmt, local_time, save_csv
 from ui.table import DataTable
-from ui.widgets import card, label, CheckBox, repolish
+from ui.widgets import card, label, CheckBox, ComboBox, repolish
 
 
 class SnapshotDialog(QDialog):
@@ -103,6 +104,83 @@ class PaperDialog(SnapshotDialog):
         self.capital = self.field("虚拟本金", 1000, 100000000, " USDT")
         self.ticket = self.field("单笔名义金额", 100, self.capital.value(), " USDT")
         self.capital.valueChanged.connect(self.ticket.setMaximum)
+
+    def setup(self, metrics, heads, widths, note):
+        super().setup(metrics, heads, widths, note)
+        self.filter_line = QHBoxLayout()
+        self.body.insertLayout(self.body.indexOf(self.grid), self.filter_line)
+        self.contract = QLineEdit()
+        self.contract.setClearButtonEnabled(True)
+        self.contract.setPlaceholderText(i18n.translate("筛选合约"))
+        self.contract.setAccessibleName(self.contract.placeholderText())
+        self.filter_line.addWidget(self.contract, 1)
+        self.outcome = ComboBox()
+        self.outcome.setMinimumWidth(200)
+        self.outcome.setAccessibleName("Record status" if self.en else "明细状态")
+        options = [("全部记录", "all")]
+        if self.kind == "paper-watch":
+            options.extend([("模拟持仓", "open"), ("待确认平仓", "missing"), ("估值暂停", "unpriced")])
+        options.extend([("模拟平仓", "closed"), ("盈利平仓", "win"), ("亏损平仓", "loss"),
+                        ("持平平仓", "flat"), ("跳过的记录", "skipped"), ("可用本金不足", "funds"),
+                        ("不支持或资料不全", "invalid")])
+        for name, key in options:
+            self.outcome.addItem(i18n.translate(name), key)
+        self.filter_line.addWidget(self.outcome)
+        self.subtotal = label("", "caption")
+        self.subtotal.setToolTip("Filters affect rows and their CSV only. The chart and cards cover the full session."
+                                 if self.en else "筛选仅影响明细和明细 CSV。图表与上方卡片始终统计全部记录。")
+        self.filter_line.addWidget(self.subtotal)
+        self.outcome.currentIndexChanged.connect(self.filter_rows)
+        self.contract.textChanged.connect(self.filter_rows)
+        self.grid.cellDoubleClicked.connect(self.focus_contract)
+        self.export.setToolTip("Export filtered records" if self.en else "导出当前筛选的明细")
+
+    def focus_contract(self, index, column):
+        if 0 <= index < len(self.records):
+            contract = self.records[index][0]
+            if contract != "未公开":
+                self.contract.setText(contract)
+                self.contract.selectAll()
+                self.contract.setFocus()
+
+    def draw(self, metrics, records, colors):
+        self.unfiltered = metrics, records, colors
+        self.filter_rows()
+
+    def filter_rows(self):
+        metrics, records, colors = self.unfiltered
+        query = self.contract.text().strip().casefold()
+        choice = self.outcome.currentData()
+        is_watch = self.kind == "paper-watch"
+        visible, remapped, realized = [], {}, []
+        for i, row in enumerate(records):
+            if query:
+                name = i18n.translate(row[0]).casefold()
+                if query not in name or (query.endswith("-swap") and query != name):
+                    continue
+            status, change = (row[2], row[4]) if is_watch else (row[3], row[2])
+            if change is not None:
+                keys = ("closed", "win" if change > 0 else "loss" if change < 0 else "flat")
+            elif status == "可用本金不足":
+                keys = ("skipped", "funds")
+            elif status == "不支持或资料不全":
+                keys = ("skipped", "invalid")
+            else:
+                keys = ("open", "missing" if status == "待确认平仓" else
+                        "unpriced" if status == "估值暂停" else "marked")
+            if choice != "all" and choice not in keys:
+                continue
+            if change is not None:
+                realized.append(change)
+            remapped[i] = len(visible)
+            visible.append(row)
+        subtotal = fmt(sum(realized)) if realized else "—"
+        title = "Realized" if self.en else "已平小计"
+        self.subtotal.setText(f"{len(visible)} / {len(records)}   ·   {title} {subtotal} USDT")
+        self.grid.setEmptyHint("没有符合筛选条件的记录" if records else
+                               "等待新公开仓位" if is_watch else "暂无可回放的公开平仓")
+        super().draw(metrics, visible, {(remapped[i], j): value for (i, j), value in colors.items()
+                                        if i in remapped})
 
     def paper_csv(self, headers, rows):
         extras = [i18n.translate("虚拟本金") + " USDT", i18n.translate("单笔名义金额") + " USDT",
@@ -200,6 +278,8 @@ class WatchDialog(PaperDialog):
                                     QMessageBox.No) != QMessageBox.Yes:
                 return
             page.clear_watch()
+            self.contract.clear()
+            self.outcome.setCurrentIndex(0)
         elif page.public_snapshot:
             code, _, current = page.public_snapshot
             page.watch = PaperWatch(code, time.time_ns() // 1000000, self.capital.value(),
