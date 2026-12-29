@@ -80,6 +80,9 @@ footer button{margin-left:auto}
 .alertIntro h2{line-height:1.2;margin:12px 0}
 .alertIntro p{font-size:16px;color:var(--soft);line-height:1.8;margin-bottom:18px}
 .alertIntro a{font-weight:600;color:var(--accent)}
+.channels{display:grid;grid-template-columns:1fr auto;gap:9px 12px;align-items:baseline;margin:16px 0 22px}
+.channels dt{font-weight:600}
+.channels dd{margin:0;text-align:right;font-size:13px;color:var(--soft);font-family:ui-monospace,monospace}
 .alertSamples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;min-width:0;margin:0;padding:18px;border:1px solid var(--line);border-radius:22px;background:var(--panel)}
 .alertSamples legend,.alertSamples input{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .alertSamples label{padding:9px 0;cursor:pointer;color:var(--soft);font-size:14px;text-align:center;border-radius:10px}

@@ -9,7 +9,9 @@
 
 ### 模拟跟单，核对成交，接收交易提醒。
 
-**币安合约和 OKX 永续合约的桌面跟单工作台。**<br>用虚拟本金比较币安交易员，复盘 OKX 成交，在手机上接收操作提醒。查看公开数据和模拟跟单无需 API Key。
+**币安合约和 OKX 永续合约的桌面跟单工作台。**<br>用虚拟本金比较交易员，逐笔复盘成交。查看公开数据和模拟跟单无需 API Key。
+
+**[接入社交平台机器人](docs/GUIDE.zh-CN.md#notifications)** · QQ 机器人（PushPlus）· 钉钉群机器人 · 企业微信群机器人<br>也可通过 PushPlus 发到个人微信，或接入自己的 SMTP 邮箱。
 
 [![CopyDesk v1.1.0](https://img.shields.io/badge/release-v1.1.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
 
@@ -111,9 +113,15 @@
 
 <a name="notifications"></a>
 
-## 可以收到哪些提醒？
+## 社交平台机器人与邮件提醒
 
-**QQ 和个人微信** 通过 PushPlus 转发，**钉钉和企业微信** 使用群机器人，**邮箱** 直连加密 SMTP。默认全部关闭。
+| 接收渠道 | 接入方式 |
+| --- | --- |
+| QQ 机器人、个人微信 | 在 PushPlus 绑定账号，填写个人令牌 |
+| 钉钉群机器人、企业微信群机器人 | 填写机器人 Webhook，钉钉支持加签 |
+| 邮箱 | 填写自己的 SMTP 服务器、发件邮箱和授权码 |
+
+所有渠道默认关闭。群内成员均可见机器人消息。机器人只接收提醒，不接受下单指令。
 
 打开 **运行配置 → 偏好设置 → 配置消息通知**，选择带单员操作、账户操作、风控提醒或跟单状态，测试后启用需要的渠道。带单员信号和自己的账户成交分开提示。接收 OKX 成交提醒时，请留在账户成交页并开启自动刷新。
 

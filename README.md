@@ -9,7 +9,9 @@
 
 ### Follow traders, check fills and get alerts.
 
-**A desktop copy trading workspace for Binance Futures and OKX perpetuals.**<br>Compare Binance traders with paper funds, review OKX fills and receive alerts on your phone. Public data and paper copy need no API key.
+**A desktop copy trading workspace for Binance Futures and OKX perpetuals.**<br>Compare paper portfolios and review fills. Public data and paper copy need no API key.
+
+**[Connect messaging bots](docs/GUIDE.md#notifications)** · QQ bot via PushPlus · DingTalk and WeCom group bots<br>Also receive alerts on personal WeChat via PushPlus or by email via SMTP.
 
 [![CopyDesk v1.1.0](https://img.shields.io/badge/release-v1.1.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
 
@@ -111,9 +113,15 @@ Press `Ctrl+8` and choose **Load Traders** to browse public positions and recent
 
 <a name="notifications"></a>
 
-## Which alerts can I receive?
+## Messaging bots and email alerts
 
-**QQ and WeChat** use PushPlus. **DingTalk and WeCom** use group robots. **Email** connects to your SMTP server over TLS. All channels start off.
+| Destination | What to connect |
+| --- | --- |
+| QQ bot · personal WeChat | Link an account in PushPlus and enter your personal token. |
+| DingTalk · WeCom group bots | Paste the bot webhook. DingTalk also supports signing. |
+| Email | Use your own SMTP server over TLS and an app password. |
+
+All channels start off. Group members can read bot messages. Alerts are outbound only and cannot place trades.
 
 Open **Settings → General → Configure notifications**. Choose lead activity, account activity, risk or copy status, send a test and enable your destinations. A public lead signal is separate from your own fill. OKX fill alerts require auto-refresh on the Account Fills page.
 
