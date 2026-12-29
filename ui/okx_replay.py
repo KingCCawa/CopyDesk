@@ -96,21 +96,39 @@ class SnapshotDialog(QDialog):
                     item.setForeground(QColor(CURRENT[colors[i, j]]))
                 self.grid.setItem(i, j, item)
 
+
+class PaperDialog(SnapshotDialog):
+    def __init__(self, parent, title, source, rows):
+        super().__init__(parent, title, source, rows)
+        self.capital = self.field("虚拟本金", 1000, 100000000, " USDT")
+        self.ticket = self.field("单笔名义金额", 100, self.capital.value(), " USDT")
+        self.capital.valueChanged.connect(self.ticket.setMaximum)
+
+    def paper_csv(self, headers, rows):
+        extras = [i18n.translate("虚拟本金") + " USDT", i18n.translate("单笔名义金额") + " USDT",
+                  i18n.translate(self.time_label)]
+        params = self.capital.value(), self.ticket.value(), self.reference_time
+        return csv_bytes([*headers, *extras], ((*row, *params) for row in rows))
+
     def save(self):
+        if not self.records:
+            return
         records = ([i18n.translate(v) if isinstance(v, str) else v for v in row] for row in self.records)
-        save_csv(self, self.export.text(), self.kind, csv_bytes(self.heads, records))
+        save_csv(self, self.export.text(), self.kind, self.paper_csv(self.heads, records))
 
 
-class WatchDialog(SnapshotDialog):
+class WatchDialog(PaperDialog):
     kind = "paper-watch"
+    time_label = "模拟启动时间"
+
+    @property
+    def reference_time(self):
+        return local_time(self.page.watch.started, True)
 
     def __init__(self, page):
         self.page = page
         code = page.watch.code if page.watch else page.public_snapshot[0]
         super().__init__(page, "OKX 持续模拟跟单", code, ())
-        self.capital = self.field("虚拟本金", 1000, 100000000, " USDT")
-        self.ticket = self.field("单笔名义金额", 100, self.capital.value(), " USDT")
-        self.capital.valueChanged.connect(self.ticket.setMaximum)
         self.toggle = QPushButton()
         self.toggle.setAutoDefault(False)
         self.toggle.clicked.connect(self.switch)
@@ -156,7 +174,7 @@ class WatchDialog(SnapshotDialog):
         rows = ((s.segment, local_time(s.stamp, True), s.equity, s.balance, s.floating, s.available)
                 for s in watch.samples)
         save_csv(self, self.curve_export.text(), "paper-equity",
-                 csv_bytes([i18n.translate(f) for f in fields], rows))
+                 self.paper_csv([i18n.translate(f) for f in fields], rows))
 
     def show_trend(self, watch):
         self.curve_export.setVisible(bool(watch))
@@ -252,13 +270,14 @@ class WatchDialog(SnapshotDialog):
                    f"{watch.balance:,.2f}", f"{watch.available:,.2f}"], records, colors)
 
 
-class PaperReplay(SnapshotDialog):
+class PaperReplay(PaperDialog):
     kind = "paper-replay"
+    time_label = "回放数据查询时间"
 
-    def __init__(self, parent, source, rows):
+    def __init__(self, parent, code, observed, rows):
+        self.reference_time = observed.strftime("%Y-%m-%d %H:%M:%S")
+        source = f"{code}  ·  {self.reference_time}"
         super().__init__(parent, "OKX 模拟跟单回放", source, rows)
-        self.capital = self.field("虚拟本金", 1000, 100000000, " USDT")
-        self.ticket = self.field("单笔名义金额", 100, self.capital.value(), " USDT")
         self.setup(["模拟余额 USDT", "已平盈亏 USDT", "余额最大回撤", "已模拟 / 跳过"],
                    ["合约", "方向", "盈亏 USDT", "回放结果", "余额 USDT", "平仓时间", "开仓均价", "平仓价", "开仓时间"],
                    [148, 64, 115, 176, 132, 182, 105, 105, 182],
@@ -269,7 +288,6 @@ class PaperReplay(SnapshotDialog):
         self.chart = EquityCurve(stepped=True, empty_hint="暂无可回放的公开平仓")
         self.chart.setMaximumHeight(156)
         self.body.insertWidget(3, self.chart)
-        self.capital.valueChanged.connect(self.ticket.setMaximum)
         self.capital.valueChanged.connect(self.render)
         self.ticket.valueChanged.connect(self.render)
         self.render()

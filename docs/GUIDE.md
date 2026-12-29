@@ -248,6 +248,8 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 <a name="okx-review"></a>
 #### OKX review
 
+The last three columns in paper CSV files contain virtual capital, entry notional (both in USDT) and a local timestamp. Match watch records to equity samples by session start. Replay files use the public snapshot time so you can compare different settings on the same data. Trader codes are omitted.
+
 **Data freshness (source build)** — The lower right shows the time since the current view last received data. At 45 seconds the view is marked stale. Public positions, closes and activity share one snapshot. Each account report has its own timer. Failed public queries label retained results, while failed private queries clear the affected report. Press F5 to retry. This timer does not measure exchange latency.
 
 **Paper watch (source build)** — Load a trader and open Activity Feed → Paper watch. Set virtual capital and a fixed notional per entry, then start. No API key is needed.

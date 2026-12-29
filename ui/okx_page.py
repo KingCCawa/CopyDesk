@@ -501,7 +501,7 @@ class OkxPage(QWidget):
                                     i18n.translate("请先查询带单员，需要至少一条公开平仓记录。"))
             return
         code, observed, _ = self.public_snapshot
-        dialog = PaperReplay(self, f"{code}  ·  {observed:%Y-%m-%d %H:%M:%S}", self.history_rows)
+        dialog = PaperReplay(self, code, observed, self.history_rows)
         dialog.exec()
         dialog.deleteLater()
 

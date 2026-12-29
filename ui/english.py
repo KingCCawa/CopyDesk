@@ -1,6 +1,7 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "模拟启动时间": "Paper session start", "回放数据查询时间": "Replay snapshot time",
     "模拟跟单已手动暂停，需手动继续。": "Manually paused. Select Resume paper copy to continue.",
     "等待恢复后的首次有效查询，跳过暂停期间的新仓。":
         "Waiting for a fresh snapshot. Entries from the pause will be skipped.",
