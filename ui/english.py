@@ -1,6 +1,9 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "模拟持仓中": "Paper position open",
+    "模拟净值 USDT": "Paper equity USDT", "浮盈 USDT": "Open P&L USDT", "估值暂停": "No fresh mark",
+    "标记价不全，暂停汇总净值": "Missing marks. Total equity unavailable.",
     "持续模拟跟单": "Paper watch", "查看模拟跟单": "View paper watch", "OKX 持续模拟跟单": "OKX paper watch",
     "待确认平仓": "Awaiting exit", "可用本金 USDT": "Available USDT",
     "停止并清空": "Stop and clear", "等待新公开仓位": "Waiting for new public positions",

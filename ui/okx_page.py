@@ -699,6 +699,8 @@ class OkxPage(QWidget):
             if job == "snapshot":
                 self.public_snapshot = None
                 self.history_rows = ()
+                if self.watch:
+                    self.watch.marks.clear()
                 if self.watch_dialog:
                     self.watch_dialog.render()
                 if self.pages.currentIndex() in (0, 1, 4):

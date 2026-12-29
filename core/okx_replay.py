@@ -15,6 +15,11 @@ class Leg:
     balance: Decimal | None
 
 
+def _change(entry, price, ticket):
+    delta = (price - entry.opened) * ticket / entry.opened
+    return -delta if entry.side == "空" else delta
+
+
 class PaperWatch:
     """One lead per session. Only observed entries and explicit matching exits count."""
     LIMIT = 2000
@@ -30,10 +35,26 @@ class PaperWatch:
         self.legs = {}
         self.active = set()
         self.missing = set()
+        self.marks = {}
 
     @property
     def available(self):
         return self.balance - self.ticket * len(self.active)
+
+    def floating(self, key):
+        price = self.marks.get(key)
+        return _change(self.legs[key].record, price, self.ticket) if price is not None else None
+
+    @property
+    def unrealized(self):
+        if self.active != self.marks.keys():
+            return None
+        return sum((self.floating(k) for k in self.active), Decimal(0))
+
+    @property
+    def equity(self):
+        floating = self.unrealized
+        return self.balance + floating if floating is not None else None
 
     def update(self, code, current, history):
         if code != self.code:
@@ -65,18 +86,25 @@ class PaperWatch:
                     status = "可用本金不足"
                 else:
                     self.active.add(key)
-                    status = "模拟持仓"
+                    status = "模拟持仓中"
                 self.legs[key] = Leg(r, status, None, None)
             else:
                 entry = self.legs[key].record
-                change = (r.price - entry.opened) * self.ticket / entry.opened
-                if entry.side == "空":
-                    change = -change
+                change = _change(entry, r.price, self.ticket)
                 self.balance += change
                 self.active.remove(key)
                 self.missing.discard(key)
                 record = replace(entry, price=r.price, timestamp=r.timestamp)
                 self.legs[key] = Leg(record, "模拟平仓", change, self.balance)
+
+        # Replace marks on each successful poll. Never reuse a vanished position's price.
+        self.marks.clear()
+        for r in current:
+            key = str(r.ref)
+            if key in self.active and r.price and r.price > 0:
+                entry = self.legs[key].record
+                if (r.instrument, r.side) == (entry.instrument, entry.side):
+                    self.marks[key] = r.price
 
 
 @dataclass(frozen=True)
@@ -120,9 +148,7 @@ def replay(history, capital, ticket):
         elif i in active:
             active.remove(i)
             used -= ticket
-            change = (r.price - r.opened) * ticket / r.opened
-            if r.side == "空":
-                change = -change
+            change = _change(r, r.price, ticket)
             balance += change
             legs[i] = Leg(r, "模拟平仓", change, balance)
             curve[stamp] = balance

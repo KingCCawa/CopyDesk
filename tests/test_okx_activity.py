@@ -34,7 +34,11 @@ class Reports(unittest.TestCase):
         session = PaperWatch("a", 100, 100, 100, [r], [])
         session.update("a", [r, new, replace(r, ref="3", open_time="90")], [])
         self.assertEqual(set(session.legs), {"2"})
+        self.assertIsNone(session.equity)
+        session.update("a", [replace(new, price=Decimal(95), opened=Decimal(98))], [])
+        self.assertEqual((session.unrealized, session.equity, session.available), (5, 105, 0))
         session.update("a", [], [])
+        self.assertIsNone(session.unrealized)
         self.assertEqual((session.available, session.missing), (0, {"2"}))
         close = replace(new, price=Decimal(90), timestamp="150")
         session.update("b", [], [close])
@@ -43,6 +47,7 @@ class Reports(unittest.TestCase):
         for _ in range(2):
             session.update("a", [], [close])
         self.assertEqual((session.balance, session.available), (110, 110))
+        self.assertEqual((session.equity, session.unrealized), (110, 0))
 
     def test_paper_reserves_capital_and_risk_combines_sides(self):
         from dataclasses import replace

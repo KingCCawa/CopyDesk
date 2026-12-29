@@ -112,9 +112,9 @@ class WatchDialog(SnapshotDialog):
         self.toggle.setAutoDefault(False)
         self.toggle.clicked.connect(self.switch)
         self.tools.addWidget(self.toggle)
-        self.setup(["模拟余额 USDT", "可用本金 USDT", "模拟持仓", "待确认平仓"],
-                   ["合约", "方向", "状态", "盈亏 USDT", "开仓均价", "平仓价", "开仓时间", "平仓时间"],
-                   [158, 80, 187, 121, 119, 108, 185, 185],
+        self.setup(["模拟净值 USDT", "浮盈 USDT", "模拟余额 USDT", "可用本金 USDT"],
+                   ["合约", "方向", "状态", "浮盈 USDT", "已平盈亏 USDT", "标记价", "开仓均价", "平仓价", "开仓时间", "平仓时间"],
+                   [158, 80, 165, 130, 147, 112, 119, 108, 185, 185],
                    ("Newly observed USDT perpetual entries only. Closed P&L excludes fees, funding, slippage and liquidation. "
                     "Closing this panel keeps tracking on public pages. Switching traders or quitting clears the session."
                     if self.en else "只模拟启动后观察到的新开 USDT 永续，按首次公开均价固定金额跟随。仅结算明确平仓，不含费用、资金费、滑点和强平。"
@@ -158,12 +158,17 @@ class WatchDialog(SnapshotDialog):
         records, colors = [], {}
         for key, leg in reversed(watch.legs.items()):
             r = leg.record
+            floating = watch.floating(key)
             status = "待确认平仓" if key in watch.missing else leg.status
-            if key in watch.missing or (key not in watch.active and leg.change is None):
+            if key in watch.active and key not in watch.missing and floating is None:
+                status = "估值暂停"
+            if floating is None and leg.change is None:
                 colors[len(records), 2] = "WARN"
+            if floating:
+                colors[len(records), 3] = "POS" if floating > 0 else "NEG"
             if leg.change:
-                colors[len(records), 3] = "POS" if leg.change > 0 else "NEG"
-            records.append((r.instrument or "未公开", r.side, status, leg.change, r.opened,
+                colors[len(records), 4] = "POS" if leg.change > 0 else "NEG"
+            records.append((r.instrument or "未公开", r.side, status, floating, leg.change, watch.marks.get(key), r.opened,
                             r.price if leg.change is not None else None, local_time(millis(r.open_time)),
                             local_time(millis(r.timestamp)) if leg.change is not None else "—"))
         message = i18n.translate("启动时间") + " " + local_time(watch.started)
@@ -173,9 +178,14 @@ class WatchDialog(SnapshotDialog):
             message += "   ·   " + i18n.translate("查询失败，保留原记录等待刷新")
         if len(watch.legs) >= watch.LIMIT:
             message += "   ·   " + i18n.translate("已达记录上限，仅继续结算")
+        message += f"   ·   {i18n.translate('模拟持仓')} {len(watch.active)}   ·   {i18n.translate('待确认平仓')} {len(watch.missing)}"
+        floating, equity = watch.unrealized, watch.equity
+        if floating is None:
+            message += "   ·   " + i18n.translate("标记价不全，暂停汇总净值")
         self.status.setText(message)
-        self.draw([f"{watch.balance:,.2f}", f"{watch.available:,.2f}", len(watch.active),
-                   len(watch.missing)], records, colors)
+        self.draw([f"{equity:,.2f}" if equity is not None else "—",
+                   f"{floating:+,.4f}" if floating is not None else "—",
+                   f"{watch.balance:,.2f}", f"{watch.available:,.2f}"], records, colors)
 
 
 class PaperReplay(SnapshotDialog):
