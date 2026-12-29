@@ -122,8 +122,45 @@ class WatchDialog(SnapshotDialog):
         self.status = label("", "caption")
         self.status.setWordWrap(True)
         self.body.insertWidget(3, self.status)
+        self.chart = EquityCurve(empty_hint="等待下一次完整估值")
+        self.chart.setMaximumHeight(148)
+        self.trend_label = label("", "caption")
+        self.trend_label.setWordWrap(True)
+        self.curve_export = QPushButton(i18n.translate("导出净值 CSV"))
+        self.curve_export.setAutoDefault(False)
+        self.curve_export.clicked.connect(self.export_equity)
+        trend_line = QHBoxLayout()
+        trend_line.addWidget(self.trend_label, 1)
+        trend_line.addWidget(self.curve_export)
+        self.body.insertLayout(4, trend_line)
+        self.body.insertWidget(5, self.chart)
         self.grid.setEmptyHint("等待新公开仓位")
         self.render()
+
+    def export_equity(self):
+        watch = self.page.watch
+        if not watch or not watch.samples:
+            return
+        fields = ["连续区间", "本机采样时间", "模拟净值 USDT", "模拟余额 USDT", "浮盈 USDT", "可用本金 USDT"]
+        rows = ((s.segment, local_time(s.stamp, True), s.equity, s.balance, s.floating, s.available)
+                for s in watch.samples)
+        save_csv(self, self.curve_export.text(), "paper-equity",
+                 csv_bytes([i18n.translate(f) for f in fields], rows))
+
+    def show_trend(self, watch):
+        self.curve_export.setVisible(bool(watch))
+        self.trend_label.setVisible(bool(watch))
+        points, decline = watch.trend() if watch else ([], None)
+        self.chart.setVisible(len(points) >= 2)
+        self.chart.set_data([(stamp, float(v)) for stamp, v in points])
+        if len(points) < 2:
+            self.trend_label.setText(i18n.translate("等待连续两次完整估值，暂停或缺价后重新绘图。"))
+            return
+        change = points[-1][1] - points[0][1]
+        drop = "—" if decline is None else f"{decline:.2%}"
+        self.trend_label.setText(f"{i18n.translate('连续区间')} {watch.segment}   ·   "
+                                 f"{i18n.translate('区间变化')} {change:+,.4f} USDT   ·   "
+                                 f"{i18n.translate('最大回撤')} {drop}")
 
     def switch(self):
         page = self.page
@@ -144,6 +181,7 @@ class WatchDialog(SnapshotDialog):
 
     def render(self):
         watch = self.page.watch
+        self.show_trend(watch)
         self.capital.setEnabled(not watch)
         self.ticket.setEnabled(not watch)
         self.toggle.setEnabled(bool(watch or self.page.public_snapshot))

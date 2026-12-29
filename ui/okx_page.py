@@ -470,6 +470,8 @@ class OkxPage(QWidget):
             report.auto.setChecked(False)
         if self.is_account_page():
             self.auto.setChecked(False)
+            if self.watch:
+                self.watch.interrupt()
         self.controls.setVisible(index not in self.private)
         self.market_metrics.setVisible(index in (0, 1, 4))
         self.auto.setEnabled(index in (0, 1, 4))
@@ -700,7 +702,7 @@ class OkxPage(QWidget):
                 self.public_snapshot = None
                 self.history_rows = ()
                 if self.watch:
-                    self.watch.marks.clear()
+                    self.watch.interrupt()
                 if self.watch_dialog:
                     self.watch_dialog.render()
                 if self.pages.currentIndex() in (0, 1, 4):
@@ -736,7 +738,7 @@ class OkxPage(QWidget):
             code, current, history, stats = data
             self.public_snapshot = code, datetime.now(), tuple(current)
             self.history_rows = tuple(history)
-            if self.watch:
+            if self.watch and not self.is_account_page():
                 self.watch.update(code, current, history)
             if self.watch_dialog:
                 self.watch_dialog.render()

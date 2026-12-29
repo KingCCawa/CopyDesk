@@ -25,6 +25,25 @@ def client(*rows):
 
 
 class Reports(unittest.TestCase):
+    def test_watch_chart_breaks_without_erasing_the_ledger(self):
+        from dataclasses import replace
+        from core.okx_replay import PaperWatch
+        r = position(dict(subPosId="1", instId="ETH-USDT-SWAP", posSide="long",
+                          openTime="110", openAvgPx="100", markPx="125"), {})
+        session = PaperWatch("a", 100, 100, 100, [], [])
+        session.update("a", [r], [], now=200)
+        session.update("a", [replace(r, price=Decimal(100))], [], now=300)
+        self.assertEqual(session.trend()[1], Decimal("0.2"))
+        session.update("a", [], [], now=400)
+        session.interrupt()
+        self.assertEqual(session.trend(), ([], None))
+        self.assertEqual((session.segment, session.available, len(session.samples)), (2, 0, 3))
+        session.update("a", [r], [], now=500)
+        session.update("a", [r], [], now=500)
+        self.assertEqual(len(session.samples), 4)
+        session.update("a", [r], [], now=50000)
+        self.assertEqual((session.segment, len(session.trend()[0])), (3, 1))
+
     def test_paper_watch_never_infers_exits_or_double_settles(self):
         from dataclasses import replace
         from core.okx_replay import PaperWatch

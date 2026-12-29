@@ -250,6 +250,8 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 
 **Paper watch (source build)** — Load a trader and open Activity Feed → Paper watch. Set virtual capital and a fixed notional per entry, then start. No API key is needed.
 
+The equity chart shows the change and maximum drawdown within the latest continuous segment. It starts at virtual capital. Account pages, missing marks, failed queries, a backward clock adjustment or gaps over 45 seconds break the chart without clearing positions or balance. Two valid points resume plotting. **Export equity CSV** includes up to 5,760 recent valid samples from this session with segment numbers, local timestamps and amounts.
+
 - Existing positions are excluded. Only newly observed USDT perpetual entries opened since the local start time qualify. Each reserves its notional at the first observed entry average. No leverage, fees, slippage or liquidation is simulated.
 - Paper equity adds open P&L at the latest public mark prices to settled balance. Open gains do not increase available funds. Missing marks, unconfirmed exits or a failed refresh with open positions hide aggregate open P&L and equity. CSV exports separate mark price, open P&L and realized P&L.
 - Settlement requires a matching position ID, contract, side and explicit exit price. A missing position stays reserved as Awaiting exit. Short-lived positions between polls, hidden entries or exits outside the history window can be missed.

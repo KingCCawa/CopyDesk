@@ -1,6 +1,8 @@
 """Local replay of public closed positions and independent read-only account checks."""
+from collections import deque
 from dataclasses import dataclass, replace
 from decimal import Decimal
+import time
 
 from core.okx import Position
 from core.okx_account import Holding
@@ -20,6 +22,16 @@ def _change(entry, price, ticket):
     return -delta if entry.side == "空" else delta
 
 
+@dataclass(frozen=True)
+class EquitySample:
+    stamp: int
+    equity: Decimal
+    balance: Decimal
+    floating: Decimal
+    available: Decimal
+    segment: int
+
+
 class PaperWatch:
     """One lead per session. Only observed entries and explicit matching exits count."""
     LIMIT = 2000
@@ -36,6 +48,49 @@ class PaperWatch:
         self.active = set()
         self.missing = set()
         self.marks = {}
+        self.samples = deque(maxlen=5760)
+        self.segment = 1
+        self._sample(started)
+
+    def interrupt(self):
+        """Keep earlier samples for export, but never chart across unknown prices."""
+        self.marks.clear()
+        self._break_segment()
+
+    def _break_segment(self):
+        if self.samples and self.samples[-1].segment == self.segment:
+            self.segment += 1
+
+    def _sample(self, stamp):
+        floating = self.unrealized
+        if floating is None:
+            # Known marks remain useful even when the total is unavailable.
+            self._break_segment()
+            return
+        if self.samples:
+            previous = self.samples[-1]
+            if stamp < previous.stamp or stamp - previous.stamp > 45000:
+                self._break_segment()
+            elif stamp == previous.stamp and previous.segment == self.segment:
+                self.samples.pop()
+        self.samples.append(EquitySample(stamp, self.balance + floating, self.balance,
+                                         floating, self.available, self.segment))
+
+    def trend(self):
+        points = []
+        for sample in reversed(self.samples):
+            if sample.segment != self.segment:
+                break
+            points.append((sample.stamp / 1000, sample.equity))
+        points.reverse()
+        if len(points) < 2 or points[0][1] <= 0:
+            return points, None
+        high = points[0][1]
+        decline = Decimal(0)
+        for _, value in points:
+            high = max(high, value)
+            decline = max(decline, (high - value) / high)
+        return points, decline
 
     @property
     def available(self):
@@ -56,7 +111,7 @@ class PaperWatch:
         floating = self.unrealized
         return self.balance + floating if floating is not None else None
 
-    def update(self, code, current, history):
+    def update(self, code, current, history, *, now=None):
         if code != self.code:
             return
         # Never backfill an entry from an exit. Late reports cannot change a past decision.
@@ -105,6 +160,7 @@ class PaperWatch:
                 entry = self.legs[key].record
                 if (r.instrument, r.side) == (entry.instrument, entry.side):
                     self.marks[key] = r.price
+        self._sample(time.time_ns() // 1000000 if now is None else now)
 
 
 @dataclass(frozen=True)

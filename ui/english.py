@@ -1,6 +1,10 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "导出净值 CSV": "Export equity CSV", "连续区间": "Segment", "本机采样时间": "Local sample time",
+    "等待下一次完整估值": "Waiting for fresh marks",
+    "等待连续两次完整估值，暂停或缺价后重新绘图。":
+        "Two consecutive valuations required. A pause or missing mark starts a new chart.",
     "模拟持仓中": "Paper position open",
     "模拟净值 USDT": "Paper equity USDT", "浮盈 USDT": "Open P&L USDT", "估值暂停": "No fresh mark",
     "标记价不全，暂停汇总净值": "Missing marks. Total equity unavailable.",
