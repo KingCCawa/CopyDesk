@@ -248,6 +248,13 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 <a name="okx-review"></a>
 #### OKX review
 
+**Paper watch (source build)** — Load a trader and open Activity Feed → Paper watch. Set virtual capital and a fixed notional per entry, then start. No API key is needed.
+
+- Existing positions are excluded. Only newly observed USDT perpetual entries opened since the local start time qualify. Each reserves its notional at the first observed entry average. No leverage, open P&L, fees, slippage or liquidation is simulated.
+- Settlement requires a matching position ID, contract, side and explicit exit price. A missing position stays reserved as Awaiting exit. Short-lived positions between polls, hidden entries or exits outside the history window can be missed.
+- Closing the panel keeps 15-second public polling active, even while viewing Binance. Existing public refreshes are reused. Selecting an OKX account page pauses tracking until a public page is selected again. Failed queries preserve prior records. After 2,000 records only existing exits are tracked.
+- Reopen View paper watch to export CSV. Stop and clear, editing the trader link or quitting the app clears the session.
+
 **Paper replay (source build)** — Query a trader and open Activity Feed → Paper replay. This freezes up to 100 public closes regardless of search filters. Enter virtual funds and a fixed entry notional, then press Enter. Each entry reserves funds until exit. Exits release funds before simultaneous entries. Insufficient capital skips an entry. The chart tracks settled balance and its drawdown. Replay uses disclosed USDT perpetual entry and exit prices with zero slippage. It excludes incomplete rows, fees, funding, open positions and liquidation. It neither connects to an OKX demo account nor follows future trades.
 
 **Risk Center (source build)** — Refresh My Positions and click Risk Center. The frozen snapshot covers all positions, including manual trades. The liquidation gap is mark minus estimated liquidation price for longs, reversed for shorts, divided by mark. Contract weight combines both sides by absolute USD notional over the account gross total. Any missing notional disables all weights. Local filters start at a gap of 10% or less and a weight of 50% or more. Flags only includes incomplete rows. Reopen after refreshing to check a new snapshot. This view sends no alerts or orders.

@@ -25,6 +25,25 @@ def client(*rows):
 
 
 class Reports(unittest.TestCase):
+    def test_paper_watch_never_infers_exits_or_double_settles(self):
+        from dataclasses import replace
+        from core.okx_replay import PaperWatch
+        r = position(dict(subPosId="1", instId="ETH-USDT-SWAP", posSide="short",
+                          openTime="120", openAvgPx="100"), {})
+        new = replace(r, ref="2")
+        session = PaperWatch("a", 100, 100, 100, [r], [])
+        session.update("a", [r, new, replace(r, ref="3", open_time="90")], [])
+        self.assertEqual(set(session.legs), {"2"})
+        session.update("a", [], [])
+        self.assertEqual((session.available, session.missing), (0, {"2"}))
+        close = replace(new, price=Decimal(90), timestamp="150")
+        session.update("b", [], [close])
+        session.update("a", [], [replace(close, side="多")])
+        self.assertEqual(session.balance, 100)
+        for _ in range(2):
+            session.update("a", [], [close])
+        self.assertEqual((session.balance, session.available), (110, 110))
+
     def test_paper_reserves_capital_and_risk_combines_sides(self):
         from dataclasses import replace
         from core.okx_replay import replay, assess

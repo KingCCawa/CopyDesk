@@ -1,10 +1,11 @@
-"""Frozen OKX snapshots. No exchange client or account settings in either view."""
+"""Local OKX paper sessions, historical replay and account checks."""
+import time
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QPushButton, QSpinBox, QVBoxLayout, QTableWidgetItem
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QTableWidgetItem
 
 import i18n
-from core.okx_replay import replay, assess
+from core.okx_replay import PaperWatch, replay, assess
 from core.okx_activity import millis
 from core.okx_review import csv_bytes
 from theme_qss import CURRENT
@@ -95,6 +96,86 @@ class SnapshotDialog(QDialog):
     def save(self):
         records = ([i18n.translate(v) if isinstance(v, str) else v for v in row] for row in self.records)
         save_csv(self, self.export.text(), self.kind, csv_bytes(self.heads, records))
+
+
+class WatchDialog(SnapshotDialog):
+    kind = "paper-watch"
+
+    def __init__(self, page):
+        self.page = page
+        code = page.watch.code if page.watch else page.public_snapshot[0]
+        super().__init__(page, "OKX 持续模拟跟单", code, ())
+        self.capital = self.field("虚拟本金", 1000, 100000000, " USDT")
+        self.ticket = self.field("单笔名义金额", 100, self.capital.value(), " USDT")
+        self.capital.valueChanged.connect(self.ticket.setMaximum)
+        self.toggle = QPushButton()
+        self.toggle.setAutoDefault(False)
+        self.toggle.clicked.connect(self.switch)
+        self.tools.addWidget(self.toggle)
+        self.setup(["模拟余额 USDT", "可用本金 USDT", "模拟持仓", "待确认平仓"],
+                   ["合约", "方向", "状态", "盈亏 USDT", "开仓均价", "平仓价", "开仓时间", "平仓时间"],
+                   [158, 80, 187, 121, 119, 108, 185, 185],
+                   ("Newly observed USDT perpetual entries only. Closed P&L excludes fees, funding, slippage and liquidation. "
+                    "Closing this panel keeps tracking on public pages. Switching traders or quitting clears the session."
+                    if self.en else "只模拟启动后观察到的新开 USDT 永续，按首次公开均价固定金额跟随。仅结算明确平仓，不含费用、资金费、滑点和强平。"
+                    "关闭面板后在公开页继续，切换带单员或退出程序清空。"))
+        self.status = label("", "caption")
+        self.status.setWordWrap(True)
+        self.body.insertWidget(3, self.status)
+        self.grid.setEmptyHint("等待新公开仓位")
+        self.render()
+
+    def switch(self):
+        page = self.page
+        if page.watch:
+            msg = ("Stop and clear this session? Export the rows first if needed." if self.en
+                   else "停止并清空本次模拟记录？如需保留，请先导出。")
+            if QMessageBox.question(self, self.windowTitle(), msg, QMessageBox.Yes | QMessageBox.No,
+                                    QMessageBox.No) != QMessageBox.Yes:
+                return
+            page.clear_watch()
+        elif page.public_snapshot:
+            code, _, current = page.public_snapshot
+            page.watch = PaperWatch(code, time.time_ns() // 1000000, self.capital.value(),
+                                    self.ticket.value(), current, page.history_rows)
+            page.watch_timer.start()
+            page._watch_tick()
+        self.render()
+
+    def render(self):
+        watch = self.page.watch
+        self.capital.setEnabled(not watch)
+        self.ticket.setEnabled(not watch)
+        self.toggle.setEnabled(bool(watch or self.page.public_snapshot))
+        self.toggle.setText(i18n.translate("停止并清空" if watch else "开始模拟跟单"))
+        if not watch:
+            self.status.setText(i18n.translate("已有仓位不参与。启动后每 15 秒查询一次公开仓位。"
+                                              if self.page.public_snapshot else "查询失败，请重试"))
+            self.draw(["—"] * 4, [], {})
+            return
+        self.capital.setValue(int(watch.capital))
+        self.ticket.setValue(int(watch.ticket))
+        records, colors = [], {}
+        for key, leg in reversed(watch.legs.items()):
+            r = leg.record
+            status = "待确认平仓" if key in watch.missing else leg.status
+            if key in watch.missing or (key not in watch.active and leg.change is None):
+                colors[len(records), 2] = "WARN"
+            if leg.change:
+                colors[len(records), 3] = "POS" if leg.change > 0 else "NEG"
+            records.append((r.instrument or "未公开", r.side, status, leg.change, r.opened,
+                            r.price if leg.change is not None else None, local_time(millis(r.open_time)),
+                            local_time(millis(r.timestamp)) if leg.change is not None else "—"))
+        message = i18n.translate("启动时间") + " " + local_time(watch.started)
+        if self.page.public_snapshot:
+            message += "   ·   " + i18n.translate("更新于") + self.page.public_snapshot[1].strftime(" %H:%M:%S")
+        else:
+            message += "   ·   " + i18n.translate("查询失败，保留原记录等待刷新")
+        if len(watch.legs) >= watch.LIMIT:
+            message += "   ·   " + i18n.translate("已达记录上限，仅继续结算")
+        self.status.setText(message)
+        self.draw([f"{watch.balance:,.2f}", f"{watch.available:,.2f}", len(watch.active),
+                   len(watch.missing)], records, colors)
 
 
 class PaperReplay(SnapshotDialog):

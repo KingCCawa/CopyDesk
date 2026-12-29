@@ -1,5 +1,5 @@
 """Local replay of public closed positions and independent read-only account checks."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from core.okx import Position
@@ -13,6 +13,70 @@ class Leg:
     status: str
     change: Decimal | None
     balance: Decimal | None
+
+
+class PaperWatch:
+    """One lead per session. Only observed entries and explicit matching exits count."""
+    LIMIT = 2000
+
+    def __init__(self, code, started, capital, ticket, current, history):
+        self.code = code
+        self.started = started
+        self.balance = self.capital = Decimal(capital)
+        self.ticket = Decimal(ticket)
+        if not 0 < self.ticket <= self.capital:
+            raise ValueError("Invalid paper budget")
+        self.baseline = {str(r.ref) for r in (*current, *history)}
+        self.legs = {}
+        self.active = set()
+        self.missing = set()
+
+    @property
+    def available(self):
+        return self.balance - self.ticket * len(self.active)
+
+    def update(self, code, current, history):
+        if code != self.code:
+            return
+        # Never backfill an entry from an exit. Late reports cannot change a past decision.
+        exits = {str(r.ref): r for r in history}
+        self.missing = self.active.difference(str(r.ref) for r in current)
+        events = []
+        for key in self.active.intersection(exits):
+            r = exits[key]
+            entry = self.legs[key].record
+            if (r.instrument == entry.instrument and r.side == entry.side
+                    and millis(r.timestamp) > millis(entry.open_time)
+                    and r.price and r.price > 0):
+                events.append((millis(r.timestamp), 0, key, r))
+        for r in current:
+            key = str(r.ref)
+            if (key not in self.baseline and key not in self.legs and key not in exits
+                    and millis(r.open_time) >= self.started):
+                events.append((millis(r.open_time), 1, key, r))
+        for _, opening, key, r in sorted(events, key=lambda e: e[:3]):
+            if opening:
+                if len(self.legs) >= self.LIMIT or key in self.legs:
+                    continue
+                if (not r.instrument.endswith("-USDT-SWAP") or r.side not in ("多", "空")
+                        or not r.opened or r.opened <= 0):
+                    status = "不支持或资料不全"
+                elif self.available < self.ticket:
+                    status = "可用本金不足"
+                else:
+                    self.active.add(key)
+                    status = "模拟持仓"
+                self.legs[key] = Leg(r, status, None, None)
+            else:
+                entry = self.legs[key].record
+                change = (r.price - entry.opened) * self.ticket / entry.opened
+                if entry.side == "空":
+                    change = -change
+                self.balance += change
+                self.active.remove(key)
+                self.missing.discard(key)
+                record = replace(entry, price=r.price, timestamp=r.timestamp)
+                self.legs[key] = Leg(record, "模拟平仓", change, self.balance)
 
 
 @dataclass(frozen=True)

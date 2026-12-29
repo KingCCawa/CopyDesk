@@ -1,6 +1,14 @@
 """English messages for the desktop. # marks a runtime value in a template."""
 
 LABELS = {
+    "持续模拟跟单": "Paper watch", "查看模拟跟单": "View paper watch", "OKX 持续模拟跟单": "OKX paper watch",
+    "待确认平仓": "Awaiting exit", "可用本金 USDT": "Available USDT",
+    "停止并清空": "Stop and clear", "等待新公开仓位": "Waiting for new public positions",
+    "请先查询带单员仓位。": "Load a trader’s public positions first.", "启动时间": "Started",
+    "已有仓位不参与。启动后每 15 秒查询一次公开仓位。":
+        "Existing positions are excluded. Public positions refresh every 15 seconds after you start.",
+    "查询失败，保留原记录等待刷新": "Refresh failed. Retaining previous records until the next update.",
+    "已达记录上限，仅继续结算": "Session full. Tracking exits only.",
     "OKX 模拟跟单回放": "OKX paper copy replay", "模拟跟单回放": "Paper replay",
     "请先查询带单员，需要至少一条公开平仓记录。": "Load a trader with at least one public close first.",
     "虚拟本金": "Virtual capital", "单笔名义金额": "Per entry", "模拟余额 USDT": "Paper balance USDT",

@@ -180,6 +180,12 @@ class OkxPage(QWidget):
         self.feed = Report("activity")
         self.replay_button = button("模拟跟单回放", self._replay)
         self.feed.tools.insertWidget(1, self.replay_button)
+        self.watch = self.watch_dialog = None
+        self.watch_button = button("持续模拟跟单", self._show_watch)
+        self.feed.tools.insertWidget(1, self.watch_button)
+        self.watch_timer = QTimer(self)
+        self.watch_timer.setInterval(15000)
+        self.watch_timer.timeout.connect(self._watch_tick)
         self.history_rows = ()
         self.fills = Report("fills")
         self.pages.addTab(self.pnl, "跟单盈亏")
@@ -358,6 +364,7 @@ class OkxPage(QWidget):
         self._invalidate()
 
     def _new_code(self, *_):
+        self.clear_watch()
         self.public_snapshot = None
         self.history_rows = ()
         self.feed.reset()
@@ -395,6 +402,31 @@ class OkxPage(QWidget):
         dialog = PositionComparison(self, self.public_snapshot, self.holdings, self.mode.currentText())
         dialog.exec()
         dialog.deleteLater()
+
+    def clear_watch(self):
+        self.watch_timer.stop()
+        self.watch = None
+        i18n.set_text(self.watch_button, "持续模拟跟单")
+
+    def _watch_tick(self):
+        if not self.watch:
+            return
+        i18n.set_text(self.watch_button, "查看模拟跟单")
+        if (self.pages.currentIndex() in (0, 1, 4) and not self.timer.isActive()
+                and not self.busy and not self._closed):
+            self.refresh()
+
+    def _show_watch(self):
+        from ui.okx_replay import WatchDialog
+        if not self.watch and not self.public_snapshot:
+            QMessageBox.information(self, self.watch_button.text(), i18n.translate("请先查询带单员仓位。"))
+            return
+        dialog = self.watch_dialog = WatchDialog(self)
+        try:
+            dialog.exec()
+        finally:
+            self.watch_dialog = None
+            dialog.deleteLater()
 
     def _replay(self):
         from ui.okx_replay import PaperReplay
@@ -667,6 +699,8 @@ class OkxPage(QWidget):
             if job == "snapshot":
                 self.public_snapshot = None
                 self.history_rows = ()
+                if self.watch_dialog:
+                    self.watch_dialog.render()
                 if self.pages.currentIndex() in (0, 1, 4):
                     i18n.set_text(self.summary, "查询失败 · 仍显示上次结果")
                 self._seen = None
@@ -700,6 +734,10 @@ class OkxPage(QWidget):
             code, current, history, stats = data
             self.public_snapshot = code, datetime.now(), tuple(current)
             self.history_rows = tuple(history)
+            if self.watch:
+                self.watch.update(code, current, history)
+            if self.watch_dialog:
+                self.watch_dialog.render()
             display(self.current, current)
             display(self.history, history)
             if i18n.get_language() == "en":
@@ -749,5 +787,6 @@ class OkxPage(QWidget):
 
     def shutdown(self):
         self._closed = True
+        self.clear_watch()
         self.auto.setChecked(False)
         self._clear_credentials()
