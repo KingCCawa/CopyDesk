@@ -93,8 +93,8 @@ def destinations(app):
            "smtp mail email alerts webhook bot notifications",
            app._open_notifications)
     yield "CopyDesk", i18n.translate("离线使用指南"), "orders", "help F1 帮助 指南 offline guide", app._show_guide
-    yield ("CopyDesk", app.studio.button.toolTip(), "spark",
-           "星夜 主题 专注 看盘 分享卡 starlight studio focus theme star F11", app.studio.open)
+    yield ("CopyDesk", app.studio.button.toolTip(), "waves",
+           "星海 星夜 主题 专注 看盘 分享卡 star sea starlight studio focus theme star F11", app.studio.open)
 
 
 class Jump(Sheet):

@@ -5,13 +5,14 @@ import time
 
 from PySide6.QtCore import QIODevice, QSaveFile, Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QFileDialog, QMessageBox, QHBoxLayout, QLineEdit, QPushButton, QTableWidgetItem,
+from PySide6.QtWidgets import (QFileDialog, QFrame, QMessageBox, QHBoxLayout, QLineEdit, QPushButton, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
 import i18n
 from core.okx_activity import totals
 from core.okx_review import PnlHistory, close_stats, csv_bytes, orders, pnl_window
 from ui.chart import EquityCurve
+from ui.seascape import SeaMargin
 from theme_qss import CURRENT, is_starlight
 from ui.table import DataTable
 from ui.widgets import ComboBox, card, label, repolish
@@ -207,18 +208,22 @@ class Report(ReportBase):
         self.add_export()
         self.metrics = []
         if kind == "pnl":
-            strip = QHBoxLayout()
-            body.addLayout(strip)
+            banner = QFrame()
+            banner.setObjectName("seaSummary")
+            strip = QHBoxLayout(banner)
+            strip.setContentsMargins(0, 0, 0, 0)
+            strip.setSpacing(body.spacing())
+            body.addWidget(banner)
             for title in ("累计跟单盈亏", "今日盈亏", "浮动盈亏", "占用保证金"):
                 box, col = card(13)
-                if not self.metrics:
-                    box.setProperty("summary", "lead")
                 col.addWidget(label(title, "caption"))
                 field = label("—", "h1")
                 field.setTextFormat(Qt.PlainText)
                 col.addWidget(field)
                 strip.addWidget(box, 1)
                 self.metrics.append(field)
+            self.sea_space = SeaMargin()
+            strip.addWidget(self.sea_space, 2)
             self.chart = EquityCurve()
             self.chart.setAccessibleName("OKX 累计跟单盈亏曲线")
             self.chart.setMaximumHeight(165)
@@ -292,6 +297,7 @@ class Report(ReportBase):
         show = self.detail.isChecked()
         # Let a small watchlist share the available height with the plot.
         night = is_starlight()
+        self.sea_space.setVisible(night)
         self.chart.setMaximumHeight(240 if night else 165)
         plot_weight = 2 if len(self.visible_rows) <= 4 else 1
         self.layout().setStretchFactor(self.chart, plot_weight if night else 0)

@@ -907,8 +907,7 @@ class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, Exe
         self.lead_title.setMaximumWidth(284)
         self.lead_title.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         head.addWidget(self.lead_title)
-        from ui.star_studio import NightRibbon
-        head.addWidget(NightRibbon(), 1)
+        head.addStretch(1)
         self.parameter_panel = QFrame()
         self.parameter_panel.setObjectName("params")
         self.terminal = Terminal(self, self.parameter_panel)

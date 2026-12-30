@@ -1,13 +1,13 @@
 """Session-only desktop appearance. The trial page owns the single Star check."""
-from PySide6.QtCore import Qt, QRectF, QPointF
-from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPainterPath, QShortcut, QRadialGradient
+from PySide6.QtCore import Qt, QRectF
+from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPainterPath, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 import i18n
-from theme_qss import CURRENT, is_starlight
+from theme_qss import CURRENT
 from ui.navigation import icon
 from ui.sheet import Sheet
-from ui.star_art import sky, sparkle
+from ui.star_art import sky
 from ui.widgets import CheckBox, ComboBox, label
 
 
@@ -34,13 +34,13 @@ class CardOptions(QWidget):
         self.styles = ComboBox()
         self.styles.setAccessibleName(name)
         for title, key in (("Classic" if en else "经典", "classic"),
-                           ("Starlight" if en else "星夜", "starlight"),
+                           ("Star Sea" if en else "星海", "starlight"),
                            ("Aurora" if en else "极光", "aurora")):
             self.styles.addItem(title, key)
         self.styles.setCurrentIndex(self.styles.findData(studio.skin))
         self.styles.setMinimumWidth(102)
         row.addWidget(self.styles)
-        self.stars = CheckBox("Constellation" if en else "星座装饰")
+        self.stars = CheckBox("Artwork" if en else "插画")
         self.stars.setChecked(studio.stars)
         self.stars.setEnabled(studio.skin != "classic")
         row.addWidget(self.stars)
@@ -84,49 +84,12 @@ class Banner(QWidget):
             font.setBold(True)
             p.setFont(font)
             p.setPen(QColor("#B7D7FF"))
-            p.drawText(20, 34, "COPYDESK  /  STAR")
+            p.drawText(20, 34, "COPYDESK")
             font.setLetterSpacing(QFont.AbsoluteSpacing, 0)
             font.setPixelSize(25)
             p.setFont(font)
             p.setPen(QColor("#EEF4FF"))
-            p.drawText(19, 78, "Starlight Studio" if self.en else "星夜工作室")
-
-
-class NightRibbon(QWidget):
-    """Decorate only unused title-bar space, leaving the drag surface intact."""
-    def __init__(self):
-        super().__init__()
-        self.setAttribute(Qt.WA_TransparentForMouseEvents)
-
-    def paintEvent(self, event):
-        if not is_starlight() or self.width() < 96:
-            return
-        with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
-            p.translate(self.width()/2, self.height()/2)
-            # A single crescent, with enough negative space to keep the drag area quiet.
-            p.save()
-            p.scale(min(self.width()/52, 6), 1)
-            glow = QRadialGradient(0, 0, min(25, self.height()/2))
-            glow.setColorAt(0, QColor(120, 132, 255, 55))
-            glow.setColorAt(1, QColor(100, 118, 255, 0))
-            p.fillRect(QRectF(-25, -25, 50, 50), glow)
-            p.restore()
-            moon, shadow = QPainterPath(), QPainterPath()
-            moon.addEllipse(QPointF(0, 0), 9, 9)
-            shadow.addEllipse(QPointF(4, -3), 8.5, 8.5)
-            p.fillPath(moon.subtracted(shadow), QColor("#FFF0CF"))
-            p.setPen(Qt.NoPen)
-            for x, y, size in ((-124, -3, .7), (-96, 8, 1), (-77, -10, .8), (-54, 3, 2.8),
-                               (-31, -8, .9), (-22, 7, .7), (10, -6, 3.1), (33, 6, 1),
-                               (58, -9, .8), (74, 4, 2.2), (100, -4, .8), (119, 8, .7)):
-                if abs(x) + size >= self.width()/2:
-                    continue
-                if size > 1:
-                    sparkle(p, x, y, size, "#E2E6FF")
-                else:
-                    p.setBrush(QColor(181, 194, 255, 150))
-                    p.drawEllipse(QPointF(x, y), size, size)
+            p.drawText(19, 78, "Star Sea Studio" if self.en else "星海工作室")
 
 
 class Studio:
@@ -155,8 +118,8 @@ class Studio:
     def sync(self):
         en = i18n.get_language() == "en"
         caption = ("Exit focus · F11" if en else "退出专注看盘 · F11") if self.focused else (
-            "Starlight Studio · GitHub Star" if en else "星夜工作室 · GitHub Star")
-        self.button.setIcon(icon("focus" if self.focused else "spark",
+            "Star Sea Studio · GitHub Star" if en else "星海工作室 · GitHub Star")
+        self.button.setIcon(icon("focus" if self.focused else "waves",
                                  CURRENT["INK" if self.verified else "MUTED"]))
         self.button.setAccessibleName(caption)
         self.button.setToolTip(caption)
@@ -206,13 +169,13 @@ class StudioSheet(Sheet):
         super().__init__(studio.app, 510)
         self.studio = studio
         self.en = en = i18n.get_language() == "en"
-        self.setWindowTitle("Starlight Studio" if en else "星夜工作室")
+        self.setWindowTitle("Star Sea Studio" if en else "星海工作室")
         self.banner = Banner(en)
         self.body.addWidget(self.banner)
         self.status = label("", "caption")
         self.status.setWordWrap(True)
         self.body.addWidget(self.status)
-        self.night = CheckBox("Starlight theme" if en else "使用星夜主题")
+        self.night = CheckBox("Star Sea theme" if en else "使用星海主题")
         self.night.setChecked(studio.app.theme.current == "starlight")
         self.night.toggled.connect(studio.set_night)
         self.body.addWidget(self.night)

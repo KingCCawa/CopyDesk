@@ -2,6 +2,8 @@
 from math import cos, sin, pi
 from random import Random
 
+from ui.seascape import coast
+
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (QColor, QIcon, QLinearGradient, QPainter, QPainterPath,
                            QPen, QPixmap, QRadialGradient)
@@ -33,19 +35,21 @@ def night_icon():
     with QPainter(pix) as p:
         p.setRenderHint(QPainter.Antialiasing)
         bg = QLinearGradient(0, 0, 230, 230)
-        bg.setColorAt(0, QColor("#474B83"))
-        bg.setColorAt(1, QColor("#15192B"))
-        p.setPen(QPen(QColor("#656B9A"), 5))
+        bg.setColorAt(0, QColor("#16425B"))
+        bg.setColorAt(1, QColor("#081929"))
+        p.setPen(QPen(QColor("#33617C"), 5))
         p.setBrush(bg)
         p.drawRoundedRect(QRectF(3, 3, 250, 250), 51, 51)
-        for offset, color in ((0, "#F2F7FF"), (35, "#A5AEFF")):
+        for offset, color in ((0, "#F2F7FF"), (35, "#74D1E9")):
             path = QPainterPath(QPointF(33, 163+offset))
             path.lineTo(98, 106+offset)
             path.lineTo(149, 131+offset)
             path.lineTo(223, 54+offset)
             p.setPen(QPen(QColor(color), 18, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             p.drawPath(path)
-        sparkle(p, 130, 58, 36, "#FFE2A3")
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#FFD291"))
+        p.drawEllipse(QPointF(124, 62), 16, 16)
     return QIcon(pix)
 
 
@@ -56,14 +60,21 @@ def sky(p, rect, skin, stars=True):
     p.translate(rect.topLeft())
     w, h = rect.width(), rect.height()
     base = QRectF(0, 0, w, h)
-    night = skin == "starlight"
+    if skin == "starlight":
+        base_color = "#0B1B2C"
+        p.fillRect(base, QColor(base_color))
+        if stars:
+            if h < 180:
+                coast(p, QRectF(w*.25, 0, w*.75, h), base_color, left=.34, fade=0)
+            else:
+                coast(p, QRectF(w*.42, 0, w*.47, 135), base_color, left=.36, right=.28, fade=.32)
+        p.restore()
+        return
     bg = QLinearGradient(0, 0, w, h*.78)
-    for stop, color in zip((0, .56, 1), ("#182E56", "#0B162F", "#101D38") if night
-                            else ("#0C3642", "#071F28", "#0C3038")):
+    for stop, color in zip((0, .56, 1), ("#0C3642", "#071F28", "#0C3038")):
         bg.setColorAt(stop, QColor(color))
     p.fillRect(base, bg)
-    for x, y, radius, rgb in ((.88, -.05, .46, "#6B7DFF" if night else "#12CBB1"),
-                              (.55, .04, .31, "#388CEE" if night else "#60A9CA")):
+    for x, y, radius, rgb in ((.88, -.05, .46, "#12CBB1"), (.55, .04, .31, "#60A9CA")):
         glow = QRadialGradient(x*w, y*h, radius*w)
         c = QColor(rgb)
         c.setAlpha(83)

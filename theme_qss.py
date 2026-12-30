@@ -47,14 +47,14 @@ LIGHT = {
 }
 STARLIGHT = {
     **DARK,
-    "BG": "#0B0E17", "SIDE": "#10131F", "PANEL": "#131724", "ROW_ALT": "#171B29",
-    "FIELD": "#1B2031", "HOVER": "#2C324A", "BORDER": "#262C3D",
-    "TEXT": "#F2F3FC", "MUTED": "#B7BDCF", "FAINT": "#929BB5",
-    "ACCENT": "#B4BDFF", "INK": "#C3CBFF", "ON_ACCENT": "#11152A",
-    "ACCENT_HOVER": "#D1D6FF", "PRESS": "#98A5EF", "SEL_BG": "#272D49",
-    "GOOD": "#58DDB0", "BAD": "#FF839A", "POS": "#FF839A", "NEG": "#58DDB0",
-    "WARN": "#FFD393", "DIM_BG": "#151927", "DIM_FG": "#828AA2",
-    "DIM_BD": "#22273A", "DIM_CAP": "#919AB3",
+    "BG": "#08111A", "SIDE": "#0B1621", "PANEL": "#0F1D2A", "ROW_ALT": "#122230",
+    "FIELD": "#162A3B", "HOVER": "#223D50", "BORDER": "#213443",
+    "TEXT": "#EDF5FB", "MUTED": "#B0C3D0", "FAINT": "#8CA5B7",
+    "ACCENT": "#8AD6E9", "INK": "#9ADDEF", "ON_ACCENT": "#061925",
+    "ACCENT_HOVER": "#B7E8F5", "PRESS": "#70BDD7", "SEL_BG": "#193A4C",
+    "GOOD": "#58DEB0", "BAD": "#FF8690", "POS": "#FF8690", "NEG": "#58DEB0",
+    "WARN": "#FFCF86", "DIM_BG": "#10202C", "DIM_FG": "#8196A4",
+    "DIM_BD": "#1A303E", "DIM_CAP": "#91A8B6",
 }
 THEMES = {"dark": DARK, "light": LIGHT, "starlight": STARLIGHT}
 # 当前生效的色板；自绘控件（如 ComboBox 的箭头）从这里取色
@@ -467,21 +467,20 @@ QToolTip {
 
 
 _NIGHT_QSS = Template("""
-QFrame#card {
-    background-color: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #191E30,stop:1 $PANEL);
-    border-color: #222839;
+QFrame#card, QFrame#seaSummary {
+    background-color: $PANEL; border: 1px solid #1B3040; border-radius: 11px;
 }
-QFrame#card[summary="lead"] {
-    background-color: qlineargradient(x1:0,y1:0,x2:1,y2:0.45,stop:0 #292F50,stop:1 #181D31);
-    border-color: #343C60;
+QFrame#seaSummary QFrame#card {
+    background-color: transparent; border: none; border-radius: 0;
 }
+QFrame#seaSummary QLabel[role="h1"] { font-size: 19px; letter-spacing: 0; }
 QLabel[pnlTone="pos"] { color: $POS; }
 QLabel[pnlTone="neg"] { color: $NEG; }
-QHeaderView::section { background-color: #1B2030; color: $MUTED; }
-QTableWidget { border-color: #202536; }
+QHeaderView::section { background-color: #162937; color: $MUTED; }
+QTableWidget { border-color: #1B3040; }
 QTableWidget:focus { border-color: $INK; }
 QPushButton#reportToggle:checked:enabled {
-    background-color: $SEL_BG; color: $INK; border-color: #41496B;
+    background-color: $SEL_BG; color: $INK; border-color: #31586C;
 }
 QPushButton#reportToggle:checked:hover:enabled { background-color: $HOVER; }
 QPushButton#reportToggle:checked:focus:enabled { border-color: $INK; }

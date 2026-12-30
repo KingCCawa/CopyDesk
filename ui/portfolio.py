@@ -18,6 +18,7 @@ from core.live_report import LiveSeries
 from ui.activity import ActivityMixin
 from ui.reconciliation import ReconciliationMixin
 from ui.segments import Segments
+from ui.seascape import SeaPanel
 from ui.widgets import EquityCurve, ComboBox, scroll_host
 from ui.widgets import _price
 from ui.widgets import _qty
@@ -175,7 +176,8 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(12)
         lay.setSizeConstraint(QVBoxLayout.SetMinimumSize)
-        box, bl = card(19)
+        box = SeaPanel()
+        bl = QVBoxLayout(box)
         bl.setContentsMargins(20, 17, 20, 16)
         bl.setSpacing(12)
         self.pnl_metrics = {}
@@ -214,6 +216,7 @@ class PortfolioMixin(ActivityMixin, ReconciliationMixin):
         actions.addWidget(self.share_live)
         periods.addLayout(actions)
         head.addLayout(periods)
+        box.anchor(self.pnl_metrics["net"], periods)
         bl.addLayout(head)
         self.pnl_curve = EquityCurve()
         bl.addWidget(self.pnl_curve, 1)

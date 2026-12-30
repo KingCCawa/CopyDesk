@@ -39,10 +39,10 @@ class VerifyStar(Sheet):
         self.body.addWidget(label(self.windowTitle(), "pageTitle"))
         self.from_studio = getattr(parent, "studio", None) is not None
         if self.from_studio:
-            text = ("Verify your Star on KingCCawa/CopyDesk for Starlight Studio. "
+            text = ("Verify your Star on KingCCawa/CopyDesk for Star Sea Studio. "
                     "This is a read-only check. CopyDesk never stars for you or saves your token."
                     if i18n.get_language() == "en" else
-                    "验证后可使用星夜工作室。仅读取当前账号对 KingCCawa/CopyDesk 的 Star 状态，不会代点或保存令牌。")
+                    "验证后可使用星海工作室。仅读取当前账号对 KingCCawa/CopyDesk 的 Star 状态，不会代点或保存令牌。")
         else:
             text = t("前三位可直接模拟跟单。已有 Star 的用户可以添加更多交易员，人数不设上限。"
                      "验证仅查询当前账号对 KingCCawa/CopyDesk 的 Star 状态，不会代点或保存令牌。")

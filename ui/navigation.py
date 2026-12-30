@@ -1,9 +1,10 @@
 """Vector navigation for the desktop terminal."""
 from PySide6.QtCore import QPointF, QRectF, Qt, QSize
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QIcon, QPixmap
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QIcon, QPixmap
 from PySide6.QtWidgets import QFrame, QPushButton, QVBoxLayout, QWidget
 from theme_qss import CURRENT, is_starlight
 from ui.widgets import label, hline
+from ui.seascape import coast
 
 
 def draw_symbol(p, name, color):
@@ -69,10 +70,11 @@ def draw_symbol(p, name, color):
             p.translate(12, 12)
             p.rotate(90)
             p.translate(-12, -12)
-    elif name == "spark":
-        line(9, 3, 11.5, 10, 18, 12.5, 11.5, 15, 9, 22, 6.5, 15, 1, 12.5, 6.5, 10, 9, 3)
-        line(18, 2, 18, 8)
-        line(15, 5, 21, 5)
+    elif name == "waves":
+        for y in (7, 12, 17):
+            path = QPainterPath(QPointF(2, y))
+            path.cubicTo(10, y-7, 12, y+7, 22, y-1)
+            p.drawPath(path)
     elif name == "star":
         line(12, 2, 15.1, 8.5, 22, 9.4, 17, 14.3, 18.2, 21.4,
              12, 18, 5.8, 21.4, 7, 14.3, 2, 9.4, 8.9, 8.5, 12, 2)
@@ -127,16 +129,7 @@ class NavButton(QPushButton):
         rect = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         selected = self.isChecked()
         color = CURRENT["INK" if selected else "TEXT" if self.underMouse() else "MUTED"]
-        if selected and is_starlight():
-            fade = QLinearGradient(rect.topLeft(), rect.topRight())
-            fade.setColorAt(0, QColor("#2B3153"))
-            fade.setColorAt(1, QColor("#1B2035"))
-            p.setPen(Qt.NoPen)
-            p.setBrush(fade)
-            p.drawRoundedRect(rect, 8, 8)
-            p.setBrush(QColor(CURRENT["ACCENT"]))
-            p.drawRoundedRect(QRectF(rect.left(), rect.center().y()-9, 3, 18), 1.5, 1.5)
-        elif selected or self.underMouse():
+        if selected or self.underMouse():
             p.setBrush(QColor(CURRENT["SEL_BG" if selected else "FIELD"]))
             p.setPen(Qt.NoPen)
             p.drawRoundedRect(rect, 7, 7)
@@ -182,6 +175,16 @@ class Navigation(QFrame):
         layout.addStretch()
         tabs.currentChanged.connect(self.sync)
         self.sync(tabs.currentIndex())
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if not is_starlight() or self.width() < 100:
+            return
+        height = min(230, self.height()-self.items[-1].geometry().bottom()-14)
+        if height > 96:
+            with QPainter(self) as painter:
+                coast(painter, QRectF(0, self.height()-height, self.width()-1, height),
+                      CURRENT["SIDE"], left=0, fade=.55, shore=True)
 
     def sync(self, index):
         if 0 <= index < len(self.items):

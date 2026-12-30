@@ -46,7 +46,7 @@ def main():
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(file, dest)
         (target / "desktop").mkdir()
-        for asset in ("icon.svg", "icon-light.svg"):
+        for asset in ("icon.svg", "icon-light.svg", "star-sea.jpg"):
             shutil.copyfile(ROOT / "desktop" / asset, target / "desktop" / asset)
         (target / "docs").mkdir()
         for name in IMAGES:

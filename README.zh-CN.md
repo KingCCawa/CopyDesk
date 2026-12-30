@@ -71,11 +71,11 @@
 
 </details>
 
-## 星夜工作室
+## 星海工作室
 
-**源码版**点标题栏的星光图标，只读验证 GitHub Star 后，本次启动即可使用星夜主题、**F11** 专注看盘和两款新分享卡。分享时还能隐藏具体时刻。未验证也可以使用深色、浅色和经典分享卡。
+**源码版**点标题栏的海浪图标，只读验证 GitHub Star 后，本次启动即可使用星海主题、**F11** 专注看盘和两款新分享卡。分享时还能隐藏具体时刻。未验证也可以使用深色、浅色和经典分享卡。
 
-[![星夜主题下的 OKX 跟单盈亏，示例数据](docs/star-workspace.png)](https://kingccawa.github.io/CopyDesk/#star-studio)
+[![星海主题下的 OKX 跟单盈亏，示例数据](docs/star-workspace.png)](https://kingccawa.github.io/CopyDesk/#star-studio)
 
 [在线切换分享卡样式](https://kingccawa.github.io/CopyDesk/#star-studio) · [离线使用与恢复默认](docs/GUIDE.zh-CN.md#star-studio)
 
