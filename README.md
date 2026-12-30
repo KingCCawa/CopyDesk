@@ -2,40 +2,34 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="desktop/icon.svg">
-  <img src="desktop/icon-light.svg" width="96" height="96" alt="CopyDesk">
+  <img src="desktop/icon-light.svg" width="76" height="76" alt="CopyDesk">
 </picture>
 
 # CopyDesk
 
-### Follow traders, check fills and get alerts.
+**Open-source desktop copy trading for Binance Futures and OKX perpetuals**
 
-**A desktop copy trading workspace for Binance Futures and OKX perpetuals.**<br>Compare paper portfolios and review fills. Public data and paper copy need no API key.
-
-**[Connect messaging bots](docs/GUIDE.md#notifications)** · QQ bot via PushPlus · DingTalk and WeCom group bots<br>Also receive alerts on personal WeChat via PushPlus or by email via SMTP.
+Compare traders with virtual funds, trace missed entries and match fills to orders. Explore public data and try paper copy without API keys.
 
 [![CopyDesk v1.1.0](https://img.shields.io/badge/release-v1.1.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
 
-**[Website & demo](https://kingccawa.github.io/CopyDesk/)**　·　[Download](#install)　·　[Alerts](#notifications)　·　[Quick start](#start)　·　[User guide](docs/GUIDE.md)　·　[Issues](https://github.com/KingCCawa/CopyDesk/issues)　·　[简体中文](README.zh-CN.md)
+**[Try the demo](https://kingccawa.github.io/CopyDesk/?lang=en#demo)　·　[Download v1.1.0](#install)　·　[Quick start](#start)　·　[Guide](docs/GUIDE.md)　·　[简体中文](README.zh-CN.md)**
 
-<a href="docs/live-poster-en.png"><img src="docs/live-poster-en.png" width="840" alt="Binance live copy equity poster with illustrative data"></a>
+[Bot and email alerts](#notifications)　·　QQ and WeChat via PushPlus　·　DingTalk and WeCom bots　·　SMTP
 
-<sub>Live copy poster · Illustrative data · v1.1.0　·　<a href="docs/GUIDE.md#live-share">How to export</a>　·　<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Screenshots.zip">Offline screenshots</a></sub>
+<a href="https://kingccawa.github.io/CopyDesk/?lang=en#screens"><img src="docs/star-workspace-en.png" width="960" alt="Star Sea · OKX copy P&amp;L · Sample data from the source build"></a>
+
+<sub>Star Sea · OKX copy P&amp;L · Sample data from the source build · <a href="docs/star-workspace-en.png">Full size</a></sub>
 
 </div>
 
-## How do I read the live chart?
-
-The [live copy poster](docs/GUIDE.md#live-share) shows changes in net equity during the current Binance live copy session, including open P&L. Transfers also affect this curve. It hides amounts, trader names and markets. The chart above illustrates the layout with fictional values.
-
-## How much paper P&L is realized?
-
-Give each trader **1,000 USDT in paper funds**. In the [paper workspace](docs/trials-en.png), North Pier has closed trades for a 49 USDT gain. River 07 has realized a 9 USDT loss and is down another 15.50 USDT on open positions.
-
-Select a trader and open **Balance** to see when each exit changed the realized balance. Switch to **Positions** to see what is still at risk.
-
 <a name="install"></a>
 
-## Download CopyDesk
+## Choose a build
+
+**[Stable v1.1.0](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0)** includes background paper copy on Binance, OKX fill review and messaging alerts. Choose an installer below.
+
+**[Run from source](docs/GUIDE.md#dev)** for OKX paper tracking, trader profiles, size comparisons, Risk Center and Star Sea Studio. These features are not in the v1.1.0 installers.
 
 | Windows | macOS | Linux |
 | :---: | :---: | :---: |
@@ -47,7 +41,7 @@ Python and Qt are bundled. Windows builds are unsigned. Mac builds are ad hoc si
 
 <a name="start"></a>
 
-## Try paper copy
+## Binance · Start paper copy
 
 1. Choose **English** on the welcome screen. Open **Binance → Copy P&L → Paper copy**.
 2. Set the starting balance per trader. Select **Browse** or paste a Binance trader link. The first three traders need no login.
@@ -70,19 +64,20 @@ Each batch covers up to three traders, with a one-minute wait between batches. L
 
 </details>
 
-## Star Sea Studio
+<details>
+<summary><b>How much paper P&L is realized?</b></summary>
 
-In the **source build**, open the wave icon in the title bar. One read-only GitHub Star verification unlocks the Star Sea theme, **F11** focus mode and two extra share-card styles for this session. You can also hide the time of day before sharing. Light, dark and classic exports remain available without verification.
+Give each trader **1,000 USDT in paper funds**. In the [paper workspace](docs/trials-en.png), North Pier has closed trades for a 49 USDT gain. River 07 has realized a 9 USDT loss and is down another 15.50 USDT on open positions.
 
-[![Star Sea desktop with sample OKX P&L](docs/star-workspace-en.png)](https://kingccawa.github.io/CopyDesk/#star-studio)
+Select a trader and open **Balance** to see when each exit changed the realized balance. Switch to **Positions** to see what is still at risk.
 
-[Preview both card styles](https://kingccawa.github.io/CopyDesk/#star-studio) · [Using Studio offline and restoring defaults](docs/GUIDE.md#star-studio)
+</details>
 
 <a name="binance"></a>
 <a name="binance-copy-multiplier"></a>
 <a name="sizing"></a>
 
-## How much will Binance copy?
+### How much will Binance copy?
 
 **What if the trader only withdraws funds?** The Binance source build saves the wallet estimate first observed for each entry. A balance change alone cannot increase an existing batch's catch-up target. Public balances do not reveal the cause of a change. [Sizing limits](docs/GUIDE.md#entry-basis)
 
@@ -96,7 +91,7 @@ Contract limits, account tiers, available margin and risk controls can change th
 
 <a name="review-binance-entries-in-the-source-build"></a>
 
-## Why did I miss an entry?
+### Why did I miss an entry?
 
 Open **Trade Events → Entry gaps**, select a signal and press `Enter`. Say the target was 1 unit, available margin allowed an order for 0.6 and only 0.35 filled before cancellation. That signal appears under both **Reduced** and **Partial**.
 
@@ -106,38 +101,30 @@ Open **Trade Events → Entry gaps**, select a signal and press `Enter`. Say the
 
 <a name="okx-gallery"></a>
 
-## OKX
+## OKX · From public positions to your fills
 
-In the source build, **Activity Feed → Trader profile** shows dependence on the largest win, P&L without it, loss streaks and typical holding time by currency. Add optional BTC context or inspect net increases observed across refreshes. [Sample limits](docs/GUIDE.md#okx-profile)
+Press `Ctrl+8` and choose **Load Traders** to browse [public positions](docs/okx-positions-en.png) and recent exits without an API key. Connect your account to see [copy P&L by trader](docs/okx-pnl-en.png) and group [partial fills](docs/okx-fills-en.png) by order.
 
-**Paper replay → Compare sizes** (source build) replays the same trades at several entry sizes. See how much of the P&L difference comes from sizing and which trades were skipped when funds ran low. [Worked example](docs/GUIDE.md#okx-sizes)
+**New in the source build**
 
-In the source build, open **Paper watch** or **Paper replay** and double-click a row to focus on one contract. Filter by exit result or skip reason. The realized subtotal and records CSV cover matching rows. The equity chart and equity CSV still cover the full session. You can pause and resume Paper watch.
+| Question | Where to look |
+| --- | --- |
+| Is the trader still profitable without the largest win? | [Trader profile](docs/GUIDE.md#okx-profile) breaks down P&L, losing streaks and holding times by currency. |
+| What if I started copying today? | [Paper tracking](docs/GUIDE.md#okx-review) follows newly observed public USDT perpetual positions and waits for confirmed exits. Pause, resume or export a CSV. |
+| Which trades would I miss if I doubled my entry size? | [Replay and size comparison](docs/GUIDE.md#okx-sizes) compares drawdowns, capital used and skipped entries on the same public exits. |
+| Why do my positions differ from the trader’s? | Compare [positions](docs/okx-holdings-en.png) by contract and side. Double-click an [open order](docs/okx-pending-en.png) to inspect loaded fills. Both views include manual trades. |
+| How concentrated are my positions? | **My Positions → Risk Center** checks concentration and distance to liquidation on each refresh. |
 
-**Activity Feed → Paper watch** tracks newly observed public USDT perpetual positions without API keys. It reserves virtual funds until explicit exits. See [tracking limits and CSV export](docs/GUIDE.md#okx-review) in the current source build.
-
-In the source build, **Activity Feed → Paper replay** uses public closes with adjustable capital and entry size, without API keys. **My Positions → Risk Center** checks liquidation gaps and contract concentration on each account refresh. Both views export CSV and never place orders.
-
-In the source build, open **Activity Feed → Close analysis** to review public outcomes by contract and side. **Copy P&L chart → Share P&L** exports a PNG of one trader’s P&L change with the environment and amounts visible, without their name or code.
-
-**New in source** — [My Positions](docs/okx-holdings-en.png) and [Open Orders](docs/okx-pending-en.png). Compare your positions with a trader’s public snapshot by contract and side. Double-click an open order to check loaded fills. Both views are read-only and include manual trades.
-
-Track [copy P&L by trader](docs/okx-pnl-en.png), [group executions by order](docs/okx-fills-en.png) and export filtered rows. See the [review guide](docs/GUIDE.md#okx-review).
-
-Press `Ctrl+8` and choose **Load Traders** to browse public positions and recent exits without an API key. Connect your account to compare the trader’s activity with your own fills.
-
-| [Public positions](docs/okx-positions-en.png) | [Your copy P&L](docs/okx-pnl-en.png) |
-| :---: | :---: |
-| [![Open positions for an OKX lead trader](docs/okx-positions-en.png)](docs/okx-positions-en.png) | [![OKX account results filtered by trader](docs/okx-pnl-en.png)](docs/okx-pnl-en.png) |
+Paper tracking and replay run locally and place no orders. Filters narrow the ledger and its subtotal while the equity curve keeps the whole session.
 
 > [!IMPORTANT]
 > **Binance copying runs on your computer. OKX native copying runs at the exchange.** Quitting CopyDesk interrupts local monitoring. Submitted orders may still fill, and OKX copying continues. Live execution has not been verified end to end. Read the [account and risk guide](docs/GUIDE.md#accounts) before connecting.
 
-<a name="dev"></a>
-
 <a name="notifications"></a>
 
 ## Messaging bots and email alerts
+
+The source build lets you route different events to each bot or inbox.
 
 | Destination | What to connect |
 | --- | --- |
@@ -149,11 +136,27 @@ All channels start off. Group members can read bot messages. Alerts are outbound
 
 Open **Settings → General → Configure notifications**. Choose lead activity, account activity, risk or copy status, send a test and enable your destinations. A public lead signal is separate from your own fill. OKX fill alerts require auto-refresh on the Account Fills page.
 
-[Preview sample alerts](https://kingccawa.github.io/CopyDesk/#notifications) · [Setup and privacy](docs/GUIDE.md#notifications)
+[Preview sample alerts](https://kingccawa.github.io/CopyDesk/?lang=en#notifications) · [Setup and privacy](docs/GUIDE.md#notifications)
+
+<a name="star-studio"></a>
+
+## Star Sea Studio and share cards
+
+In the source build, click the wave icon in the title bar. After a read-only GitHub Star check, choose Star Sea or press `F11` for focus mode. Light, dark and classic cards remain available without verification. Quitting restores your regular theme.
+
+| [Star Sea](docs/star-night-en.png) | [Aurora](docs/star-aurora-en.png) |
+| :---: | :---: |
+| [![Star Sea live poster sample](docs/star-night-en.png)](docs/star-night-en.png) | [![Aurora live poster sample](docs/star-aurora-en.png)](docs/star-aurora-en.png) |
+
+These examples use fictional data. The [Binance live poster](docs/GUIDE.md#live-share) tracks net equity during the session, including open P&L and transfers. It hides amounts, traders and contracts. OKX cards show amounts and the trading environment. Turn off the artwork or choose **Date only** before exporting.
+
+[Preview the styles](https://kingccawa.github.io/CopyDesk/?lang=en#star-studio) · [Offline use and defaults](docs/GUIDE.md#star-studio) · [Classic card](docs/live-poster-en.png)
+
+<a name="dev"></a>
 
 ## Documentation
 
-[Explore the interactive ledger](https://kingccawa.github.io/CopyDesk/#demo) · [Try the position calculator](https://kingccawa.github.io/CopyDesk/#sizing) · [Source architecture in Chinese](docs/ARCHITECTURE.md)
+[Explore the interactive ledger](https://kingccawa.github.io/CopyDesk/?lang=en#demo) · [Try the position calculator](https://kingccawa.github.io/CopyDesk/?lang=en#sizing) · [Source architecture in Chinese](docs/ARCHITECTURE.md)
 
 - [User guide](docs/GUIDE.md) · [Binance testnet checks in Chinese](docs/TESTNET.md) · [Operations and recovery in Chinese](docs/TERMINAL.md)
 - [Run from source and test offline](docs/GUIDE.md#dev) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/KingCCawa/CopyDesk/issues)

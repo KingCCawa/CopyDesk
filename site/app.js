@@ -1,5 +1,6 @@
 (() => {
 "use strict";
+const params = new URLSearchParams(location.search);
 const $ = s => document.querySelector(s);
 const all = s => [...document.querySelectorAll(s)];
 const traders = [
@@ -242,13 +243,12 @@ function language(en){
   $("#language").setAttribute("aria-label",en?"中文":"English");
   $("#theme").setAttribute("aria-label",en?"Toggle theme":"切换主题");
   all(".guide").forEach(a=>a.href=a.href.replace(/GUIDE(?:\.zh-CN)?\.md/,en?"GUIDE.md":"GUIDE.zh-CN.md"));
-  all("#features img").forEach(img=>img.src=img.getAttribute("src").replace(/(-en)?\.png$/,en?"-en.png":".png"));
-  all(".studio-images img").forEach(img=>{
+  all("#features img,.studio-images img").forEach(img=>{
     img.dataset.zhAlt ??= img.alt;
     img.alt=en?img.dataset.alt:img.dataset.zhAlt;
     const src=img.getAttribute("src").replace(/(-en)?\.png$/,en?"-en.png":".png");
     img.src=src;
-    img.parentElement.href=src;
+    if(img.parentElement.matches("a")) img.parentElement.href=src;
   });
   localizeControls();
   all(".slide,.note a").forEach(link=>{
@@ -258,10 +258,20 @@ function language(en){
   review();
   draw();
 }
-$("#language").onclick=()=>language(!english);
-$("#theme").onclick=()=>document.documentElement.classList.toggle("dark");
+$("#language").onclick=()=>{
+  language(!english);
+  if(location.protocol!=="file:"){
+    const url=new URL(location.href);
+    url.searchParams.set("lang",english?"en":"zh");
+    history.replaceState(null,"",url);
+  }
+};
+$("#theme").onclick=()=>{
+  const dark=document.documentElement.classList.toggle("dark");
+  document.querySelector('meta[name="theme-color"]').content=dark?"#08131e":"#f6f9fb";
+};
 $("#share").onclick=async()=>{
-  const url=location.protocol==="file:"?"https://github.com/KingCCawa/CopyDesk":location.href.split("#")[0];
+  const url="https://kingccawa.github.io/CopyDesk/?lang="+(english?"en":"zh")+location.hash;
   try{
     await navigator.clipboard.writeText(url);
     $("#share").textContent=english?"Copied":"已复制";
@@ -271,5 +281,6 @@ $("#share").onclick=async()=>{
 const os=/Win/.test(navigator.platform)?"Windows":/Mac/.test(navigator.platform)?"macOS":/Linux.*(x86_64|amd64)/.test(navigator.platform)?"Linux":null;
 if(os) $('[data-os="'+os+'"]').classList.add("current");
 refresh();
-language(!navigator.language.toLowerCase().startsWith("zh"));
+const requested=params.get("lang");
+language(requested==="en" || (requested!=="zh" && !navigator.language.toLowerCase().startsWith("zh")));
 })();

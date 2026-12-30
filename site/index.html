@@ -1,30 +1,31 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CopyDesk · 币安与 OKX 桌面跟单工作台</title>
-<meta name="description" content="CopyDesk · Binance Futures and OKX copy trading with messaging bots. 模拟跟单、漏单分析、实盘净值分享，支持接入 QQ 机器人、钉钉与企业微信群机器人、个人微信和邮箱。">
-<meta property="og:title" content="CopyDesk · 币安与 OKX 跟单工作台 / Desktop copy trading">
-<meta property="og:description" content="模拟跟单，核对成交，接入 QQ、钉钉和企业微信机器人。Copy trading with bot and email alerts.">
+<meta name="description" content="CopyDesk 是币安合约与 OKX 永续合约的开源桌面跟单工作台。无需 API Key 即可模拟跟单。核对成交、分析漏单，在 QQ、微信、钉钉、企业微信或邮箱接收提醒。">
+<meta property="og:title" content="CopyDesk · 币安与 OKX 开源跟单工作台">
+<meta property="og:description" content="用虚拟本金比较交易员，按合约复盘成交与回撤。Paper copy, execution review and bot alerts for Binance Futures and OKX.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://kingccawa.github.io/CopyDesk/live.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="720">
-<meta property="og:image:alt" content="CopyDesk · 实盘跟单海报模板，示例数据 / Live copy template with illustrative data">
+<meta property="og:url" content="https://kingccawa.github.io/CopyDesk/">
+<meta property="og:image" content="https://kingccawa.github.io/CopyDesk/star-workspace.png">
+<meta property="og:image:width" content="1360">
+<meta property="og:image:height" content="820">
+<meta property="og:image:alt" content="CopyDesk 星海工作台 · OKX 跟单盈亏 · 源码版示例数据">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://kingccawa.github.io/CopyDesk/live-en.png">
+<meta name="twitter:image" content="https://kingccawa.github.io/CopyDesk/star-workspace-en.png">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="canonical" href="https://kingccawa.github.io/CopyDesk/">
-<meta name="theme-color" content="#121419">
+<meta name="theme-color" content="#08131e">
 <script src="model.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
 <header><nav class="wrap">
 <a class="brand" href="./"><img src="mark.svg" alt="" width="35" height="35">CopyDesk</a>
-<div class="links"><a href="#demo" data-en="Simulator">模拟体验</a><a href="#sizing" data-en="Calculator">仓位计算器</a><a href="#features" data-en="Features">功能</a><a href="#get" data-en="Download">下载</a><a href="https://github.com/KingCCawa/CopyDesk/blob/main/docs/GUIDE.zh-CN.md" class="guide" data-en="Guide ↗">指南 ↗</a></div>
+<div class="links"><a href="#demo" data-en="Simulator">模拟体验</a><a href="#sizing" data-en="Calculator">仓位计算器</a><a href="#features" data-en="Features">功能</a><a href="#notifications" data-en="Alerts">消息通知</a><a href="#get" data-en="Download">下载</a><a href="https://github.com/KingCCawa/CopyDesk/blob/main/docs/GUIDE.zh-CN.md" class="guide" data-en="Guide ↗">指南 ↗</a></div>
 <div class="actions">
 <button id="language" aria-label="English">EN</button>
 <button id="theme" aria-label="切换主题"><svg class="sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 13A9 9 0 0 1 11 3a7.5 7.5 0 0 0 10 10Z"/></svg></button>
@@ -34,20 +35,32 @@
 <main class="wrap">
 <section class="intro">
 <div class="pitch">
-<a class="release" href="#notifications"><span></span>v1.1.0 &nbsp; / &nbsp; <b data-en="Connect messaging bots">接入社交平台机器人</b> &nbsp; ↓</a>
-<h1><span data-en="Review fills.">看成交，</span><em data-en="Track risk.">查回撤。</em></h1>
-<p data-en="Open-source copy trading for Binance Futures and OKX. Review fills and get alerts via QQ, DingTalk or WeCom bots, personal WeChat or email.">币安与 OKX 开源桌面跟单工作台。模拟跟单，逐笔复盘。用 QQ 机器人、钉钉或企业微信群机器人接收操作和风控提醒，也可发到个人微信和邮箱。</p>
+<div class="release">BINANCE FUTURES <span> / </span> OKX <span> / </span> MIT</div>
+<h1 data-en="Compare traders. Review every fill.">模拟跟单，逐笔复盘</h1>
+<p data-en="An open-source desktop app for Binance and OKX. Compare traders with virtual funds, trace missed entries and get fill alerts by bot or email.">币安与 OKX 的开源桌面跟单工作台。用虚拟本金比较交易员，核对每笔成交，查找漏单原因。</p>
 <div class="heroBtns">
-<a class="primary" id="download" href="#get"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-en="Download CopyDesk">下载 CopyDesk</span></a>
-<a href="#demo" class="alt"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 3v17h17M7 15l5-6 3 2 6-7"/></svg><span data-en="Try the demo">在线体验</span></a>
+<a class="primary" id="download" href="#get"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-en="Download v1.1.0">下载正式版 v1.1.0</span></a>
+<a href="#demo" class="alt"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 3v17h17M7 15l5-6 3 2 6-7"/></svg><span data-en="Try the demo">在线模拟</span></a>
 </div>
 <div class="systems">Windows &nbsp; · &nbsp; macOS &nbsp; · &nbsp; Linux</div>
+<a class="channelLink" href="#notifications" data-en="QQ, WeChat, DingTalk, WeCom and email alerts ↗">QQ 机器人、微信、钉钉、企业微信和邮箱提醒 ↗</a>
 </div>
-<div class="showcase" role="radiogroup" aria-label="CopyDesk">
- <input type="radio" class="viewPicker" name="preview" id="pick-live" value="live" autocomplete="off" checked>
+<div id="screens" class="showcase" role="radiogroup" aria-label="CopyDesk">
+ <input type="radio" class="viewPicker" name="preview" id="pick-desk" value="desk" autocomplete="off" checked>
+ <input type="radio" class="viewPicker" name="preview" id="pick-live" value="live" autocomplete="off">
  <input type="radio" class="viewPicker" name="preview" id="pick-gaps" value="gaps" autocomplete="off">
  <input type="radio" class="viewPicker" name="preview" id="pick-okx" value="okx" autocomplete="off">
+ <div class="gallery">
+  <label for="pick-desk" data-screen="desk" data-en="Workspace">工作台</label>
+  <label for="pick-live" data-screen="live" data-en="Live poster">实盘分享图</label>
+  <label for="pick-gaps" data-screen="gaps" data-en="Missed entries">漏单分析</label>
+  <label for="pick-okx" data-screen="okx" data-en="OKX positions">OKX 仓位</label>
+ </div>
  <div class="screen">
+  <a class="slide slide-desk" href="star-workspace.png" target="_blank" rel="noopener">
+   <img src="star-workspace.png" data-preview="zh" alt="星海工作台 · OKX 跟单盈亏与交易员明细" width="1360" height="820">
+   <img src="star-workspace-en.png" data-preview="en" alt="Star Sea workspace showing OKX copy P&amp;L by trader" width="1360" height="820">
+  </a>
   <a class="slide slide-live" href="live.png" target="_blank" rel="noopener">
    <img src="live.png" data-preview="zh" alt="CopyDesk · 实盘跟单分享图 · v1.1.0" width="1200" height="720">
    <img src="live-en.png" data-preview="en" alt="CopyDesk · Live copy poster · v1.1.0" width="1200" height="720">
@@ -61,12 +74,11 @@
    <img src="okx-en.png" data-preview="en" alt="CopyDesk · OKX account positions and unrealized P&amp;L" width="1360" height="820">
   </a>
  </div>
- <div class="gallery">
-  <label for="pick-live" data-screen="live" data-en="Live poster">实盘分享图</label>
-  <label for="pick-gaps" data-screen="gaps" data-en="Missed entries">漏单分析</label>
-  <label for="pick-okx" data-screen="okx" data-en="OKX positions">OKX 仓位</label>
- </div>
  <div class="captions" aria-live="polite">
+  <div class="note note-desk">
+   <p data-en="Source build · Star Sea with sample OKX data">源码版 · 星海主题 · OKX 示例数据</p>
+   <a href="star-workspace.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
+  </div>
   <div class="note note-live">
    <p data-en="Sample data · Live copy poster · v1.1.0">示例数据 · 实盘跟单分享图 · v1.1.0</p>
    <a href="live.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
@@ -162,25 +174,25 @@
 </section>
 <section id="features">
 <div class="eyebrow">03 &nbsp; / &nbsp; DESKTOP</div>
-<h2 data-en="From a signal to a fill">从交易信号到实际成交</h2>
+<h2 data-en="What happened to my order?">从交易员开仓，到我的成交</h2>
 <div class="featureGrid">
 <section><h3 data-en="Compare positions">核对目标仓位</h3>
 <p data-en="Size the position with the copy multiplier. Adjust leverage to see how estimated initial margin changes.">跟单倍数决定目标仓位，下单杠杆影响预计保证金。调节滑杆，直接看两个数值怎么变化。</p>
 <p data-en="The Binance source build saves an estimated wallet balance per entry. A drop in the trader’s balance alone does not increase the target for earlier entries.">币安源码版按开仓批次保存钱包估值。带单员余额下降但没有新交易时，旧批次不会因此放大补单目标。</p>
 <a href="https://github.com/KingCCawa/CopyDesk/blob/main/docs/GUIDE.zh-CN.md#entry-basis" class="guide" data-en="Read the sizing guide ↗">查看仓位计算示例 ↗</a>
-<div class="pair"><img loading="lazy" src="copy.png" alt="Copy multiplier"><img loading="lazy" src="leverage.png" alt="Order leverage"></div>
+<div class="pair"><img loading="lazy" src="copy.png" alt="跟单倍数" data-alt="Copy multiplier"><img loading="lazy" src="leverage.png" alt="下单杠杆" data-alt="Order leverage"></div>
 </section>
 <section><h3 data-en="Investigate missed entries">查清为什么没跟上</h3>
-<p data-en="Review order size, submission, partial fills and cancellations. Open the timeline to separate missing receipts from confirmed outcomes.">按合约筛选漏单原因，从首次观察到订单回执，逐笔核对缩量、部分成交和撤单。</p>
+<p data-en="Review order size, submission, partial fills and cancellations. Open the timeline to separate missing receipts from confirmed outcomes.">按合约找到漏单，沿时间线查看计划数量、委托和回执，区分缩量、部分成交和撤单。</p>
 <a href="https://github.com/KingCCawa/CopyDesk/blob/main/docs/GUIDE.zh-CN.md#review" class="guide" data-en="Explore the timeline ↗">了解执行时间线 ↗</a>
-<div class="single"><img loading="lazy" src="timeline.png" alt="Execution timeline"></div>
+<div class="single"><img loading="lazy" src="timeline.png" alt="成交时间线" data-alt="Execution timeline"></div>
 </section>
-<section id="okx-paper"><h3 data-en="Follow OKX traders with virtual funds">用虚拟本金跟踪 OKX 交易员</h3>
+<section id="okx-paper"><div class="eyebrow" data-en="OKX · SOURCE BUILD">OKX · 源码版</div><h3 data-en="Does one trade account for most of the profit?">去掉最大一笔盈利，还赚钱吗？</h3>
 <p data-en="In the source build, follow newly observed public USDT perpetual positions without API keys. Pause and resume tracking, or replay past exits with a different starting balance.">源码版无需 API Key，即可持续模拟跟单，跟踪新发现的公开 USDT 永续仓位。可以随时暂停和继续，也可以换个本金回放历史平仓。</p>
-<p data-en="Check P&amp;L without the largest win, compare holding times and inspect net position increases in Trader profile.">打开交易员画像，看看剔除最大一笔盈利后还赚多少，对比持仓时长，核对观察到的净加仓。</p>
+<p data-en="Check P&amp;L without the largest win, compare holding times and inspect net position increases in Trader profile.">交易员画像按币种列出最大盈利占比、连续亏损和持仓时长，还能查看多次刷新之间的净加仓。</p>
 <a class="guide" href="https://github.com/KingCCawa/CopyDesk/blob/main/docs/GUIDE.zh-CN.md#okx-profile" data-en="Explore the OKX trader profile ↗">了解 OKX 交易员画像 ↗</a>
 </section>
-<section><h3 data-en="Which contracts lost money?">哪些合约出现了亏损？</h3>
+<section><div class="eyebrow" data-en="OKX · SOURCE BUILD">OKX · 源码版</div><h3 data-en="What changes if I double the entry size?">每笔投入翻倍，哪些仓位会错过？</h3>
 <p data-en="In the source build, double-click a paper trade to isolate its contract. Filter for losing exits or skipped entries and export just those rows. The realized subtotal updates while the equity chart keeps the full session.">在源码版的 OKX 模拟明细中，双击一行锁定合约，再筛出亏损平仓或查看跳过原因。已平盈亏小计随筛选更新，净值曲线保留整场数据。</p>
 <p data-en="Compare entry sizes in OKX Paper replay. See which trades you missed when capital ran low and how they changed your P&amp;L.">在 OKX 模拟跟单回放中对比不同单笔金额，查看哪些交易因本金不足被跳过，以及它们对盈亏的影响。</p>
 <a class="guide" href="https://github.com/KingCCawa/CopyDesk/blob/main/docs/GUIDE.zh-CN.md#okx-sizes" data-en="See the size comparison example ↗">查看仓位对比示例 ↗</a>
@@ -194,7 +206,7 @@
  <div class="studio-copy">
   <div class="eyebrow" data-en="GITHUB STAR · SOURCE BUILD">GITHUB STAR · 源码版</div>
   <h2 id="studio-title" data-en="Star Sea Studio">星海工作室</h2>
-  <p data-en="Switch to Star Sea, press F11 to focus on the chart, or restyle a share card. Open the wave icon in the title bar and verify your GitHub Star once per session.">星海主题将远岸灯塔放在账户概览旁。按 F11 收起侧栏，给图表留出空间。点工作台顶部的海浪图标，验证 GitHub Star 后即可在本次启动中使用。</p>
+  <p data-en="Switch to Star Sea, press F11 to focus on the chart, or restyle a share card. Click the wave icon in the title bar and verify your GitHub Star once per session.">星海主题将远岸灯塔放在账户概览旁。按 F11 收起侧栏，给图表留出空间。点工作台顶部的海浪图标，验证 GitHub Star 后即可在本次启动中使用。</p>
   <div class="studio-picks">
    <label for="star-desk" data-en="Desktop">工作台</label>
    <label for="star-sky" data-en="Star Sea">星海卡片</label>
@@ -212,7 +224,7 @@
  <div class="alertIntro">
   <div class="eyebrow">04 &nbsp; / &nbsp; ALERTS</div>
   <h2 data-en="Messaging bots and email">社交平台机器人与邮件提醒</h2>
-  <p data-en="Lead signals and account fills arrive separately. Preview an alert for each event type.">带单员信号与自己的账户成交分开提醒。切换示例，看看每类消息会显示什么。</p>
+  <p data-en="A trader’s signal and a fill in your account trigger separate alerts. In the source build, choose which events go to each bot or inbox.">带单员发出信号和你的账户实际成交会分开提醒。源码版还可为每个机器人和邮箱单独选择接收哪些事件。</p>
   <dl class="channels">
    <dt data-en="QQ bot · personal WeChat">QQ 机器人 · 个人微信</dt><dd>PushPlus</dd>
    <dt data-en="DingTalk · WeCom group bots">钉钉 · 企业微信群机器人</dt><dd>Webhook</dd>
@@ -249,7 +261,7 @@
   </details>
   <details>
    <summary data-en="How does desktop paper copy work?">桌面版的模拟跟单和网页演示有什么区别？</summary>
-   <p data-en="The desktop app follows public trader fills with virtual funds. It uses reported fill prices without extra slippage. Paper portfolios can keep updating in the background while live copying runs.">桌面版读取交易员公开成交，用虚拟本金按公布的成交价记账，不额外模拟滑点。开启实盘跟单后，模拟跟单也可以继续在后台运行。</p>
+   <p data-en="The demo uses fictional records. Binance paper copy uses public fill prices with no added slippage. The OKX source build tracks newly observed public positions or replays past closes. Public records can be delayed or incomplete.">网页使用虚构数据。币安桌面版按公开成交价模拟，不额外添加滑点。OKX 源码版可跟踪新观察到的公开仓位，或回放历史平仓。公开记录可能延迟或缺失。</p>
   </details>
   <details>
    <summary data-en="What if the leverage I choose exceeds the example limit?">试算时，杠杆超过交易对上限怎么办？</summary>
@@ -262,15 +274,16 @@
  </div>
 </section>
 <section id="get">
-<h2 data-en="Get CopyDesk">下载桌面版</h2>
+<h2 data-en="Download CopyDesk">下载桌面版</h2>
 <p data-en="v1.1.0 · Free and open source · Python and Qt included">v1.1.0 · 免费开源 · 安装包已包含 Python 和 Qt</p>
-<a href="https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0" data-en="Release notes and checksums ↗">版本说明与文件校验 ↗</a>
+<div class="sourceNote"><span data-en="Star Sea, OKX trader profiles and paper replay are available in source only.">星海主题、OKX 交易员画像和模拟回放仅在源码版提供。</span>
+<a class="guide" href="https://github.com/KingCCawa/CopyDesk/blob/main/docs/GUIDE.zh-CN.md#dev" data-en="Run from source ↗">从源码运行 ↗</a></div>
 <div class="platforms">
-<div data-os="Windows"><b>Windows</b><a data-file="Windows-x64-Setup.exe" href="https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Windows-x64-Setup.exe">x64 · EXE ↓</a></div>
-<div data-os="macOS"><b>macOS</b><a href="https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-macOS-arm64.dmg">Apple silicon ↓</a><a href="https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-macOS-x86_64.dmg">Intel ↓</a></div>
-<div data-os="Linux"><b>Linux</b><a href="https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Linux-amd64.deb">DEB ↓</a><a href="https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Linux-x86_64.tar.gz">tar.gz ↓</a></div>
+<div data-os="Windows"><b>Windows</b><a data-file="Windows-x64-Setup.exe" href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-x64-Setup.exe">x64 · EXE ↓</a></div>
+<div data-os="macOS"><b>macOS</b><a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-arm64.dmg">Apple silicon ↓</a><a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-x86_64.dmg">Intel ↓</a></div>
+<div data-os="Linux"><b>Linux</b><a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-amd64.deb">DEB ↓</a><a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-x86_64.tar.gz">tar.gz ↓</a></div>
 </div>
-<a href="https://github.com/KingCCawa/CopyDesk/releases/latest/download/SHA256SUMS.txt">SHA-256 ↗</a>　<a href="https://github.com/KingCCawa/CopyDesk/releases/latest" data-en="Release notes ↗">版本说明 ↗</a>
+<a href="https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/SHA256SUMS.txt">SHA-256 ↗</a>　<a href="https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0" data-en="Release notes ↗">版本说明 ↗</a>
 <p class="notice" data-en="Windows builds are unsigned. Mac builds are not notarized. Paper results do not predict live performance. Live execution has not been verified end to end. Closing CopyDesk stops local monitoring but does not cancel submitted orders or stop OKX native copying.">Windows 安装包未签名，Mac 版未经 Apple 公证。模拟结果不代表实盘表现，实盘尚未完成端到端验证。关闭软件会中断本地监控，已提交的委托仍可能成交，OKX 官方跟单仍会继续。</p>
 </section>
 </main>
