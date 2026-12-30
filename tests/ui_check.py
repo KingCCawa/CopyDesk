@@ -980,8 +980,15 @@ def verify_studio(ui, app):
         sheet.cards.dates.click()
         assert night != classic and night != render_okx(report, "demo", **studio.card_settings())
         sheet.reset.click()
-        assert classic == render_okx(report, "demo", **studio.card_settings())
         assert ui.theme.current == start
+        assert studio.card_settings() == dict(skin="classic", stars=True, dates_only=False)
+        assert not sheet.night.isChecked() and not sheet.cards.dates.isChecked()
+        assert sheet.cards.styles.currentData() == "classic" and sheet.cards.stars.isChecked()
+        # Compare renders in the same Qt theme. The old image was drawn before
+        # the stylesheet switch, which can change font rasterization on Linux.
+        restored = render_okx(report, "demo", **studio.card_settings())
+        assert restored == render_okx(report, "demo")
+        assert restored != night
         sheet.close()
         ui.activateWindow()
         app.processEvents()

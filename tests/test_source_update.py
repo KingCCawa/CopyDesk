@@ -27,6 +27,14 @@ class SourceUpdate(unittest.TestCase):
     def run_update(self):
         source_update.update(self.root, self.zip)
 
+    def test_theme_artwork_is_installed_without_copying_arbitrary_photos(self):
+        with ZipFile(self.zip, "a") as archive:
+            archive.writestr("desktop/star-sea.jpg", b"panorama")
+            archive.writestr("desktop/extra.jpg", b"unrelated")
+        self.run_update()
+        self.assertEqual((self.root / "desktop/star-sea.jpg").read_bytes(), b"panorama")
+        self.assertFalse((self.root / "desktop/extra.jpg").exists())
+
     def test_website_content_cannot_be_installed_as_desktop_source(self):
         with ZipFile(self.zip, "a") as archive:
             archive.writestr("site/README.md", "Web project only")

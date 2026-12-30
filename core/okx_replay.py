@@ -122,6 +122,9 @@ class PaperWatch:
             self.baseline = {str(r.ref) for r in (*current, *history)}
         # Never backfill an entry from an exit. Late reports cannot change a past decision.
         exits = {str(r.ref): r for r in history}
+        # History can arrive before a stale open snapshot and later roll off
+        # the history page. An observed exit must never become a new entry.
+        self.baseline.update(key for key in exits if key not in self.legs)
         self.missing = self.active.difference(str(r.ref) for r in current)
         events = []
         for key in self.active.intersection(exits):

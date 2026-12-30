@@ -32,12 +32,16 @@ def version(data):
     return tuple(map(int, match.groups()))
 
 
+THEME_IMAGE = "desktop/star-sea.jpg"
+SOURCE_EXTENSIONS = {".py", ".bat", ".md", ".txt", ".svg", ".png", ".iss", ".yml"}
+
+
 def install_snapshot(root, archive):
     # Only update distribution code and assets. No extraction of arbitrary ZIP entries.
     changes = []
     for item in archive.infolist():
         path = PurePosixPath(item.filename)
-        if item.is_dir() or path.suffix.lower() not in {".py", ".bat", ".md", ".txt", ".svg", ".png", ".iss", ".yml"}:
+        if item.is_dir() or (item.filename != THEME_IMAGE and path.suffix.lower() not in SOURCE_EXTENSIONS):
             continue
         if (path.is_absolute() or ".." in path.parts or "\\" in item.filename or ":" in item.filename
                 or path.parts[0] in (".venv", "venv", "logs", ".git") or
@@ -110,6 +114,8 @@ def update(root, source):
             archive.getinfo(name)
         current = root / "core/version.py"
         release = version(archive.read("core/version.py"))
+        if release >= (1, 2, 0) and not archive.getinfo(THEME_IMAGE).file_size:
+            raise ValueError("Missing Star Sea artwork")
         if current.exists() and version(current.read_bytes()) > release:
             raise ValueError("Refusing to downgrade your newer version")
         if (root / ".git").exists():

@@ -1,21 +1,25 @@
-## 消息通知与跟单复盘
+## CopyDesk v1.2.0 · OKX 模拟跟单与交易员分析
 
-- **操作提醒**　打开「运行配置 → 偏好设置 → 配置消息通知」。QQ 和个人微信通过 PushPlus 转发，钉钉与企业微信用群机器人，邮箱走加密 SMTP。默认全部关闭，支持单独测试。
-- **币安**　区分带单员信号与账户委托结果。实盘和测试网运行时可继续后台模拟跟单。新增模拟组合对比、回撤分析、匿名海报和实盘净值分享图。
-- **OKX**　查看带单员跟单盈亏曲线，按订单合并分笔成交并导出筛选结果。账户成交提醒需留在该页并开启自动刷新。
+- **OKX 模拟跟单**　从操作播报开始跟踪新仓，暂停期间的新仓会跳过。模拟净值按可用报价分段显示，仓位消失后等待平仓记录确认。历史回放可比较不同单笔金额，筛选并导出逐笔差异。
+- **交易员与账户**　查看交易员画像、盈亏来源和连亏情况。账户持仓、未成交挂单和风控中心支持筛选与导出。账户视图包含手动交易，风控提示不会自动平仓。
+- **币安跟单**　按开仓批次保存带单员钱包估值，减少余额变化引起的错误补单。公开数据无法确认带单员是否转账。
+- **日常操作**　用 Ctrl+F 搜索表格，按渠道选择机器人和邮件提醒。升级会沿用旧版的提醒范围。
+- **GitHub Star 专属**　只读验证后可使用星海主题、F11 专注看盘及自定义分享卡。普通黑白主题和经典卡片仍可直接使用。
 
-[中文指南](https://github.com/KingCCawa/CopyDesk/blob/v1.1.0/docs/GUIDE.zh-CN.md#notifications) · [升级与迁移](https://github.com/KingCCawa/CopyDesk/blob/v1.1.0/docs/GUIDE.zh-CN.md#upgrade) · [官网演示](https://kingccawa.github.io/CopyDesk/)
+[OKX 使用指南](https://github.com/KingCCawa/CopyDesk/blob/v1.2.0/docs/GUIDE.zh-CN.md#okx-review) · [升级与迁移](https://github.com/KingCCawa/CopyDesk/blob/v1.2.0/docs/GUIDE.zh-CN.md#upgrade) · [官网演示](https://kingccawa.github.io/CopyDesk/?lang=zh)
 
-升级前核对持仓、挂单和止损，备份本机配置和数据。安装版与源码版使用不同目录。通知可能延迟或丢失，成交请以交易所记录为准。
+升级前请核对持仓、挂单和止损，备份本机配置和数据。安装版和源码版使用不同目录。OKX 持续模拟记录仅保留在本次会话中，退出前请导出。模拟结果不代表实盘成交。
 
-## Notifications and execution review
+## OKX paper copy and trader analysis
 
-- **Alerts**　Open Settings → General → Configure notifications. Connect QQ or WeChat via PushPlus, DingTalk or WeCom via group robots, or email via encrypted SMTP. All channels are off by default.
-- **Binance**　Separate lead signals from account order outcomes. Keep paper portfolios running alongside live or testnet sessions, compare traders, review drawdown and export anonymous charts.
-- **OKX**　Review copy P&L by trader, group fills by order and export filtered rows. Stay on Account Fills with auto-refresh enabled to receive fill alerts.
+- **Paper copy on OKX** tracks new positions, skips entries during pauses and waits for confirmed exits. Compare entry sizes in historical replay and export filtered results. Gaps in pricing split the equity chart into separate segments.
+- **Trader and account views** show P&L sources, losing streaks, holdings, open orders and risk indicators. Account data includes manual trades. Risk alerts never close positions automatically.
+- **Binance** keeps a wallet estimate for each entry batch to avoid adding to an old position solely because the lead balance fell. Public data cannot confirm transfers.
+- **Workspace** adds Ctrl+F table search and channel-specific bot and email alerts. Existing notification filters carry over.
+- **GitHub Star extras** include Star Sea, F11 focus mode and customizable share cards after a read-only check. Standard light and dark themes and classic cards remain available to everyone.
 
-[User guide](https://github.com/KingCCawa/CopyDesk/blob/v1.1.0/docs/GUIDE.md#notifications) · [Upgrade notes](https://github.com/KingCCawa/CopyDesk/blob/v1.1.0/docs/GUIDE.md#upgrade)
+[OKX guide](https://github.com/KingCCawa/CopyDesk/blob/v1.2.0/docs/GUIDE.md#okx-review) · [Upgrade notes](https://github.com/KingCCawa/CopyDesk/blob/v1.2.0/docs/GUIDE.md#upgrade)
 
-Check positions, open orders and stops before upgrading. Back up local data. Installers and source checkouts use separate profiles. Confirm trades at the exchange since notifications can be delayed or missed.
+Check positions, open orders and stops and back up local data before upgrading. Installed and source builds use separate profiles. Export OKX paper sessions before quitting. Simulated results do not predict live fills.
 
 **Downloads**　Windows x64 EXE (unsigned) · macOS arm64 or Intel DMG (ad hoc signed, unnotarized) · Linux amd64 DEB or tar.gz. The Windows source update ZIP is for existing source users. Verify downloads with SHA256SUMS.txt.

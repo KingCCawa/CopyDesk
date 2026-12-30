@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import platform
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -67,6 +68,10 @@ def mac():
     folder.mkdir()
     bundle = folder / "CopyDesk.app"
     shutil.move(str(DIST / bundle.name), str(bundle))
+    info = bundle / "Contents/Info.plist"
+    metadata = plistlib.loads(info.read_bytes())
+    metadata.update(CFBundleShortVersionString=VERSION, CFBundleVersion=VERSION)
+    info.write_bytes(plistlib.dumps(metadata))
     (folder / "Applications").symlink_to("/Applications")
     run("codesign", "--force", "--deep", "--sign", "-", bundle)
     run("codesign", "--verify", "--deep", "--strict", bundle)

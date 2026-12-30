@@ -104,6 +104,18 @@ class Reports(unittest.TestCase):
         self.assertEqual((session.balance, session.available), (110, 110))
         self.assertEqual((session.equity, session.unrealized), (110, 0))
 
+    def test_watch_remembers_exits_after_history_rolls_off(self):
+        from core.okx_replay import PaperWatch
+        raw = dict(subPosId="5", instId="ETH-USDT-SWAP", posSide="long",
+                   openTime="110", closeTime="120", openAvgPx="100", closeAvgPx="105")
+        watch = PaperWatch("a", 100, 100, 100, [], [])
+        watch.update("a", [], [position(raw, {}, True)], now=140)
+        watch.update("a", [position(raw, {})], [], now=155)
+        self.assertFalse(watch.legs)
+        self.assertEqual(watch.available, 100)
+        watch.update("a", [position(dict(raw, subPosId="6", openTime="160"), {})], [], now=170)
+        self.assertEqual(watch.active, {"6"})
+
     def test_paper_reserves_capital_and_risk_combines_sides(self):
         from dataclasses import replace
         from core.okx_replay import replay, assess

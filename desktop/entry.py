@@ -19,7 +19,10 @@ def smoke():
     with tempfile.TemporaryDirectory(prefix="copydesk-smoke-") as tmp:
         desktop.DATA = Path(tmp)
         import gui
+        from ui.seascape import _panorama
         app = gui.QApplication([])
+        if _panorama().isNull():
+            raise RuntimeError("Missing or unreadable Star Sea artwork")
         app.setStyle("Fusion")
         gui.ensure_local_files()
         with desktop.lock(desktop.DATA / "gui.lock"):
