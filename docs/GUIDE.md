@@ -11,24 +11,24 @@
 
 ## Install CopyDesk
 
-CopyDesk v1.1.0 adds [notifications](#notifications), [background paper copy](#background) and [OKX review](#okx-review). It includes [paper copy](#paper), [sizing and leverage controls](#sizing) and bilingual offline guides.
+CopyDesk v1.2.0 adds [OKX paper tracking](#okx-review), [trader profiles](#okx-profile), [size comparisons](#okx-sizes) and [per-channel alerts](#notifications).
 
-Choose a platform below or see the [v1.1.0 release](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0). Python and Qt are bundled. Open CopyDesk directly after installation.
+Choose a platform below or see the [v1.2.0 release](https://github.com/KingCCawa/CopyDesk/releases/latest). Python and Qt are bundled. Open CopyDesk directly after installation.
 
 | Platform | Download | Launch |
 | --- | --- | --- |
-| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-x64-Setup.exe) | Run Setup, then open CopyDesk from Start or the desktop |
-| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-arm64.dmg) | Open the disk image and drag CopyDesk to Applications |
-| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-x86_64.dmg) | Same steps. Check About This Mac to identify your processor |
-| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-x86_64.tar.gz) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
+| Windows x64 | [Setup EXE](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Windows-x64-Setup.exe) | Run Setup, then open CopyDesk from Start or the desktop |
+| Mac · Apple silicon | [ARM64 DMG](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-macOS-arm64.dmg) | Open the disk image and drag CopyDesk to Applications |
+| Mac · Intel | [Intel DMG](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-macOS-x86_64.dmg) | Same steps. Check About This Mac to identify your processor |
+| Linux x86_64 | [DEB](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Linux-x86_64.tar.gz) | Open the DEB with the Debian / Ubuntu software installer, or extract the tar.gz and launch CopyDesk on a compatible desktop |
 
-Check downloads against [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/SHA256SUMS.txt). Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch.
+Check downloads against [SHA256SUMS.txt](https://github.com/KingCCawa/CopyDesk/releases/latest/download/SHA256SUMS.txt). Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your OS may block first launch.
 
 **Start with Paper copy or public data.** Live execution has not been verified end to end with live accounts.
 
 <a name="upgrade"></a>
 
-**Launching with start-gui.bat?** The EXE uses a separate profile. To update your source folder, review open orders and stops, close CopyDesk and extract the [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-Source-Update.zip) to a separate folder. Drag your existing CopyDesk folder onto `update-copydesk.bat`. Requires Python 3.12. Clean Git checkouts on main use a fast-forward from GitHub. Other source folders get a backup of replaced files alongside the project. Your settings, credentials, logs and databases stay in place. Run `start-gui.bat` afterwards. Hover over the logo to check the version and path.
+**Launching with start-gui.bat?** The EXE uses a separate profile. To update your source folder, review open orders and stops, close CopyDesk and extract the [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Windows-Source-Update.zip) to a separate folder. Drag your existing CopyDesk folder onto `update-copydesk.bat`. Requires Python 3.12. Clean Git checkouts on main use a fast-forward from GitHub. Other source folders get a backup of replaced files alongside the project. Your settings, credentials, logs and databases stay in place. Run `start-gui.bat` afterwards. Hover over the logo to check the version and path.
 
 <details>
 <summary><b>Upgrading from a source checkout or moving to another computer</b></summary>
@@ -61,7 +61,7 @@ If CopyDesk helps you, you can [star the project on GitHub](https://github.com/K
 
 Click the magnifying glass in the title bar or press **Ctrl+K** (**⌘K** on macOS). Try “copy quality”, “leverage” or “OKX”. Use **↑ / ↓** to select a result and **Enter** to open it. Navigation only opens pages or focuses settings. It never places orders.
 
-**Current source build** · Search for “QQ”, “SMTP”, “OKX fills” or “background paper copy” to jump directly to the relevant settings or workspace.
+**v1.2.0** · Search for “QQ”, “SMTP”, “OKX fills” or “background paper copy” to jump directly to the relevant settings or workspace.
 
 Click a table and press **Ctrl+F** (**⌘F** on macOS). Enter words such as `BTC Long` to match multiple fields on a row. **Enter** and **Shift+Enter** move between matches. **Esc** closes search. Searching does not filter rows or change exports. Right-click to copy a cell, copy the row with or without headers, or reset column widths. **Ctrl+Shift+C** (**⌘⇧C** on macOS) copies the current row in visible column order. Check for private details before sharing.
 
@@ -73,7 +73,7 @@ Click the sun or moon in the title bar to switch between the [light](adjust-ligh
 
 ## Star Sea Studio
 
-In the source build, click the wave icon beside the theme button or search for **Star Sea** with **Ctrl+K**. The studio reuses the read-only GitHub Star check from paper copy. Verify once per app session. CopyDesk never stars on your behalf or stores an access token. A first check needs a connection. Once verified, the appearance tools work offline until you quit. A failed or cancelled check leaves the standard themes and classic exports available.
+Click the wave icon beside the theme button or search for **Star Sea** with **Ctrl+K**. The studio reuses the read-only GitHub Star check from paper copy. Verify once per app session. CopyDesk never stars on your behalf or stores an access token. A first check needs a connection. Once verified, the appearance tools work offline until you quit. A failed or cancelled check leaves the standard themes and classic exports available.
 
 - **Star Sea** adds a coastal panorama beside the account summary and updates the logo, dialogs and charts while keeping your gain/loss color convention. Click the sun or moon to return to your previous theme.
 - **Focus** hides navigation and the Binance parameter panel. Monitoring and copy controls move above the Binance work area. **Ctrl+K** (⌘K on macOS) still navigates. Use **F11** or the focus icon to restore the previous layout. Opening a parameter via search exits focus. This never starts or stops a trading session.
@@ -187,7 +187,7 @@ Both dialogs use a fixed example. Suppose the trader has a 1,000 USDT wallet and
 
 <a name="entry-basis"></a>
 
-**Balance changes in the Binance source build**. Public data cannot verify a trader's transfers. CopyDesk saves each batch's first observed wallet estimate locally and refreshes the balance on new entry signals. With your capital and settings unchanged, a 0.05 BTC target remains 0.05 if the lead balance halves without a new trade. An equal new entry at the lower estimate adds 0.10 BTC for a combined 0.15 BTC. Partial exits preserve the blended ratio. Older installations can only use the last saved balance and current estimate when batch history is missing.
+**Balance changes on Binance**. Public data cannot verify a trader's transfers. CopyDesk saves each batch's first observed wallet estimate locally and refreshes the balance on new entry signals. With your capital and settings unchanged, a 0.05 BTC target remains 0.05 if the lead balance halves without a new trade. An equal new entry at the lower estimate adds 0.10 BTC for a combined 0.15 BTC. Partial exits preserve the blended ratio. Older installations can only use the last saved balance and current estimate when batch history is missing.
 
 Public fills can arrive late or be incomplete. Wallet estimates depend on visible positions and marks. Signal age, your equity, risk limits, pending orders and fills still matter. This does not control OKX native copying or cancel orders already sent.
 
@@ -268,13 +268,13 @@ Click a screenshot to enlarge it. All data is simulated. Press **F1** on any OKX
 
 <a name="okx-profile"></a>
 
-**Activity Feed → Trader profile** (source build). Query positions first. The profile uses up to 100 returned public closes independently of feed filters. P&L is separated by currency and omitted for unknown units. Top win share divides the largest win by gross wins. Median duration uses valid times only. All closes in a millisecond must be losses to extend a streak. Missing P&L breaks it. Balance changes do not count as trading P&L.
+**Activity Feed → Trader profile**. Query positions first. The profile uses up to 100 returned public closes independently of feed filters. P&L is separated by currency and omitted for unknown units. Top win share divides the largest win by gross wins. Median duration uses valid times only. All closes in a millisecond must be losses to extend a streak. Missing P&L breaks it. Balance changes do not count as trading P&L.
 
 Optional BTC context uses the previous UTC day's Binance BTCUSDT futures move with ±1% thresholds. Missing days remain unmatched. The separate observation view retains up to 200 net increases across consecutive public snapshots at most 60 seconds apart. A falling long average or rising short average suggests adverse scaling. Individual fills cannot be reconstructed. Switching traders clears the observations.
 
 <a name="okx-sizes"></a>
 
-**Paper replay → Compare sizes** (source build). The first row uses your current entry size. Compare it with 5%, 10%, 25%, 50% or 100% of starting capital, or enter a custom amount. Presets round down to whole USDT with a minimum of 1. Duplicate amounts appear once. Each run uses the entire snapshot regardless of table filters. Select a row to see which trades were added or missed. The comparison CSV includes the P&L breakdown. Applying a size changes only the open replay.
+**Paper replay → Compare sizes**. The first row uses your current entry size. Compare it with 5%, 10%, 25%, 50% or 100% of starting capital, or enter a custom amount. Presets round down to whole USDT with a minimum of 1. Duplicate amounts appear once. Each run uses the entire snapshot regardless of table filters. Select a row to see which trades were added or missed. The comparison CSV includes the P&L breakdown. Applying a size changes only the open replay.
 
 For example, two overlapping trades return +10% and −10%. With 100 USDT and 50 per entry, both fit and net P&L is zero. At 60 per entry, only the first fits. Of the 6 USDT gain over the baseline, 1 comes from the larger first trade and 5 from missing the loss. Reversing the trade order changes the result. Drawdown uses realized balances and excludes intratrade fluctuations, fees, funding, slippage and liquidation.
 
@@ -282,9 +282,9 @@ For example, two overlapping trades return +10% and −10%. With 100 USDT and 50
 
 The last three columns in paper CSV files contain virtual capital, entry notional (both in USDT) and a local timestamp. Match watch records to equity samples by session start. Replay files use the public snapshot time so you can compare different settings on the same data. Trader codes are omitted.
 
-**Data freshness (source build)** — The lower right shows the time since the current view last received data. At 45 seconds the view is marked stale. Public positions, closes and activity share one snapshot. Each account report has its own timer. Failed public queries label retained results, while failed private queries clear the affected report. Press F5 to retry. This timer does not measure exchange latency.
+**Data freshness** — The lower right shows the time since the current view last received data. At 45 seconds the view is marked stale. Public positions, closes and activity share one snapshot. Each account report has its own timer. Failed public queries label retained results, while failed private queries clear the affected report. Press F5 to retry. This timer does not measure exchange latency.
 
-**Paper watch (source build)** — Load a trader and open Activity Feed → Paper watch. Set virtual capital and a fixed notional per entry, then start. No API key is needed.
+**Paper watch** — Load a trader and open Activity Feed → Paper watch. Set virtual capital and a fixed notional per entry, then start. No API key is needed.
 
 The equity chart shows the change and maximum drawdown within the latest continuous segment. It starts at virtual capital. Account pages, missing marks, failed queries, a backward clock adjustment or gaps over 45 seconds break the chart without clearing positions or balance. Two valid points resume plotting. **Export equity CSV** includes up to 5,760 recent valid samples from this session with segment numbers, local timestamps and amounts.
 
@@ -296,14 +296,14 @@ The equity chart shows the change and maximum drawdown within the latest continu
 - Editing the link or switching traders pauses tracking. Open **Paper watch paused** to export CSV or copy the original code at the top right. Paste it in Activity Feed and load that trader successfully to resume unless manually paused. The first valid snapshot after any pause skips new entries from the break and settles existing positions only on explicit exits.
 - One trader session is kept at a time. To switch, export first, then confirm **Stop and clear**. Quitting also clears the session.
 
-**Paper replay (source build)** — Query a trader and open Activity Feed → Paper replay. This freezes up to 100 public closes regardless of search filters. Enter virtual funds and a fixed entry notional, then press Enter. Each entry reserves funds until exit. Exits release funds before simultaneous entries. Insufficient capital skips an entry. The chart tracks settled balance and its drawdown. Replay uses disclosed USDT perpetual entry and exit prices with zero slippage. It excludes incomplete rows, fees, funding, open positions and liquidation. It neither connects to an OKX demo account nor follows future trades.
+**Paper replay** — Query a trader and open Activity Feed → Paper replay. This freezes up to 100 public closes regardless of search filters. Enter virtual funds and a fixed entry notional, then press Enter. Each entry reserves funds until exit. Exits release funds before simultaneous entries. Insufficient capital skips an entry. The chart tracks settled balance and its drawdown. Replay uses disclosed USDT perpetual entry and exit prices with zero slippage. It excludes incomplete rows, fees, funding, open positions and liquidation. It neither connects to an OKX demo account nor follows future trades.
 
-**Risk Center (source build)** — Refresh My Positions and click Risk Center. The panel follows My Positions refreshes and covers all positions, including manual trades. The liquidation gap is mark minus estimated liquidation price for longs, reversed for shorts, divided by mark. Contract weight combines both sides by absolute USD notional over the account gross total. Any missing notional disables all weights. Local filters start at a gap of 10% or less and a weight of 50% or more. Flags only includes incomplete rows. Press F5 inside Risk Center to refresh. It follows the 15-second refresh if enabled in My Positions. After 45 seconds a stale badge appears. Failed queries clear figures and disable export until a successful refresh. CSV includes environment, local sample time and both thresholds. This view sends no alerts or orders.
+**Risk Center** — Refresh My Positions and click Risk Center. The panel follows My Positions refreshes and covers all positions, including manual trades. The liquidation gap is mark minus estimated liquidation price for longs, reversed for shorts, divided by mark. Contract weight combines both sides by absolute USD notional over the account gross total. Any missing notional disables all weights. Local filters start at a gap of 10% or less and a weight of 50% or more. Flags only includes incomplete rows. Press F5 inside Risk Center to refresh. It follows the 15-second refresh if enabled in My Positions. After 45 seconds a stale badge appears. Failed queries clear figures and disable export until a successful refresh. CSV includes environment, local sample time and both thresholds. This view sends no alerts or orders.
 
-- **Activity Feed → Close analysis** (source build) groups filtered public closes by contract, side and currency. Win rate divides wins by all known outcomes, including flat closes. Missing P&L or currency hides the group total. Export CSV or double-click a contract to return to its events. This sample covers up to 100 public closes and can differ from the 30-day ranking.
-- **Copy P&L → Copy P&L chart → Share P&L** (source build) previews a local image after two valid refreshes for the selected trader. Copy or save a PNG showing the change since the first retained sample and the largest decline in currency units. The image shows environment, currency, amounts and times. It omits names and trader codes.
+- **Activity Feed → Close analysis** groups filtered public closes by contract, side and currency. Win rate divides wins by all known outcomes, including flat closes. Missing P&L or currency hides the group total. Export CSV or double-click a contract to return to its events. This sample covers up to 100 public closes and can differ from the 30-day ranking.
+- **Copy P&L → Copy P&L chart → Share P&L** previews a local image after two valid refreshes for the selected trader. Copy or save a PNG showing the change since the first retained sample and the largest decline in currency units. The image shows environment, currency, amounts and times. It omits names and trader codes.
 
-**New in source** — Two read-only account views include manual trades. Enter read credentials for the selected environment in **Account Check**, then press **F5** on the desired page.
+**New in v1.2.0** — Two read-only account views include manual trades. Enter read credentials for the selected environment in **Account Check**, then press **F5** on the desired page.
 
 - [My Positions](okx-holdings-en.png) shows nonzero perpetual positions by contract, side and margin mode. Gross USD notional sums absolute values. P&L totals require complete figures in one currency. OKX liquidation prices are estimates and can change.
 - **Compare positions** — Load a trader in Open Positions, refresh My Positions and click Compare positions. The comparison freezes two separately timestamped snapshots and groups all rows by contract and side, regardless of table filters. Select **One side only** to inspect differences. Unidentifiable public rows are excluded. Missing quantities show as —. Public data can be delayed or hidden, so a difference cannot establish a missed fill.
@@ -322,11 +322,11 @@ Private reports work without a trader code or active copying. Click **Refresh ac
 
 All destinations are off by default. Open **Settings → General → Configure notifications**, or choose **Alerts** in the Binance Activity Feed or the OKX toolbar.
 
-1. Choose a channel and select events. **Current source builds** support separate choices per channel. For example, choose lead activity for WeChat, **Risk only** for DingTalk and **All** for email. A count of 1/4 means one of four event types is selected. The v1.1.0 installers use shared filters. Upgrading preserves that selection for each channel.
+1. Choose a channel and select events. **v1.2.0** supports separate choices per channel. For example, choose lead activity for WeChat, **Risk only** for DingTalk and **All** for email. A count of 1/4 means one of four event types is selected. Upgrading from a shared filter preserves that selection for each channel.
 2. Enter the details for a channel. **Send test now** immediately sends a generic message to that destination, even while disabled. No exchange key is required. Check actual delivery after the service accepts it.
 3. Enable the channel, review the destination list and choose **Save and apply**. Repeat for other channels. To stop alerts, uncheck the channel and save.
 
-In the current source build, **Delivery history** shows up to 50 results in memory, including test messages. Filter by channel or choose **Issues only**. A service can accept a request before actual delivery. History omits message bodies, recipients and credentials and clears on exit.
+**Delivery history** shows up to 50 results in memory, including test messages. Filter by channel or choose **Issues only**. A service can accept a request before actual delivery. History omits message bodies, recipients and credentials and clears on exit.
 
 | Channel | Setup |
 | --- | --- |
@@ -435,7 +435,7 @@ python gui.py
 
 The offline suite isolates account files and disables external connections. Add `--stress` to replay 10,000 simulated polls with 48 restarts across long and short positions. The separate `run_all.py` tool includes network and account probes.
 
-Build from the current checkout to include the controls shown here. To reproduce the v1.1.0 installers, use the [v1.1.0 source](https://github.com/KingCCawa/CopyDesk/tree/v1.1.0). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
+Build from the current checkout to include the controls shown here. To reproduce the v1.2.0 installers, use the [v1.2.0 source](https://github.com/KingCCawa/CopyDesk/tree/v1.2.0). Install `desktop/requirements.txt` and run `python desktop/build.py` on the target OS. Windows uses Inno Setup 6, macOS uses codesign and hdiutil, and Linux uses dpkg. Packages and checksums appear in `dist/installers/`.
 
 For optional GitHub device sign-in, enable Device Flow for a GitHub App with read-only Starring and Metadata permissions. Set `COPYDESK_GITHUB_CLIENT_ID` to its **public client ID** at runtime or before building. The desktop workflow reads the same repository variable. The packaged value is public. Never supply a secret or token. Without a client ID, verification via GitHub CLI remains available.
 

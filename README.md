@@ -11,15 +11,15 @@
 
 Compare traders with virtual funds, trace missed entries and match fills to orders. Explore public data and try paper copy without API keys.
 
-[![CopyDesk v1.1.0](https://img.shields.io/badge/release-v1.1.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
+[![CopyDesk v1.2.0](https://img.shields.io/badge/release-v1.2.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/latest) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
 
-**[Try the demo](https://kingccawa.github.io/CopyDesk/?lang=en#demo)　·　[Download v1.1.0](#install)　·　[Quick start](#start)　·　[Guide](docs/GUIDE.md)　·　[简体中文](README.zh-CN.md)**
+**[Try the demo](https://kingccawa.github.io/CopyDesk/?lang=en#demo)　·　[Download v1.2.0](#install)　·　[Quick start](#start)　·　[Guide](docs/GUIDE.md)　·　[简体中文](README.zh-CN.md)**
 
 [Bot and email alerts](#notifications)　·　QQ and WeChat via PushPlus　·　DingTalk and WeCom bots　·　SMTP
 
-<a href="https://kingccawa.github.io/CopyDesk/?lang=en#screens"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/workspace-dark-en.png"><img src="docs/workspace-light-en.png" width="960" alt="CopyDesk · OKX copy P&amp;L · Sample data from the source build"></picture></a>
+<a href="https://kingccawa.github.io/CopyDesk/?lang=en#screens"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/workspace-dark-en.png"><img src="docs/workspace-light-en.png" width="960" alt="CopyDesk · OKX copy P&amp;L · Sample data"></picture></a>
 
-<sub>OKX copy P&amp;L · Sample data from the source build · <a href="docs/workspace-light-en.png">Light</a> · <a href="docs/workspace-dark-en.png">Dark</a></sub>
+<sub>OKX copy P&amp;L · Sample data · <a href="docs/workspace-light-en.png">Light</a> · <a href="docs/workspace-dark-en.png">Dark</a></sub>
 
 </div>
 
@@ -27,17 +27,17 @@ Compare traders with virtual funds, trace missed entries and match fills to orde
 
 ## Choose a build
 
-**[Stable v1.1.0](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0)** includes background paper copy on Binance, OKX fill review and messaging alerts. Choose an installer below.
+**[Stable v1.2.0](https://github.com/KingCCawa/CopyDesk/releases/latest)** adds OKX paper tracking, trader profiles, size comparisons and per-channel notification filters.
 
-**[Run from source](docs/GUIDE.md#dev)** for OKX paper tracking, trader profiles, size comparisons, Risk Center and Star Sea Studio. These features are not in the v1.1.0 installers.
+For development and custom builds, see [Run from source](docs/GUIDE.md#dev).
 
 | Windows | macOS | Linux |
 | :---: | :---: | :---: |
-| [x64 installer](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-x64-Setup.exe) | [Apple silicon](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-arm64.dmg) · [Intel](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-x86_64.dmg) | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-x86_64.tar.gz) |
+| [x64 installer](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Windows-x64-Setup.exe) | [Apple silicon](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-macOS-arm64.dmg) · [Intel](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-macOS-x86_64.dmg) | [DEB](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Linux-x86_64.tar.gz) |
 
 Python and Qt are bundled. Windows builds are unsigned. Mac builds are ad hoc signed without Apple notarization. Your system may block the first launch.
 
-[Release notes](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0) · [SHA-256 checksums](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/SHA256SUMS.txt) · [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-Source-Update.zip) · [Upgrade guide](docs/GUIDE.md#upgrade)
+[Release notes](https://github.com/KingCCawa/CopyDesk/releases/latest) · [SHA-256 checksums](https://github.com/KingCCawa/CopyDesk/releases/latest/download/SHA256SUMS.txt) · [Windows source update](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Windows-Source-Update.zip) · [Upgrade guide](docs/GUIDE.md#upgrade)
 
 <a name="start"></a>
 
@@ -79,7 +79,7 @@ Select a trader and open **Balance** to see when each exit changed the realized 
 
 ### How much will Binance copy?
 
-**What if the trader only withdraws funds?** The Binance source build saves the wallet estimate first observed for each entry. A balance change alone cannot increase an existing batch's catch-up target. Public balances do not reveal the cause of a change. [Sizing limits](docs/GUIDE.md#entry-basis)
+**What if the trader only withdraws funds?** CopyDesk saves the wallet estimate first observed for each entry. A balance change alone cannot increase an existing batch's catch-up target. Public balances do not reveal the cause of a change. [Sizing limits](docs/GUIDE.md#entry-basis)
 
 **The copy multiplier sets the target position. Order leverage affects the margin required.** Suppose proportional sizing gives a 1,000 USDT position. At a 1× copy multiplier, moving from 10× to 20× leverage reduces estimated initial margin from 100 to 50 USDT. The target stays at 1,000 USDT.
 
@@ -105,7 +105,7 @@ Open **Trade Events → Entry gaps**, select a signal and press `Enter`. Say the
 
 Press `Ctrl+8` and choose **Load Traders** to browse [public positions](docs/okx-positions-en.png) and recent exits without an API key. Connect your account to see [copy P&L by trader](docs/okx-pnl-en.png) and group [partial fills](docs/okx-fills-en.png) by order.
 
-**New in the source build**
+**New in v1.2.0**
 
 | Question | Where to look |
 | --- | --- |
@@ -124,7 +124,7 @@ Paper tracking and replay run locally and place no orders. Filters narrow the le
 
 ## Messaging bots and email alerts
 
-The source build lets you route different events to each bot or inbox.
+You can route different events to each bot or inbox.
 
 | Destination | What to connect |
 | --- | --- |
@@ -142,7 +142,7 @@ Open **Settings → General → Configure notifications**. Choose lead activity,
 
 ## Star Sea Studio and share cards
 
-In the source build, click the wave icon in the title bar. After a read-only GitHub Star check, choose Star Sea or press `F11` for focus mode. Light, dark and classic cards remain available without verification. Quitting restores your regular theme.
+Click the wave icon in the title bar. After a read-only GitHub Star check, choose Star Sea or press `F11` for focus mode. Light, dark and classic cards remain available without verification. Quitting restores your regular theme.
 
 | [Star Sea](docs/star-night-en.png) | [Aurora](docs/star-aurora-en.png) |
 | :---: | :---: |

@@ -11,15 +11,15 @@
 
 用虚拟本金比较交易员，按订单核对成交和漏单。查看公开数据和模拟跟单无需 API Key。
 
-[![CopyDesk v1.1.0](https://img.shields.io/badge/release-v1.1.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
+[![CopyDesk v1.2.0](https://img.shields.io/badge/release-v1.2.0-DFC08C?labelColor=24272B)](https://github.com/KingCCawa/CopyDesk/releases/latest) [![Windows x64](https://img.shields.io/badge/Windows-x64-176DC1?labelColor=24272B)](#install) [![macOS Apple silicon & Intel](https://img.shields.io/badge/macOS-Apple%20silicon%20%2B%20Intel-51555C?logo=apple&logoColor=white&labelColor=24272B)](#install) [![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-51555C?logo=linux&logoColor=white&labelColor=24272B)](#install) [![MIT](https://img.shields.io/badge/license-MIT-398471?labelColor=24272B)](LICENSE)
 
-**[在线模拟](https://kingccawa.github.io/CopyDesk/?lang=zh#demo)　·　[下载 v1.1.0](#install)　·　[快速上手](#start)　·　[使用指南](docs/GUIDE.zh-CN.md)　·　[English](README.md)**
+**[在线模拟](https://kingccawa.github.io/CopyDesk/?lang=zh#demo)　·　[下载 v1.2.0](#install)　·　[快速上手](#start)　·　[使用指南](docs/GUIDE.zh-CN.md)　·　[English](README.md)**
 
 [机器人与邮件提醒](#notifications)　·　QQ 和个人微信（PushPlus）　·　钉钉和企业微信群机器人　·　SMTP 邮箱
 
-<a href="https://kingccawa.github.io/CopyDesk/?lang=zh#screens"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/workspace-dark.png"><img src="docs/workspace-light.png" width="960" alt="CopyDesk · OKX 跟单盈亏 · 源码版示例数据"></picture></a>
+<a href="https://kingccawa.github.io/CopyDesk/?lang=zh#screens"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/workspace-dark.png"><img src="docs/workspace-light.png" width="960" alt="CopyDesk · OKX 跟单盈亏 · 示例数据"></picture></a>
 
-<sub>OKX 跟单盈亏 · 源码版示例数据 · <a href="docs/workspace-light.png">浅色</a> · <a href="docs/workspace-dark.png">深色</a></sub>
+<sub>OKX 跟单盈亏 · 示例数据 · <a href="docs/workspace-light.png">浅色</a> · <a href="docs/workspace-dark.png">深色</a></sub>
 
 </div>
 
@@ -27,17 +27,17 @@
 
 ## 选择版本
 
-**[正式版 v1.1.0](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0)** 支持币安后台模拟跟单、OKX 成交复盘和机器人提醒。按系统选择下方安装包。
+**[正式版 v1.2.0](https://github.com/KingCCawa/CopyDesk/releases/latest)** 新增 OKX 持续模拟跟单、交易员画像和仓位对比。各渠道可以独立设置操作提醒。
 
-**[从源码运行](docs/GUIDE.zh-CN.md#dev)**，即可体验 OKX 持续模拟、交易员画像、仓位对比、风控中心和星海工作室。这些功能尚未包含在 v1.1.0 安装包中。
+需要修改代码或自行构建？请看[源码运行指南](docs/GUIDE.zh-CN.md#dev)。
 
 | Windows | macOS | Linux |
 | :---: | :---: | :---: |
-| [x64 安装程序](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-x64-Setup.exe) | [Apple 芯片](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-arm64.dmg) · [Intel 芯片](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-macOS-x86_64.dmg) | [DEB](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Linux-x86_64.tar.gz) |
+| [x64 安装程序](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Windows-x64-Setup.exe) | [Apple 芯片](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-macOS-arm64.dmg) · [Intel 芯片](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-macOS-x86_64.dmg) | [DEB](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Linux-amd64.deb) · [tar.gz](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Linux-x86_64.tar.gz) |
 
 安装包已包含 Python 和 Qt。Windows 版未签名，Mac 版未经 Apple 公证，系统可能拦截首次启动。
 
-[版本说明](https://github.com/KingCCawa/CopyDesk/releases/tag/v1.1.0) · [SHA-256 校验](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/SHA256SUMS.txt) · [Windows 源码更新包](https://github.com/KingCCawa/CopyDesk/releases/download/v1.1.0/CopyDesk-Windows-Source-Update.zip) · [升级与迁移](docs/GUIDE.zh-CN.md#upgrade)
+[版本说明](https://github.com/KingCCawa/CopyDesk/releases/latest) · [SHA-256 校验](https://github.com/KingCCawa/CopyDesk/releases/latest/download/SHA256SUMS.txt) · [Windows 源码更新包](https://github.com/KingCCawa/CopyDesk/releases/latest/download/CopyDesk-Windows-Source-Update.zip) · [升级与迁移](docs/GUIDE.zh-CN.md#upgrade)
 
 <a name="start"></a>
 <a name="币安"></a>
@@ -79,7 +79,7 @@
 
 ### 跟单倍数和下单杠杆有什么区别？
 
-**带单员只转出资金，会跟着加仓吗？** 币安源码版按开仓批次保存首次观察到的钱包估值。余额变化本身不会放大旧批次的补差目标。公开数据无法确认余额变化的原因。[查看计算边界](docs/GUIDE.zh-CN.md#entry-basis)
+**带单员只转出资金，会跟着加仓吗？** 币安按开仓批次保存首次观察到的钱包估值。余额变化本身不会放大旧批次的补差目标。公开数据无法确认余额变化的原因。[查看计算边界](docs/GUIDE.zh-CN.md#entry-basis)
 
 **跟单倍数决定目标仓位，下单杠杆影响所需保证金。** 假设按资金比例换算出的目标仓位是 1,000 USDT，1× 跟单时，把下单杠杆从 10× 调到 20×，预计初始保证金从 100 降到 50 USDT，目标仓位仍是 1,000 USDT。
 
@@ -105,7 +105,7 @@
 
 按 `Ctrl+8` 切到 OKX，点 **获取榜单**。无需 API Key 即可查看[公开仓位](docs/okx-positions.png)和最近平仓。连接账户后，可按交易员查看[跟单盈亏](docs/okx-pnl.png)，把[分笔成交](docs/okx-fills.png)合并到同一订单。
 
-**源码版新增**
+**v1.2.0 新增**
 
 | 想查什么 | 在哪里看 |
 | --- | --- |
@@ -130,7 +130,7 @@
 | 钉钉群机器人、企业微信群机器人 | 填写机器人 Webhook，钉钉支持加签 |
 | 邮箱 | 填写自己的 SMTP 服务器、发件邮箱和授权码 |
 
-所有渠道默认关闭。源码版可以为每个渠道单独选择事件。群内成员均可见机器人消息。机器人只接收提醒，不接受下单指令。
+所有渠道默认关闭。可以为每个渠道单独选择事件。群内成员均可见机器人消息。机器人只接收提醒，不接受下单指令。
 
 打开 **运行配置 → 偏好设置 → 配置消息通知**，选择带单员操作、账户操作、风控提醒或跟单状态，测试后启用需要的渠道。带单员信号和自己的账户成交分开提示。接收 OKX 成交提醒时，请留在账户成交页并开启自动刷新。
 
@@ -140,7 +140,7 @@
 
 ## 星海工作室与分享卡
 
-源码版点标题栏的海浪图标，通过只读 GitHub Star 验证后，可开启星海主题，按 `F11` 切换专注看盘。深色、浅色和经典分享卡无需验证。退出后恢复普通主题。
+点标题栏的海浪图标，通过只读 GitHub Star 验证后，可开启星海主题，按 `F11` 切换专注看盘。深色、浅色和经典分享卡无需验证。退出后恢复普通主题。
 
 | [星海](docs/star-night.png) | [极光](docs/star-aurora.png) |
 | :---: | :---: |

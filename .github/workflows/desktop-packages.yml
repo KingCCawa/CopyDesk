@@ -20,16 +20,12 @@ jobs:
         include:
           - os: windows-2025
             target: Windows-x64
-          - os: macos-15
+          - os: macos-26
             target: macOS-arm64
           - os: macos-15-intel
             target: macOS-x86_64
           - os: ubuntu-22.04
             target: Linux-x86_64
-    # Queue the two Mac builds separately within this run.
-    concurrency:
-      group: desktop-${{ github.run_id }}-${{ startsWith(matrix.os, 'macos-') && 'mac' || matrix.target }}
-      cancel-in-progress: false
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
