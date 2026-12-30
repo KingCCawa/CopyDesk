@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -9,18 +9,19 @@
 <meta property="og:description" content="用虚拟本金比较交易员，按合约复盘成交与回撤。Paper copy, execution review and bot alerts for Binance Futures and OKX.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kingccawa.github.io/CopyDesk/">
-<meta property="og:image" content="https://kingccawa.github.io/CopyDesk/star-workspace.png">
+<meta property="og:image" content="https://kingccawa.github.io/CopyDesk/workspace-light.png">
 <meta property="og:image:width" content="1360">
 <meta property="og:image:height" content="820">
-<meta property="og:image:alt" content="CopyDesk 星海工作台 · OKX 跟单盈亏 · 源码版示例数据">
+<meta property="og:image:alt" content="CopyDesk · OKX 跟单盈亏 · 源码版示例数据">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://kingccawa.github.io/CopyDesk/star-workspace-en.png">
+<meta name="twitter:image" content="https://kingccawa.github.io/CopyDesk/workspace-light-en.png">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <style>
-:root{--bg:#f6f9fb;--ink:#102333;--soft:#506676;--line:#d6e0e6;--accent:#11647f;--panel:#fff;color-scheme:light}
-:root.dark{--bg:#08131e;--ink:#eef6fb;--soft:#abbfcc;--line:#233848;--accent:#90ddef;--panel:#0e1e2c;color-scheme:dark}
+:root{--bg:#faf9f6;--ink:#1a1d23;--soft:#60656e;--line:#deddd7;--accent:#946223;--panel:#fff;--glow:#eaddc7;color-scheme:light}
+:root.dark{--bg:#111316;--ink:#f5f4f0;--soft:#b5b9c1;--line:#34373d;--accent:#eac486;--panel:#1a1d22;--glow:#423528;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+body:before{content:"";position:absolute;inset:0 0 auto;height:820px;background:radial-gradient(ellipse at 73% 48%,var(--glow),transparent 66%);opacity:.92;z-index:-1}
 h1,h2,h3,p{margin:0}
 a,button{color:inherit;cursor:pointer;text-decoration:none;transition:opacity .18s,transform .18s,background .18s}
 button{border:0;background:none;font:inherit;padding:0}
@@ -36,30 +37,18 @@ nav{height:78px;justify-content:space-between;font-size:14px}
 #theme,.github,.release{display:inline-flex;align-items:center;justify-content:center}
 .github,.release,.alt{border:1px solid var(--line);background:var(--panel)}
 .github{border-radius:12px;gap:7px;padding:7px 15px;font-weight:600}
-.intro{padding-bottom:68px}
-.sourceNote{margin:12px auto 0;max-width:690px;color:var(--soft);font-size:14px}
-.featureGrid .eyebrow{margin-bottom:8px}
-.pitch{position:relative;isolation:isolate;color:#f5fbff;padding:clamp(45px,5.3vw,76px) 0 66px}
-.pitch:before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw) -1px;background:
- linear-gradient(to top,#08131e 0%,transparent 19%),
- linear-gradient(90deg,#07131f 0%,#07131ff5 21%,#07131fd9 39%,#07131f22 70%,transparent 100%),
- url(star-sea.jpg) 24% center/cover no-repeat,#08131e}
-.dark .pitch:before{mask-image:linear-gradient(180deg,black 83%,transparent)}
-html{overflow-x:clip}
-.release{gap:14px;letter-spacing:.15em;font-size:12px;font-weight:650;color:#a0d9eb;border:none;background:none}
-.release span{color:#668599}
-h1{font-size:clamp(40px,4.45vw,68px);letter-spacing:-.025em;line-height:1.16;margin:17px 0 18px;text-wrap:balance}
-:lang(en) h1{font-size:clamp(36px,3.8vw,56px);max-width:17ch;line-height:1.05}
-.pitch p,#get p{color:var(--soft);font-size:17px;line-height:1.75;margin:0 auto;max-width:620px}
-.pitch p{color:#d0e0eb;max-width:min(490px,47vw);margin:0}
-.heroBtns{gap:13px;justify-content:flex-start;margin-top:24px}
-.heroBtns a{font-weight:650;gap:9px;padding:12px 23px;border-radius:10px}
-.primary{background:#a6e5f4;color:#082132}
-.pitch .alt{border:1px solid #86b3cc66;background:#102738d9}
-.pitch .systems,.channelLink{display:inline-block;font-size:13px;line-height:1.6;margin-top:18px;color:#b9cfdc}
-.channelLink{display:block;width:fit-content;margin-top:6px;color:#b0e8fa}
-#demo{scroll-margin-top:120px}
-#demo{background:#0d1c29;color:#f5f5fa;border-radius:21px;padding:0 30px 24px;border:1px solid #373941;box-shadow:0 28px 55px -23px #15172255,0 3px 7px #0002,inset 0 1px #ffffff14;font-variant-numeric:tabular-nums;color-scheme:dark}
+.intro{display:grid;grid-template-columns:38% 59%;align-items:center;gap:3%;padding:64px 0 75px}
+.release{padding:4px 13px;letter-spacing:.04em;font-size:12px;color:var(--soft);border-radius:24px}
+.release span{background:#269673;width:7px;height:7px;border-radius:50%;margin-right:9px}
+h1{font-size:clamp(48px,5.4vw,72px);letter-spacing:-.057em;line-height:1.12;margin:23px 0 18px}
+em{display:block;font-style:normal;color:var(--accent)}
+:lang(en) h1{font-size:clamp(32px,3.5vw,46px);padding:0}
+
+.pitch p,#get p{color:var(--soft);font-size:17px;line-height:1.78;margin:0 auto;max-width:620px}
+.heroBtns{flex-wrap:wrap;gap:13px;justify-content:flex-start;margin-top:25px}
+.heroBtns a{font-weight:600;gap:9px;padding:12px 23px;border-radius:14px}
+.primary{background:var(--ink);color:var(--bg);box-shadow:0 5px 10px #0001}
+#demo{background:linear-gradient(118deg,#21242a,#15181e 65%);color:#f5f5fa;border-radius:21px;padding:0 30px 24px;border:1px solid #373941;box-shadow:0 28px 55px -23px #15172255,0 3px 7px #0002,inset 0 1px #ffffff14;font-variant-numeric:tabular-nums;scroll-margin-top:95px;color-scheme:dark}
 .bar{gap:14px;padding:19px 0;border-bottom:1px solid #ffffff18}
 .bar h2{font-size:19px;gap:12px}
 .bar i{width:24px;height:24px;background:url(mark.svg) center/cover}
@@ -106,20 +95,20 @@ h3{font-size:23px}
 #get .notice{font-size:13px;margin:24px auto 65px;max-width:740px}
 footer{border-top:1px solid var(--line);padding:26px 0 40px;gap:22px;font-size:14px}
 footer button{margin-left:auto}
-#star-studio{position:relative;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);align-items:center;gap:4%;margin:42px 0 0;padding:clamp(20px,3.5vw,48px);border-radius:24px;background:#102638;color:#eef4ff;border:1px solid #294255}
+#star-studio{position:relative;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);align-items:center;gap:4%;margin:42px 0 0;padding:clamp(20px,3.5vw,48px);border-radius:24px;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 #star-studio input{position:absolute;left:28px;top:50%;opacity:0;width:1px;height:1px}
-#star-studio .eyebrow{color:#b7d7ff}
-.studio-copy p{color:#c2cfe7;margin:10px 0 20px;line-height:1.75}
-.studio-copy .guide{display:inline-block;margin-top:18px;color:#acccff;font-size:14px}
+#star-studio .eyebrow{color:var(--accent)}
+.studio-copy p{color:var(--soft);margin:10px 0 20px;line-height:1.75}
+.studio-copy .guide{display:inline-block;margin-top:18px;color:var(--accent);font-size:14px}
 .studio-picks{display:flex;flex-wrap:wrap;gap:5px}
-.studio-picks label{color:#cbdafa;border-radius:9px;cursor:pointer;padding:8px 12px;font-weight:600;font-size:14px}
-.studio-picks label:hover{background:#26385b}
-#star-desk:checked~div [for=star-desk],#star-sky:checked~div [for=star-sky],#star-mint:checked~div [for=star-mint]{background:#adceff;color:#0d1c39}
-#star-desk:focus-visible~div [for=star-desk],#star-sky:focus-visible~div [for=star-sky],#star-mint:focus-visible~div [for=star-mint]{outline:2px solid white;outline-offset:2px}
-.studio-images{border-radius:13px;box-shadow:0 18px 40px #03091c66;aspect-ratio:1.66;background:#0c1730}
+.studio-picks label{color:var(--soft);border-radius:9px;cursor:pointer;padding:8px 12px;font-weight:600;font-size:14px}
+.studio-picks label:hover{background:var(--bg)}
+#star-desk:checked~div [for=star-desk],#star-sky:checked~div [for=star-sky],#star-mint:checked~div [for=star-mint]{background:var(--ink);color:var(--bg)}
+#star-desk:focus-visible~div [for=star-desk],#star-sky:focus-visible~div [for=star-sky],#star-mint:focus-visible~div [for=star-mint]{outline:2px solid var(--accent);outline-offset:2px}
+.studio-images{border-radius:13px;box-shadow:0 18px 40px #18171a26;aspect-ratio:1.66;background:var(--bg)}
 .studio-images a{display:none;cursor:zoom-in}
 #star-desk:checked~.studio-images a:first-child,#star-sky:checked~.studio-images a:nth-child(2),#star-mint:checked~.studio-images a:last-child{display:block}
-.studio-images img{display:block;width:100%;height:auto;border-radius:13px;border:1px solid #40577f}
+.studio-images img{display:block;width:100%;height:auto;border-radius:13px;border:1px solid var(--line)}
 @media(max-width:920px){#star-studio{grid-template-columns:1fr;gap:20px}.studio-picks label{padding:8px 10px}}
 #notifications{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;scroll-margin-top:100px;margin:68px 0}
 .alertIntro h2{line-height:1.2;margin:12px 0}
@@ -158,11 +147,18 @@ footer button{margin-left:auto}
 header{position:sticky;top:0;z-index:5;background:var(--bg);background:color-mix(in srgb,var(--bg) 87%,transparent);backdrop-filter:blur(18px);border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
 nav{height:70px}
 main>section,.demoHeading{scroll-margin-top:80px}
-.showcase{min-width:0;position:relative;max-width:1040px;margin:-26px auto 0;text-align:center;scroll-margin-top:88px}
-.screen{border-radius:16px;padding:6px;border:1px solid var(--line);background:var(--panel);box-shadow:0 22px 50px -25px #0006}
-.viewPicker{position:absolute;top:20px;left:50%;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.sourceNote{margin:12px auto 0;max-width:690px;color:var(--soft);font-size:14px}
+.featureGrid .eyebrow{margin-bottom:8px}
+.channelLink{display:inline-block;margin-top:6px;font-size:13px;line-height:1.6;color:var(--accent)}
+.pitch .systems{font-size:13px;letter-spacing:.04em;margin-top:15px;color:var(--soft)}
+.pitch p{max-width:400px;margin-left:0}
+.showcase{min-width:0;position:relative;text-align:center}
+.showcase:before{content:"";position:absolute;inset:-12% -5%;z-index:-1;background-image:radial-gradient(var(--accent) .8px,transparent 1px);background-size:18px 18px;mask-image:radial-gradient(ellipse,#000 40%,transparent 73%);opacity:.22}
+.screen{box-shadow:0 36px 64px -25px #1c192352,0 4px 12px #18171a1c,inset 0 1px 0 #fff7;border-radius:20px;padding:7px;border:1px solid #9087764d;background:#a2947c28;position:relative}
+.viewPicker{position:absolute;bottom:86px;left:50%;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .slide,.note,.slide img{display:none}
 .slide{cursor:zoom-in;overflow:hidden;border-radius:13px;background:#151619}
+.slide-desk{background:var(--bg)}
 .slide:hover{opacity:1}
 .slide img{width:100%;aspect-ratio:5/3;height:auto;object-fit:contain}
 html[lang="zh-CN"] img[data-preview="zh"],html[lang="en"] img[data-preview="en"]{display:block}
@@ -173,13 +169,13 @@ html[lang="zh-CN"] img[data-preview="zh"],html[lang="en"] img[data-preview="en"]
 #zoom .step{position:fixed;top:50%;width:42px;height:52px;border-radius:12px;color:#fff;background:#18191ceb;border:1px solid #ffffff40;font-size:26px}
 #backScreen{left:10px}#nextScreen{right:10px}
 .note a{color:var(--accent);font-size:13px}
-.gallery{position:relative;display:inline-flex;margin:0 auto 20px;gap:3px;border:1px solid var(--line);border-radius:24px;padding:4px;background:var(--panel)}
-.gallery label{cursor:pointer;touch-action:manipulation;user-select:none;padding:9px 17px;border-radius:22px;font-size:14px;color:var(--soft)}
+.gallery{position:relative;display:inline-flex;margin:24px auto 9px;gap:3px;border:1px solid var(--line);border-radius:24px;padding:4px;background:var(--panel)}
+.gallery label{cursor:pointer;touch-action:manipulation;user-select:none;padding:9px 12px;border-radius:22px;font-size:14px;color:var(--soft)}
 .gallery label:hover{background:var(--bg)}
 #pick-desk:checked~.gallery [for=pick-desk],#pick-live:checked~.gallery [for=pick-live],#pick-gaps:checked~.gallery [for=pick-gaps],
 #pick-okx:checked~.gallery [for=pick-okx]{background:var(--ink);color:var(--bg)}
 .viewPicker:focus-visible~.gallery{outline:3px solid #698fda;outline-offset:3px}
-.captions{margin-top:14px;font-size:13px;color:var(--soft);min-height:24px}
+.captions{font-size:13px;color:var(--soft);min-height:24px}
 #zoom{border:0;max-width:97vw;max-height:95vh;padding:0;background:#18191c;border-radius:15px;overflow:auto}
 #zoom::backdrop{background:#090b10da;backdrop-filter:blur(8px)}
 #zoom img{display:block;max-height:93vh;max-width:96vw}
@@ -227,7 +223,7 @@ tbody tr.selected{background:#d6b27529}tbody tr:hover{background:#ffffff0a}
 .slider output{color:var(--accent);font-size:18px;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}
 .slider input{width:100%;margin:0;grid-column:1/-1;accent-color:var(--accent);cursor:pointer}
 .limit,.result{justify-content:space-between}
-.answer{min-width:0;border-radius:16px;background:#102638;padding:32px;color:#cecfd5;font-size:14px;font-variant-numeric:tabular-nums}
+.answer{min-width:0;border-radius:16px;background:linear-gradient(125deg,#2b2a2a,#15171c 70%);padding:32px;color:#cecfd5;font-size:14px;font-variant-numeric:tabular-nums}
 .answer strong{display:block;font-size:clamp(25px,3vw,44px);color:#edcb91;margin:4px 0 15px;letter-spacing:-.035em;overflow-wrap:anywhere}
 .result{padding:8px 0;border-top:1px solid #ffffff1c}
 .result b{color:#fbfaf7;font-size:16px;overflow-wrap:anywhere;text-align:right}
@@ -236,23 +232,25 @@ tbody tr.selected{background:#d6b27529}tbody tr:hover{background:#ffffff0a}
 #calcnote{font-size:13px;min-height:43px;margin:15px 0 12px;color:#cecfd5}
 #calcnote.warn{color:#ffb099}
 #calcReset{font-size:13px;color:#edcb91}
-@media(min-width:911px) and (max-width:1199px){.pitch:before{background-position:48% center}}
 @media(max-width:1080px){
 .heroBtns a{padding:11px 15px;font-size:14px}
-
+.intro{grid-template-columns:40% 57%}
 .calc{gap:20px;padding:19px}.answer{padding:26px}.inputs{padding:0 6px}
 .links{gap:19px}}
 @media(max-width:910px){
-.pitch:before{background-position:54% center}
-.pitch p{max-width:56vw}
-.pitch{padding:45px 0 62px}
-.pitch h1{font-size:clamp(34px,5.4vw,46px)}
-:lang(en) .pitch h1{font-size:clamp(36px,5vw,48px)}
+.intro{display:block;text-align:center;padding:45px 0}
+.pitch p{margin:auto;max-width:530px}
+.pitch h1{font-size:clamp(35px,7.5vw,64px)}
+.pitch em{display:inline}
+:lang(en) .pitch em{display:block;margin:0}
+:lang(en) .pitch h1{padding:0;font-size:clamp(38px,6vw,55px)}
+.showcase{margin:35px auto 0;max-width:680px}
+.heroBtns{justify-content:center}
 .calc{grid-template-columns:1fr}.inputs{padding:8px}.demoHeading{display:block}.demoHeading p{margin-top:9px;max-width:100%}
 .links{display:none}}
 @media(max-width:760px){
 header{position:relative}.gallery label{padding:10px clamp(5px,2.4vw,12px);font-size:13px}
-.gallery{margin-bottom:13px}.captions{font-size:12px}
+.gallery{margin-top:19px}.captions{font-size:12px}
 .stats{grid-template-columns:repeat(2,1fr);gap:14px 0;padding:12px 0}.stats>div{padding-left:12px}.stats>div:nth-child(3){border:0}
 .stats span{font-size:11px}.stats b{font-size:19px}
 .ledgerBar{gap:9px}.ledgerBar h3{font-size:15px}.ledgerBar select{font-size:12px;padding:6px}
@@ -265,8 +263,8 @@ input,select{max-width:100%}.inputPair{gap:8px}.inputs label{font-size:13px}
 .pager{gap:7px}
 #ledger{margin-top:16px;padding-top:16px}
 .showcase:before{inset:-7% -3%}
-
-
+.pitch h1{font-size:clamp(26px,8.6vw,52px)}
+:lang(en) .pitch h1{font-size:clamp(27px,8.8vw,52px)}
 #zoom{width:98vw}
 }
 @media(max-width:940px){
@@ -274,7 +272,7 @@ input,select{max-width:100%}.inputPair{gap:8px}.inputs label{font-size:13px}
 #demo{padding:0 20px 18px}aside{padding-right:16px}.funds{flex-wrap:wrap}
 .row{font-size:12px}.trader{font-size:14px}.platforms>div{padding:18px}}
 @media(max-width:760px){
-
+:lang(en) em{display:block;margin:0}:lang(en) h1{font-size:clamp(31px,9.5vw,46px)}
 .links{display:none}.terminal{display:block;margin-top:14px}aside{padding:0;border:0}aside .row{display:none}
 #traders{display:flex;gap:6px;margin:10px 0 13px}
 .trader{flex-direction:column;gap:3px;font-size:13px;padding:8px 0}
@@ -282,36 +280,21 @@ input,select{max-width:100%}.inputPair{gap:8px}.inputs label{font-size:13px}
 .funds{margin-bottom:20px}.bar{gap:8px;padding:14px 0}.bar h2{font-size:16px}.bar i{display:none}
 .bar small{font-size:11px;padding:3px 5px}.period button{min-width:38px;font-size:12px}
 .featureGrid,.platforms{grid-template-columns:1fr}.featureGrid section{padding:20px}
-.intro{padding:0 0 35px}.pitch p{font-size:15px}.heroBtns a{padding:11px 14px;font-size:14px}
+.intro{padding:26px 0 35px}.pitch p{font-size:15px}.heroBtns a{padding:11px 14px;font-size:14px}
 .brand{font-size:18px;gap:6px}.brand img{width:29px;height:29px}.github{padding:5px 9px}
 .actions{gap:12px}nav{height:66px}
 #features,#get{padding-top:42px}#plot{height:205px}footer{font-size:12px;gap:10px}
 #demo{padding:0 13px 14px}.cost{gap:2px}.row span{flex:1}.hint{font-size:11px}}
+@media(max-width:540px){
+.gallery{display:grid;grid-template-columns:1fr 1fr;border-radius:18px}
+.gallery label{padding:8px 4px;border-radius:14px}
+.channelLink{font-size:12px}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}.heroBtns a:hover{transform:translateY(-2px)}}
 @media(prefers-reduced-motion:reduce){*{transition:none}}
 
-@media(max-width:760px){
- .pitch{padding:32px 0 clamp(164px,34vw,216px)}
- .pitch:before{background:linear-gradient(#08131e 0%,#08131e 50%,transparent 75%,#08131e 100%),url(star-sea.jpg) 58% bottom/auto clamp(210px,46vw,290px) no-repeat,#08131e}
- .pitch p{max-width:490px}
- .pitch h1,:lang(en) .pitch h1{padding:0;margin:14px 0;font-size:clamp(29px,8.2vw,44px)}
- .pitch .systems,.channelLink{font-size:12px}
- .heroBtns{gap:8px;flex-wrap:wrap;margin-top:18px}
- .release{font-size:11px;gap:9px}
- .showcase .gallery{max-width:100%;border-radius:13px}
- .showcase .gallery label{padding:9px clamp(5px,2vw,14px);font-size:13px;border-radius:9px}
- :lang(en) .showcase .gallery{display:grid;grid-template-columns:1fr 1fr}
- .screen{padding:3px;border-radius:9px}
- .slide{border-radius:7px}
-}
-@media(max-width:365px){
- .showcase .gallery{display:grid;grid-template-columns:1fr 1fr}
- .heroBtns a{padding:10px;font-size:13px}
-}
-
 </style>
 <link rel="canonical" href="https://kingccawa.github.io/CopyDesk/">
-<meta name="theme-color" content="#08131e">
+<meta name="theme-color" content="#faf9f6">
 
 
 </head>
@@ -328,8 +311,8 @@ input,select{max-width:100%}.inputPair{gap:8px}.inputs label{font-size:13px}
 <main class="wrap">
 <section class="intro">
 <div class="pitch">
-<div class="release">BINANCE FUTURES <span> / </span> OKX <span> / </span> MIT</div>
-<h1 data-en="Compare traders. Review every fill.">模拟跟单，逐笔复盘</h1>
+<a class="release" href="#notifications"><span></span>v1.1.0 &nbsp; / &nbsp; <b data-en="Bot and email alerts">机器人与邮件提醒</b> &nbsp; ↓</a>
+<h1><span data-en="Compare traders.">模拟跟单，</span><em data-en="Review every fill.">逐笔复盘</em></h1>
 <p data-en="An open-source desktop app for Binance and OKX. Compare traders with virtual funds, trace missed entries and get fill alerts by bot or email.">币安与 OKX 的开源桌面跟单工作台。用虚拟本金比较交易员，核对每笔成交，查找漏单原因。</p>
 <div class="heroBtns">
 <a class="primary" id="download" href="#get"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-en="Download v1.1.0">下载正式版 v1.1.0</span></a>
@@ -343,16 +326,10 @@ input,select{max-width:100%}.inputPair{gap:8px}.inputs label{font-size:13px}
  <input type="radio" class="viewPicker" name="preview" id="pick-live" value="live" autocomplete="off">
  <input type="radio" class="viewPicker" name="preview" id="pick-gaps" value="gaps" autocomplete="off">
  <input type="radio" class="viewPicker" name="preview" id="pick-okx" value="okx" autocomplete="off">
- <div class="gallery">
-  <label for="pick-desk" data-screen="desk" data-en="Workspace">工作台</label>
-  <label for="pick-live" data-screen="live" data-en="Live poster">实盘分享图</label>
-  <label for="pick-gaps" data-screen="gaps" data-en="Missed entries">漏单分析</label>
-  <label for="pick-okx" data-screen="okx" data-en="OKX positions">OKX 仓位</label>
- </div>
  <div class="screen">
-  <a class="slide slide-desk" href="star-workspace.png" target="_blank" rel="noopener">
-   <img src="star-workspace.png" data-preview="zh" alt="星海工作台 · OKX 跟单盈亏与交易员明细" width="1360" height="820">
-   <img src="star-workspace-en.png" data-preview="en" alt="Star Sea workspace showing OKX copy P&amp;L by trader" width="1360" height="820">
+  <a class="slide slide-desk" href="workspace-light.png" target="_blank" rel="noopener">
+   <img src="workspace-light.png" data-preview="zh" alt="CopyDesk · OKX 跟单盈亏与交易员明细" width="1360" height="820">
+   <img src="workspace-light-en.png" data-preview="en" alt="CopyDesk workspace showing OKX copy P&amp;L by trader" width="1360" height="820">
   </a>
   <a class="slide slide-live" href="live.png" target="_blank" rel="noopener">
    <img src="live.png" data-preview="zh" alt="CopyDesk · 实盘跟单分享图 · v1.1.0" width="1200" height="720">
@@ -367,10 +344,16 @@ input,select{max-width:100%}.inputPair{gap:8px}.inputs label{font-size:13px}
    <img src="okx-en.png" data-preview="en" alt="CopyDesk · OKX account positions and unrealized P&amp;L" width="1360" height="820">
   </a>
  </div>
+ <div class="gallery">
+  <label for="pick-desk" data-screen="desk" data-en="Workspace">工作台</label>
+  <label for="pick-live" data-screen="live" data-en="Live poster">实盘分享图</label>
+  <label for="pick-gaps" data-screen="gaps" data-en="Missed entries">漏单分析</label>
+  <label for="pick-okx" data-screen="okx" data-en="OKX positions">OKX 仓位</label>
+ </div>
  <div class="captions" aria-live="polite">
   <div class="note note-desk">
-   <p data-en="Source build · Star Sea with sample OKX data">源码版 · 星海主题 · OKX 示例数据</p>
-   <a href="star-workspace.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
+   <p data-en="Source build · OKX copy P&amp;L · Sample data">源码版 · OKX 跟单盈亏 · 示例数据</p>
+   <a href="workspace-light.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
   </div>
   <div class="note note-live">
    <p data-en="Sample data · Live copy poster · v1.1.0">示例数据 · 实盘跟单分享图 · v1.1.0</p>
@@ -497,7 +480,7 @@ input,select{max-width:100%}.inputPair{gap:8px}.inputs label{font-size:13px}
  <input id="star-sky" name="star-gallery" type="radio">
  <input id="star-mint" name="star-gallery" type="radio">
  <div class="studio-copy">
-  <div class="eyebrow" data-en="GITHUB STAR · SOURCE BUILD">GITHUB STAR · 源码版</div>
+  <div class="eyebrow" data-en="GITHUB STAR EXCLUSIVE · SOURCE BUILD">GitHub Star 专属 · 源码版</div>
   <h2 id="studio-title" data-en="Star Sea Studio">星海工作室</h2>
   <p data-en="Switch to Star Sea, press F11 to focus on the chart, or restyle a share card. Click the wave icon in the title bar and verify your GitHub Star once per session.">星海主题将远岸灯塔放在账户概览旁。按 F11 收起侧栏，给图表留出空间。点工作台顶部的海浪图标，验证 GitHub Star 后即可在本次启动中使用。</p>
   <div class="studio-picks">
@@ -860,6 +843,12 @@ function localizeControls(){
     ["prev","上一页","Previous page"],["next","下一页","Next page"]
   ]) $("#"+id).setAttribute("aria-label",english?en:zh);
 }
+function syncWorkspace(){
+  const theme=document.documentElement.classList.contains("dark")?"dark":"light";
+  const filename=en=>"workspace-"+theme+(en?"-en":"")+".png";
+  all(".slide-desk img").forEach(img=>img.src=filename(img.dataset.preview==="en"));
+  all(".slide-desk,.note-desk a").forEach(link=>link.href=filename(english));
+}
 function language(en){
   english=en;
   document.documentElement.lang=en?"en":"zh-CN";
@@ -881,9 +870,10 @@ function language(en){
     if(img.parentElement.matches("a")) img.parentElement.href=src;
   });
   localizeControls();
-  all(".slide,.note a").forEach(link=>{
+  all(".slide:not(.slide-desk),.note:not(.note-desk) a").forEach(link=>{
     link.href=link.getAttribute("href").replace(/(-en)?\.png$/,en?"-en.png":".png");
   });
+  syncWorkspace();
   calculate();
   review();
   draw();
@@ -898,7 +888,8 @@ $("#language").onclick=()=>{
 };
 $("#theme").onclick=()=>{
   const dark=document.documentElement.classList.toggle("dark");
-  document.querySelector('meta[name="theme-color"]').content=dark?"#08131e":"#f6f9fb";
+  document.querySelector('meta[name="theme-color"]').content=dark?"#111316":"#faf9f6";
+  syncWorkspace();
 };
 $("#share").onclick=async()=>{
   const url="https://kingccawa.github.io/CopyDesk/?lang="+(english?"en":"zh")+location.hash;
