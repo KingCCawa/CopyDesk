@@ -28,18 +28,18 @@ def build(output):
         if not css:
             html = html.replace("</body>", inline + "\n</body>")
     copyfile(site.parent / "desktop/icon.svg", output / "mark.svg")
-    copyfile(site.parent / "desktop/star-sea.jpg", output / "star-sea.jpg")
     # Existing social links still request this legacy URL.
     copyfile(site.parent / "docs/live-poster.png", output / "preview.png")
 
     for name, source in (("live", "live-poster"), ("copy", "adjust-copy"), ("leverage", "adjust-leverage"),
                          ("timeline", "entry-timeline"), ("gaps", "entry-gaps"),
+                         ("workspace-light", "workspace-light"), ("workspace-dark", "workspace-dark"),
                          ("okx", "okx-holdings"), ("star-workspace", "star-workspace"),
                          ("star-night", "star-night"), ("star-aurora", "star-aurora")):
         for suffix in (".png", "-en.png"):
             asset = output / (name + suffix)
             copyfile(site.parent / "docs" / (source + suffix), asset)
-            if name in {"star-workspace", "live", "gaps", "okx"}:
+            if name in {"workspace-light", "live", "gaps", "okx"}:
                 if html.count(f'src="{asset.name}" data-preview=') != 1:
                     raise ValueError(f"Missing preview for {asset.name}")
     (output / "index.html").write_text(html, encoding="utf-8", newline="\n")

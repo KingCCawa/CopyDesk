@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -9,16 +9,16 @@
 <meta property="og:description" content="用虚拟本金比较交易员，按合约复盘成交与回撤。Paper copy, execution review and bot alerts for Binance Futures and OKX.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kingccawa.github.io/CopyDesk/">
-<meta property="og:image" content="https://kingccawa.github.io/CopyDesk/star-workspace.png">
+<meta property="og:image" content="https://kingccawa.github.io/CopyDesk/workspace-light.png">
 <meta property="og:image:width" content="1360">
 <meta property="og:image:height" content="820">
-<meta property="og:image:alt" content="CopyDesk 星海工作台 · OKX 跟单盈亏 · 源码版示例数据">
+<meta property="og:image:alt" content="CopyDesk · OKX 跟单盈亏 · 源码版示例数据">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://kingccawa.github.io/CopyDesk/star-workspace-en.png">
+<meta name="twitter:image" content="https://kingccawa.github.io/CopyDesk/workspace-light-en.png">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="canonical" href="https://kingccawa.github.io/CopyDesk/">
-<meta name="theme-color" content="#08131e">
+<meta name="theme-color" content="#faf9f6">
 <script src="model.js" defer></script>
 <script src="app.js" defer></script>
 </head>
@@ -35,8 +35,8 @@
 <main class="wrap">
 <section class="intro">
 <div class="pitch">
-<div class="release">BINANCE FUTURES <span> / </span> OKX <span> / </span> MIT</div>
-<h1 data-en="Compare traders. Review every fill.">模拟跟单，逐笔复盘</h1>
+<a class="release" href="#notifications"><span></span>v1.1.0 &nbsp; / &nbsp; <b data-en="Bot and email alerts">机器人与邮件提醒</b> &nbsp; ↓</a>
+<h1><span data-en="Compare traders.">模拟跟单，</span><em data-en="Review every fill.">逐笔复盘</em></h1>
 <p data-en="An open-source desktop app for Binance and OKX. Compare traders with virtual funds, trace missed entries and get fill alerts by bot or email.">币安与 OKX 的开源桌面跟单工作台。用虚拟本金比较交易员，核对每笔成交，查找漏单原因。</p>
 <div class="heroBtns">
 <a class="primary" id="download" href="#get"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-en="Download v1.1.0">下载正式版 v1.1.0</span></a>
@@ -50,16 +50,10 @@
  <input type="radio" class="viewPicker" name="preview" id="pick-live" value="live" autocomplete="off">
  <input type="radio" class="viewPicker" name="preview" id="pick-gaps" value="gaps" autocomplete="off">
  <input type="radio" class="viewPicker" name="preview" id="pick-okx" value="okx" autocomplete="off">
- <div class="gallery">
-  <label for="pick-desk" data-screen="desk" data-en="Workspace">工作台</label>
-  <label for="pick-live" data-screen="live" data-en="Live poster">实盘分享图</label>
-  <label for="pick-gaps" data-screen="gaps" data-en="Missed entries">漏单分析</label>
-  <label for="pick-okx" data-screen="okx" data-en="OKX positions">OKX 仓位</label>
- </div>
  <div class="screen">
-  <a class="slide slide-desk" href="star-workspace.png" target="_blank" rel="noopener">
-   <img src="star-workspace.png" data-preview="zh" alt="星海工作台 · OKX 跟单盈亏与交易员明细" width="1360" height="820">
-   <img src="star-workspace-en.png" data-preview="en" alt="Star Sea workspace showing OKX copy P&amp;L by trader" width="1360" height="820">
+  <a class="slide slide-desk" href="workspace-light.png" target="_blank" rel="noopener">
+   <img src="workspace-light.png" data-preview="zh" alt="CopyDesk · OKX 跟单盈亏与交易员明细" width="1360" height="820">
+   <img src="workspace-light-en.png" data-preview="en" alt="CopyDesk workspace showing OKX copy P&amp;L by trader" width="1360" height="820">
   </a>
   <a class="slide slide-live" href="live.png" target="_blank" rel="noopener">
    <img src="live.png" data-preview="zh" alt="CopyDesk · 实盘跟单分享图 · v1.1.0" width="1200" height="720">
@@ -74,10 +68,16 @@
    <img src="okx-en.png" data-preview="en" alt="CopyDesk · OKX account positions and unrealized P&amp;L" width="1360" height="820">
   </a>
  </div>
+ <div class="gallery">
+  <label for="pick-desk" data-screen="desk" data-en="Workspace">工作台</label>
+  <label for="pick-live" data-screen="live" data-en="Live poster">实盘分享图</label>
+  <label for="pick-gaps" data-screen="gaps" data-en="Missed entries">漏单分析</label>
+  <label for="pick-okx" data-screen="okx" data-en="OKX positions">OKX 仓位</label>
+ </div>
  <div class="captions" aria-live="polite">
   <div class="note note-desk">
-   <p data-en="Source build · Star Sea with sample OKX data">源码版 · 星海主题 · OKX 示例数据</p>
-   <a href="star-workspace.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
+   <p data-en="Source build · OKX copy P&amp;L · Sample data">源码版 · OKX 跟单盈亏 · 示例数据</p>
+   <a href="workspace-light.png" target="_blank" rel="noopener" data-en="View full size ↗">查看原图 ↗</a>
   </div>
   <div class="note note-live">
    <p data-en="Sample data · Live copy poster · v1.1.0">示例数据 · 实盘跟单分享图 · v1.1.0</p>
@@ -204,7 +204,7 @@
  <input id="star-sky" name="star-gallery" type="radio">
  <input id="star-mint" name="star-gallery" type="radio">
  <div class="studio-copy">
-  <div class="eyebrow" data-en="GITHUB STAR · SOURCE BUILD">GITHUB STAR · 源码版</div>
+  <div class="eyebrow" data-en="GITHUB STAR EXCLUSIVE · SOURCE BUILD">GitHub Star 专属 · 源码版</div>
   <h2 id="studio-title" data-en="Star Sea Studio">星海工作室</h2>
   <p data-en="Switch to Star Sea, press F11 to focus on the chart, or restyle a share card. Click the wave icon in the title bar and verify your GitHub Star once per session.">星海主题将远岸灯塔放在账户概览旁。按 F11 收起侧栏，给图表留出空间。点工作台顶部的海浪图标，验证 GitHub Star 后即可在本次启动中使用。</p>
   <div class="studio-picks">

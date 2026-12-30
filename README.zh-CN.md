@@ -17,9 +17,9 @@
 
 [机器人与邮件提醒](#notifications)　·　QQ 和个人微信（PushPlus）　·　钉钉和企业微信群机器人　·　SMTP 邮箱
 
-<a href="https://kingccawa.github.io/CopyDesk/?lang=zh#screens"><img src="docs/star-workspace.png" width="960" alt="星海主题 · OKX 跟单盈亏 · 源码版示例数据"></a>
+<a href="https://kingccawa.github.io/CopyDesk/?lang=zh#screens"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/workspace-dark.png"><img src="docs/workspace-light.png" width="960" alt="CopyDesk · OKX 跟单盈亏 · 源码版示例数据"></picture></a>
 
-<sub>星海主题 · OKX 跟单盈亏 · 源码版示例数据 · <a href="docs/star-workspace.png">查看原图</a></sub>
+<sub>OKX 跟单盈亏 · 源码版示例数据 · <a href="docs/workspace-light.png">浅色</a> · <a href="docs/workspace-dark.png">深色</a></sub>
 
 </div>
 

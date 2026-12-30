@@ -230,6 +230,12 @@ function localizeControls(){
     ["prev","上一页","Previous page"],["next","下一页","Next page"]
   ]) $("#"+id).setAttribute("aria-label",english?en:zh);
 }
+function syncWorkspace(){
+  const theme=document.documentElement.classList.contains("dark")?"dark":"light";
+  const filename=en=>"workspace-"+theme+(en?"-en":"")+".png";
+  all(".slide-desk img").forEach(img=>img.src=filename(img.dataset.preview==="en"));
+  all(".slide-desk,.note-desk a").forEach(link=>link.href=filename(english));
+}
 function language(en){
   english=en;
   document.documentElement.lang=en?"en":"zh-CN";
@@ -251,9 +257,10 @@ function language(en){
     if(img.parentElement.matches("a")) img.parentElement.href=src;
   });
   localizeControls();
-  all(".slide,.note a").forEach(link=>{
+  all(".slide:not(.slide-desk),.note:not(.note-desk) a").forEach(link=>{
     link.href=link.getAttribute("href").replace(/(-en)?\.png$/,en?"-en.png":".png");
   });
+  syncWorkspace();
   calculate();
   review();
   draw();
@@ -268,7 +275,8 @@ $("#language").onclick=()=>{
 };
 $("#theme").onclick=()=>{
   const dark=document.documentElement.classList.toggle("dark");
-  document.querySelector('meta[name="theme-color"]').content=dark?"#08131e":"#f6f9fb";
+  document.querySelector('meta[name="theme-color"]').content=dark?"#111316":"#faf9f6";
+  syncWorkspace();
 };
 $("#share").onclick=async()=>{
   const url="https://kingccawa.github.io/CopyDesk/?lang="+(english?"en":"zh")+location.hash;

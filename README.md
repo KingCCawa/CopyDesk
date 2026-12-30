@@ -17,9 +17,9 @@ Compare traders with virtual funds, trace missed entries and match fills to orde
 
 [Bot and email alerts](#notifications)　·　QQ and WeChat via PushPlus　·　DingTalk and WeCom bots　·　SMTP
 
-<a href="https://kingccawa.github.io/CopyDesk/?lang=en#screens"><img src="docs/star-workspace-en.png" width="960" alt="Star Sea · OKX copy P&amp;L · Sample data from the source build"></a>
+<a href="https://kingccawa.github.io/CopyDesk/?lang=en#screens"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/workspace-dark-en.png"><img src="docs/workspace-light-en.png" width="960" alt="CopyDesk · OKX copy P&amp;L · Sample data from the source build"></picture></a>
 
-<sub>Star Sea · OKX copy P&amp;L · Sample data from the source build · <a href="docs/star-workspace-en.png">Full size</a></sub>
+<sub>OKX copy P&amp;L · Sample data from the source build · <a href="docs/workspace-light-en.png">Light</a> · <a href="docs/workspace-dark-en.png">Dark</a></sub>
 
 </div>
 
