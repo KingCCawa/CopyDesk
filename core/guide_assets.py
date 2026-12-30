@@ -44,6 +44,9 @@ PAGES = (
     ("copydesk", "净值概览", "Overview",
      "模拟数据。净值曲线包含浮动盈亏。切换图表周期只影响显示，交易参数和持仓保持不变。",
      "Sample data. The equity curve includes unrealized P&L. Switching time ranges only changes the view."),
+    ("star-workspace", "星夜工作室", "Starlight Studio",
+     "点标题栏星光图标，验证 GitHub Star 后可启用星夜主题。按 F11 切换专注看盘。分享时可切换样式、隐藏具体时刻。点击恢复默认或退出应用即可还原。",
+     "Open the sparkle in the title bar and verify your GitHub Star. Use F11 for focus mode. Choose a card style and hide the time of day before sharing. Restore defaults or quit to reset."),
 )
 
 IMAGES = tuple(stem + suffix for stem, *_ in PAGES for suffix in (".png", "-en.png"))

@@ -141,6 +141,22 @@ def capture():
             if not window.grab().save(str(path)):
                 raise OSError(path)
             print(path.name, page.heading.text(), window.size(), page.account.height())
+    # Offline sample only. No OAuth session, credential or Star state is persisted.
+    window.theme.apply("starlight")
+    window._recolor()
+    window._sync_theme_button()
+    window.resize(1360, 820)
+    page.pages.setCurrentWidget(page.pnl)
+    for language, suffix in (("zh", ""), ("en", "-en")):
+        window._apply_language(language)
+        page.status.setText("Sample data  ·  Demo" if suffix else "示例数据  ·  模拟环境")
+        page.pnl.stamp.setText("Updated 10:21:00" if suffix else "更新于 10:21:00")
+        for _ in range(4):
+            app.processEvents()
+        assert not page.busy and not any(token.text() for token in page.tokens)
+        path = ROOT / "docs" / f"star-workspace{suffix}.png"
+        if not window.grab().save(str(path)):
+            raise OSError(path)
     window.close()
 
 

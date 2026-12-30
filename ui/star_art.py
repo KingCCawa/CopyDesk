@@ -1,0 +1,85 @@
+"""Local, deterministic artwork for the Star studio and optional share skins."""
+from math import cos, sin, pi
+from random import Random
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (QColor, QIcon, QLinearGradient, QPainter, QPainterPath,
+                           QPen, QPixmap, QRadialGradient)
+
+from theme_qss import STARLIGHT
+
+AURORA = {
+    **STARLIGHT, "PANEL": "#09252F", "BORDER": "#28515B", "TEXT": "#E8FFF9",
+    "INK": "#91F0D1", "MUTED": "#AAD4D3", "GOOD": "#76F0BD", "BAD": "#FF9C9D",
+}
+SKINS = {"starlight": STARLIGHT, "aurora": AURORA}
+
+
+def sparkle(p, x, y, radius, color):
+    star = QPainterPath(QPointF(x, y-radius))
+    for i in range(1, 9):
+        a = pi*i/4
+        r = radius * (.32 if i % 2 else 1)
+        star.lineTo(x+sin(a)*r, y-cos(a)*r)
+    p.fillPath(star, QColor(color))
+
+
+def night_icon():
+    pix = QPixmap(256, 256)
+    pix.fill(Qt.transparent)
+    with QPainter(pix) as p:
+        p.setRenderHint(QPainter.Antialiasing)
+        bg = QLinearGradient(0, 0, 230, 230)
+        bg.setColorAt(0, QColor("#375C98"))
+        bg.setColorAt(1, QColor("#0C1936"))
+        p.setPen(QPen(QColor("#5779AB"), 5))
+        p.setBrush(bg)
+        p.drawRoundedRect(QRectF(3, 3, 250, 250), 51, 51)
+        for offset, color in ((0, "#F2F7FF"), (35, "#8FC2FF")):
+            path = QPainterPath(QPointF(33, 163+offset))
+            path.lineTo(98, 106+offset)
+            path.lineTo(149, 131+offset)
+            path.lineTo(223, 54+offset)
+            p.setPen(QPen(QColor(color), 18, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.drawPath(path)
+        sparkle(p, 130, 58, 36, "#FFE2A3")
+    return QIcon(pix)
+
+
+def sky(p, rect, skin, stars=True):
+    """Paint a subdued sky behind the chart. Keep the bright detail at the top."""
+    p.save()
+    p.setClipRect(rect, Qt.IntersectClip)
+    p.translate(rect.topLeft())
+    w, h = rect.width(), rect.height()
+    base = QRectF(0, 0, w, h)
+    night = skin == "starlight"
+    bg = QLinearGradient(0, 0, w, h*.78)
+    for stop, color in zip((0, .56, 1), ("#182E56", "#0B162F", "#101D38") if night
+                            else ("#0C3642", "#071F28", "#0C3038")):
+        bg.setColorAt(stop, QColor(color))
+    p.fillRect(base, bg)
+    for x, y, radius, rgb in ((.88, -.05, .46, "#6B7DFF" if night else "#12CBB1"),
+                              (.55, .04, .31, "#388CEE" if night else "#60A9CA")):
+        glow = QRadialGradient(x*w, y*h, radius*w)
+        c = QColor(rgb)
+        c.setAlpha(83)
+        glow.setColorAt(0, c)
+        c.setAlpha(0)
+        glow.setColorAt(1, c)
+        p.fillRect(base, glow)
+    if stars:
+        rng = Random(42)
+        p.setPen(Qt.NoPen)
+        for _ in range(int(w/8)):
+            x, y = rng.uniform(.49, 1)*w, rng.random()**1.6 * min(.88*h, w*.15)
+            r = rng.uniform(.4, 1.45)
+            p.setBrush(QColor(211, 237, 255, rng.randrange(38, 145)))
+            p.drawEllipse(QPointF(x, y), r, r)
+        points = [QPointF(x*w, y*min(h, w*.17)) for x, y in
+                  ((.56,.28), (.61,.41), (.66,.18), (.724,.33), (.765,.12))]
+        p.setPen(QPen(QColor(190, 223, 255, 62), 1.1))
+        p.drawPolyline(points)
+        for i, point in enumerate(points):
+            sparkle(p, point.x(), point.y(), (3, 5, 8, 4, 6)[i], "#FFE1AE" if i == 2 else "#C8EBFF")
+    p.restore()

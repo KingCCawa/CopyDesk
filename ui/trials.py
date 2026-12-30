@@ -261,6 +261,8 @@ class TrialPage(QWidget):
         if not accepted:
             return False
         self.verified = True
+        if hasattr(self.app, "studio"):
+            self.app.studio.sync()
         if self.extras and self.trials:
             self.cursor = 3
             i18n.set_text(self.note, "验证成功，已恢复完整名单。")

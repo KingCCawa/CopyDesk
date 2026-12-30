@@ -45,7 +45,18 @@ LIGHT = {
     "ON_DANGER": "#FFFFFF", "DIM_BG": "#F4F3F0", "DIM_FG": "#94969C",
     "DIM_BD": "#E6E4DF", "DIM_CAP": "#85878E",
 }
-THEMES = {"dark": DARK, "light": LIGHT}
+STARLIGHT = {
+    **DARK,
+    "BG": "#090F20", "SIDE": "#0D162C", "PANEL": "#121E37", "ROW_ALT": "#152340",
+    "FIELD": "#192946", "HOVER": "#24395A", "BORDER": "#293C5D",
+    "TEXT": "#EEF4FF", "MUTED": "#B6C6E2", "FAINT": "#92A7CC",
+    "ACCENT": "#A9CDFF", "INK": "#ACCEFF", "ON_ACCENT": "#0D1C39",
+    "ACCENT_HOVER": "#CEE3FF", "PRESS": "#8AB4F1", "SEL_BG": "#203960",
+    "GOOD": "#65E3BE", "BAD": "#FF90AC", "POS": "#FF90AC", "NEG": "#65E3BE",
+    "WARN": "#FFD393", "DIM_BG": "#121D34", "DIM_FG": "#8094B6",
+    "DIM_BD": "#253554", "DIM_CAP": "#879BC0",
+}
+THEMES = {"dark": DARK, "light": LIGHT, "starlight": STARLIGHT}
 # 当前生效的色板；自绘控件（如 ComboBox 的箭头）从这里取色
 CURRENT: dict = dict(DARK)
 

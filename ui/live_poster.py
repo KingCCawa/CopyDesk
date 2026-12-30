@@ -1,5 +1,4 @@
 """Local preview and explicit PNG export for identity-free session reports."""
-from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QIODevice, QRectF, QSaveFile, Qt
@@ -7,17 +6,19 @@ from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPat
 from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout, QLabel,
                                QMessageBox, QPushButton, QVBoxLayout)
 
-from ui.poster_common import _qr, _text
+from ui.poster_common import _qr, _text, interval_text
+from ui.star_art import SKINS, sky
+from ui.star_studio import CardOptions, studio_for
 
 
-def render_live(report, en=False, *, example=False):
-    return _render(report, en, example, None)
+def render_live(report, en=False, *, example=False, skin="classic", stars=True, dates_only=False):
+    return _render(report, en, example, None, skin, stars, dates_only)
 
 
-def render_okx(report, mode, en=False):
+def render_okx(report, mode, en=False, *, skin="classic", stars=True, dates_only=False):
     if mode not in ("demo", "live"):
         raise ValueError("Unknown OKX environment")
-    return _render(report, en, False, mode)
+    return _render(report, en, False, mode, skin, stars, dates_only)
 
 
 def _amount(value, signed=False):
@@ -26,12 +27,16 @@ def _amount(value, signed=False):
     return format(value, "+.4f" if signed else ".4f").rstrip("0").rstrip(".")
 
 
-def _render(report, en, example, mode):
+def _render(report, en, example, mode, skin, stars, dates_only):
     points = report.points
     start, end = points[0][0], points[-1][0]
     gain = points[-1][1]
     text, muted, gold = "#f5f4ef", "#aeb6c3", "#f1cb8d"
     accent = "#70dfb9" if gain >= 0 else "#ff918b"
+    palette = SKINS.get(skin)
+    if palette:
+        text, muted, gold = (palette[k] for k in ("TEXT", "MUTED", "INK"))
+        accent = palette["GOOD" if gain >= 0 else "BAD"]
     image = QImage(1200, 720, QImage.Format_RGB32)
     image.fill(QColor("#111419"))
     with QPainter(image) as p:
@@ -41,6 +46,8 @@ def _render(report, en, example, mode):
         bg.setColorAt(.62, QColor("#121519"))
         bg.setColorAt(1, QColor("#191e25"))
         p.fillRect(image.rect(), bg)
+        if palette:
+            sky(p, QRectF(image.rect()), skin, stars)
 
         def label(x, y, string, size=22, color=text, bold=False, width=1000):
             _text(p, x, y, string, color, size, bold, width)
@@ -62,10 +69,10 @@ def _render(report, en, example, mode):
         label(355, 70, brand, 23, gold, True)
         if example:
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor("#473c2c"))
+            p.setBrush(QColor(palette["PANEL"] if palette else "#473c2c"))
             p.drawRoundedRect(QRectF(938, 31, 210, 55), 13, 13)
             label(958 if en else 992, 67, "SAMPLE DATA" if en else "示例数据", 24, gold, True)
-        p.fillRect(54, 110, 1092, 1, QColor("#3b3e44"))
+        p.fillRect(54, 110, 1092, 1, QColor(palette["BORDER"] if palette else "#3b3e44"))
         if mode:
             title = ("P&L change" if en else "区间盈亏变化") + " · " + report.currency
             amount = _amount(gain, True)
@@ -89,7 +96,7 @@ def _render(report, en, example, mode):
         for i in range(4):
             level = hi - (hi-lo)*i/3
             y = 324 + 67*i
-            p.fillRect(55, y, 875, 1, QColor("#33373d"))
+            p.fillRect(55, y, 875, 1, QColor(palette["BORDER"] if palette else "#33373d"))
             label(944, y+7, _amount(level) if mode else f"{level:.2%}", 18, muted, width=193)
         path = QPainterPath()
         for idx, (ts, value) in enumerate(points):
@@ -112,9 +119,7 @@ def _render(report, en, example, mode):
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(accent))
         p.drawEllipse(path.currentPosition(), 7, 7)
-        clock = "%Y-%m-%d %H:%M:%S" if mode else "%Y-%m-%d %H:%M"
-        interval = "   —   ".join(datetime.fromtimestamp(t).strftime(clock)
-                                  for t in (start, end))
+        interval = interval_text(start, end, dates_only=dates_only, seconds=bool(mode))
         label(54, 596, interval, 22, text, True)
         if mode:
             note = ("One trader · Change in cumulative copy P&L since first sample." if en else
@@ -142,26 +147,39 @@ def show_live_poster(parent, report, en):
         return
     message = ("Current live session only. Dates and percentages are visible."
                if en else "仅本次实盘跟单。图片保留时间与百分比，分享前请核对。")
-    _preview(dialog, render_live(report, en), en, message, "CopyDesk-Live.png")
+    _preview(dialog, lambda **style: render_live(report, en, **style), en, message, "CopyDesk-Live.png")
 
 
 def show_okx_poster(parent, report, mode, en):
     dialog = QDialog(parent)
     dialog.setWindowTitle("OKX · Share copy P&L" if en else "OKX · 分享跟单盈亏")
     QVBoxLayout(dialog)
-    message = ("The image shows amounts, currency, environment and times. Check before sharing."
-               if en else "图片含盈亏变化金额、币种、环境和时间，不含昵称和账户标识。分享前请核对。")
-    _preview(dialog, render_okx(report, mode, en), en, message, f"CopyDesk-OKX-{mode}.png")
+    message = ("The image shows amounts, currency, environment and period. Check before sharing."
+               if en else "图片含盈亏变化金额、币种、环境和区间，不含昵称和账户标识。分享前请核对。")
+    _preview(dialog, lambda **style: render_okx(report, mode, en, **style),
+             en, message, f"CopyDesk-OKX-{mode}.png")
 
 
-def _preview(dialog, image, en, caption, filename):
+def _preview(dialog, render, en, caption, filename):
     parent, layout, title = dialog.parentWidget(), dialog.layout(), dialog.windowTitle()
     preview = QLabel()
-    width = min(840, int(parent.screen().availableGeometry().height() * 1.1),
-                int(parent.screen().availableGeometry().width() * .85))
-    preview.setPixmap(QPixmap.fromImage(image).scaledToWidth(width, Qt.SmoothTransformation))
-    layout.addWidget(preview)
+    studio = studio_for(parent)
+    screen = parent.screen().availableGeometry()
+    width = min(840, max(360, int((screen.height() - (224 if studio else 172)) / .6)),
+                int(screen.width() * .85))
+    image = None
     message = QLabel(caption)
+
+    def refresh():
+        nonlocal image
+        image = render(**studio.card_settings()) if studio else render()
+        preview.setPixmap(QPixmap.fromImage(image).scaledToWidth(width, Qt.SmoothTransformation))
+        message.setText(caption)
+
+    if studio:
+        layout.addWidget(CardOptions(studio, en, refresh))
+    refresh()
+    layout.addWidget(preview)
     message.setWordWrap(True)
     layout.addWidget(message)
     row = QHBoxLayout()

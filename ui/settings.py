@@ -143,7 +143,7 @@ class SettingsMixin:
         bl.addStretch()
 
         footer = QWidget()
-        controls = QVBoxLayout(footer)
+        self.parameter_actions = controls = QVBoxLayout(footer)
         controls.setSpacing(9)
         controls.setContentsMargins(18, 0, 18, 18)
         controls.addWidget(hline())

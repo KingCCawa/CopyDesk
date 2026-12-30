@@ -34,7 +34,8 @@ def build(output):
 
     for name, source in (("live", "live-poster"), ("copy", "adjust-copy"), ("leverage", "adjust-leverage"),
                          ("timeline", "entry-timeline"), ("gaps", "entry-gaps"),
-                         ("okx", "okx-holdings")):
+                         ("okx", "okx-holdings"), ("star-workspace", "star-workspace"),
+                         ("star-night", "star-night"), ("star-aurora", "star-aurora")):
         for suffix in (".png", "-en.png"):
             asset = output / (name + suffix)
             copyfile(site.parent / "docs" / (source + suffix), asset)

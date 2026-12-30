@@ -4,6 +4,8 @@ import time
 from datetime import datetime
 
 from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor
+from theme_qss import CURRENT
 from PySide6.QtWidgets import (QGridLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPushButton, QTabWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
@@ -82,6 +84,9 @@ def display(grid, rows):
                  local_time(row.timestamp))
         for col, text in enumerate(cells):
             cell = QTableWidgetItem(text)
+            if col == 7 and row.pnl:
+                cell.setData(Qt.UserRole, "POS" if row.pnl > 0 else "NEG")
+                cell.setForeground(QColor(CURRENT[cell.data(Qt.UserRole)]))
             cell.setToolTip(str(row.ref))
             if col in range(2, 8):
                 cell.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -330,6 +335,13 @@ class OkxPage(QWidget):
         note.setProperty("role", "help")
         setup.addWidget(note)
         self._invalidate()
+
+    def recolor_public(self):
+        for grid in (self.current, self.history):
+            for i in range(grid.rowCount()):
+                item = grid.item(i, 7)
+                if item and item.data(Qt.UserRole) in ("POS", "NEG"):
+                    item.setForeground(QColor(CURRENT[item.data(Qt.UserRole)]))
 
     def localize(self):
         self._show_freshness()

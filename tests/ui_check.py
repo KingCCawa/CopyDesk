@@ -158,7 +158,10 @@ def verify_help(ui, app):
     app.processEvents()
     from core.guide_assets import OKX_STEMS, PAGES
     assert ui.guide is guide and guide.isVisible()
-    assert guide.tabs.count() == len(PAGES) == 11
+    assert guide.tabs.count() == len(PAGES)
+    guide.tabs.setCurrentIndex(next(i for i, item in enumerate(PAGES) if item[0] == "star-workspace"))
+    assert not guide.preview.image.isNull()
+    guide.close()
     for index, stem in enumerate(OKX_STEMS):
         ui.okx_page.pages.setCurrentIndex(index)
         ui.help_btn.click()
@@ -940,8 +943,60 @@ def verify_trials(ui, app):
     app.processEvents()
 
 
+def verify_studio(ui, app):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QDialog
+    from ui.star_studio import StudioSheet, studio_for
+    from ui.trial_access import VerifyStar
+    from ui.live_poster import render_okx
+    from core.okx_review import pnl_window
+    from decimal import Decimal
+
+    studio = ui.studio
+    start = ui.theme.current
+    assert not studio.verified and studio_for(ui.trial_page) is None
+    sheet = StudioSheet(studio)
+    assert not sheet.verify.isEnabled() and not sheet.focus.isEnabled()
+    studio.set_night(True)
+    assert ui.theme.current == start
+    with patch.object(ui.trial_page, "verified", False), patch.object(ui, "_offline", False), \
+            patch.object(ui, "_net_allowed", True), \
+            patch.object(VerifyStar, "exec", side_effect=[QDialog.Rejected, QDialog.Accepted]):
+        sheet.refresh()
+        sheet.verify.click()
+        assert not studio.verified
+        sheet.verify.click()
+        assert studio_for(ui.okx_page) is studio and sheet.night.isEnabled()
+        sheet.night.click()
+        assert ui.theme.current == "starlight" and ui.cfg["theme"] == start
+        report = pnl_window([(1700000000, Decimal(9)), (1700000090, Decimal(6))], "USDT")
+        classic = render_okx(report, "demo")
+        sheet.cards.styles.setCurrentIndex(1)
+        night = render_okx(report, "demo", **studio.card_settings())
+        sheet.cards.dates.click()
+        assert night != classic and night != render_okx(report, "demo", **studio.card_settings())
+        sheet.reset.click()
+        assert classic == render_okx(report, "demo", **studio.card_settings())
+        assert ui.theme.current == start
+        sheet.close()
+        ui.activateWindow()
+        app.processEvents()
+        before = ui.parameter_panel.isHidden()
+        QTest.keyClick(ui, Qt.Key_F11)
+        assert studio.focused and ui.navigation.isHidden() and ui.okx_page.navigation.isHidden()
+        assert ui.focus_actions.indexOf(ui.follow_btn) >= 0
+        studio.button.click()
+        assert not studio.focused and ui.parameter_panel.isHidden() == before
+        assert ui.parameter_actions.indexOf(ui.follow_btn) >= 0
+    sheet.deleteLater()
+    studio.sync()
+    ui.trial_page.render()
+
+
 def verify_ui(ui, app):
     assert ui._offline and ui.store is None
+    verify_studio(ui, app)
     verify_markets(ui, app)
     verify_language(ui, app)
     verify_help(ui, app)

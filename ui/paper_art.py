@@ -1,12 +1,11 @@
 """Paint the preview and PNG from the same anonymous paper metrics."""
-from datetime import datetime
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 
 import theme_qss
 
-from ui.poster_common import _qr, _text
+from ui.poster_common import _qr, _text, interval_text
 
 
 def _lines(p, rows, colors, rect, grid, muted):
@@ -50,25 +49,28 @@ def _lines(p, rows, colors, rect, grid, muted):
         p.drawEllipse(path.currentPosition(), 4, 4)
 
 
-def interval(m):
-    return "   —   ".join(datetime.fromtimestamp(x).strftime("%Y-%m-%d %H:%M:%S")
-                          for x in (m.points[0][0], m.points[-1][0]))
+def interval(m, dates_only=False):
+    return interval_text(m.points[0][0], m.points[-1][0], dates_only=dates_only)
 
 
 def pct(value):
     return "—" if value is None else f"{value:.2%}"
 
 
-def render(rows, names, en, *, poster=False, incomplete=False):
+def render(rows, names, en, *, poster=False, incomplete=False, skin="classic", stars=True, dates_only=False):
     """No identity, amount, or instrument is drawn in poster mode."""
-    palette = theme_qss.DARK if poster else theme_qss.CURRENT
+    from ui.star_art import SKINS, sky
+    palette = SKINS.get(skin, theme_qss.DARK) if poster else theme_qss.CURRENT
     image = QImage(1080, 620 if poster else 465, QImage.Format_RGB32)
     image.fill(QColor(palette["PANEL"]))
     p = QPainter(image)
     try:
         p.setRenderHint(QPainter.Antialiasing)
+        if poster and skin in SKINS:
+            sky(p, QRectF(image.rect()), skin, stars)
         text, muted, grid = (palette[k] for k in ("TEXT", "MUTED", "BORDER"))
-        colors = [palette["INK"], palette["GOOD"], "#82ABFF" if palette["BG"] == "#111215" else "#3464CC"]
+        third = {"#111215": "#82ABFF", "#F4F3F0": "#3464CC"}.get(palette["BG"], "#BC9BFF")
+        colors = [palette["INK"], palette["GOOD"], third]
         m = rows[0]
         if poster:
             gold = colors[0]
@@ -83,7 +85,7 @@ def render(rows, names, en, *, poster=False, incomplete=False):
             _text(p, 110, 67, "CopyDesk", text, 32, True)
             _text(p, 48, 122, "PAPER COPY   /   REALIZED RETURN" if en else "模拟跟单   /   已实现收益率", muted, 21)
             _text(p, 44, 212, f"{m.gain:+.2%}", gold, 80, True, 510)
-            _text(p, 48, 254, interval(m), muted, 19)
+            _text(p, 48, 254, interval(m, dates_only), muted, 19)
             for i, (caption, value) in enumerate((
                 ("Drawdown" if en else "最大回撤", pct(m.drawdown)),
                 ("Win rate" if en else "平仓胜率", pct(m.win_rate)),

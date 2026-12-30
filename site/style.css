@@ -76,6 +76,21 @@ h3{font-size:23px}
 #get .notice{font-size:13px;margin:24px auto 65px;max-width:740px}
 footer{border-top:1px solid var(--line);padding:26px 0 40px;gap:22px;font-size:14px}
 footer button{margin-left:auto}
+#star-studio{position:relative;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);align-items:center;gap:4%;margin:42px 0 0;padding:clamp(20px,3.5vw,48px);border-radius:24px;background:radial-gradient(ellipse at 80% 5%,#2a427c,transparent 60%),linear-gradient(130deg,#101c36,#091122);color:#eef4ff;border:1px solid #334668}
+#star-studio input{position:absolute;left:28px;top:50%;opacity:0;width:1px;height:1px}
+#star-studio .eyebrow{color:#b7d7ff}
+.studio-copy p{color:#c2cfe7;margin:10px 0 20px;line-height:1.75}
+.studio-copy .guide{display:inline-block;margin-top:18px;color:#acccff;font-size:14px}
+.studio-picks{display:flex;flex-wrap:wrap;gap:5px}
+.studio-picks label{color:#cbdafa;border-radius:9px;cursor:pointer;padding:8px 12px;font-weight:600;font-size:14px}
+.studio-picks label:hover{background:#26385b}
+#star-desk:checked~div [for=star-desk],#star-sky:checked~div [for=star-sky],#star-mint:checked~div [for=star-mint]{background:#adceff;color:#0d1c39}
+#star-desk:focus-visible~div [for=star-desk],#star-sky:focus-visible~div [for=star-sky],#star-mint:focus-visible~div [for=star-mint]{outline:2px solid white;outline-offset:2px}
+.studio-images{border-radius:13px;box-shadow:0 18px 40px #03091c66;aspect-ratio:1.66;background:#0c1730}
+.studio-images a{display:none;cursor:zoom-in}
+#star-desk:checked~.studio-images a:first-child,#star-sky:checked~.studio-images a:nth-child(2),#star-mint:checked~.studio-images a:last-child{display:block}
+.studio-images img{display:block;width:100%;height:auto;border-radius:13px;border:1px solid #40577f}
+@media(max-width:920px){#star-studio{grid-template-columns:1fr;gap:20px}.studio-picks label{padding:8px 10px}}
 #notifications{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;scroll-margin-top:100px;margin:68px 0}
 .alertIntro h2{line-height:1.2;margin:12px 0}
 .alertIntro p{font-size:16px;color:var(--soft);line-height:1.8;margin-bottom:18px}

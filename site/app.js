@@ -243,6 +243,13 @@ function language(en){
   $("#theme").setAttribute("aria-label",en?"Toggle theme":"切换主题");
   all(".guide").forEach(a=>a.href=a.href.replace(/GUIDE(?:\.zh-CN)?\.md/,en?"GUIDE.md":"GUIDE.zh-CN.md"));
   all("#features img").forEach(img=>img.src=img.getAttribute("src").replace(/(-en)?\.png$/,en?"-en.png":".png"));
+  all(".studio-images img").forEach(img=>{
+    img.dataset.zhAlt ??= img.alt;
+    img.alt=en?img.dataset.alt:img.dataset.zhAlt;
+    const src=img.getAttribute("src").replace(/(-en)?\.png$/,en?"-en.png":".png");
+    img.src=src;
+    img.parentElement.href=src;
+  });
   localizeControls();
   all(".slide,.note a").forEach(link=>{
     link.href=link.getAttribute("href").replace(/(-en)?\.png$/,en?"-en.png":".png");

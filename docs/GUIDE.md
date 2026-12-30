@@ -69,6 +69,18 @@ Click **EN** in the top bar to switch CopyDesk to English, or choose **运行配
 
 Click the sun or moon in the title bar to switch between the [light](adjust-light-en.png) and [dark](binance-setup-en.png) themes. The logo switches with the theme. The [light icon](../desktop/icon-light.svg) has a white background.
 
+<a name="star-studio"></a>
+
+## Starlight Studio
+
+In the source build, click the sparkle beside the theme button or search for **Starlight** with **Ctrl+K**. The studio reuses the read-only GitHub Star check from paper copy. Verify once per app session. CopyDesk never stars on your behalf or stores an access token. A first check needs a connection. Once verified, the appearance tools work offline until you quit. A failed or cancelled check leaves the standard themes and classic exports available.
+
+- **Starlight** changes the desktop, logo, dialogs and charts while keeping your gain/loss color convention. Click the sun or moon to return to your previous theme.
+- **Focus** hides navigation and the Binance parameter panel. Monitoring and copy controls move above the Binance work area. **Ctrl+K** (⌘K on macOS) still navigates. Use **F11** or the focus icon to restore the previous layout. Opening a parameter via search exits focus. This never starts or stops a trading session.
+- **Share cards** work with Binance live equity, paper returns and OKX copy P&L. Choose [Starlight](star-night-en.png), [Aurora](star-aurora-en.png) or Classic in the preview. Switch off the constellation or select **Date only** to hide the time of day. The image still shows dates and the trading environment. OKX amounts remain visible. Review before copying or saving the PNG.
+
+**Restore defaults** returns to the previous standard theme and classic cards with full timestamps. Quitting also clears the verification and appearance choices. The screenshots use synthetic data.
+
 ## Binance
 
 ### Monitor a Binance trader

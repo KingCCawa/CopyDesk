@@ -70,6 +70,14 @@ Each batch covers up to three traders, with a one-minute wait between batches. L
 
 </details>
 
+## Starlight Studio
+
+In the **source build**, open the sparkle in the title bar. One read-only GitHub Star verification unlocks the midnight-blue desktop, **F11** focus mode and two extra share-card styles for this session. You can also hide the time of day before sharing. Light, dark and classic exports remain available without verification.
+
+[![Starlight desktop with sample OKX P&L](docs/star-workspace-en.png)](https://kingccawa.github.io/CopyDesk/#star-studio)
+
+[Preview both card styles](https://kingccawa.github.io/CopyDesk/#star-studio) · [Using Studio offline and restoring defaults](docs/GUIDE.md#star-studio)
+
 <a name="binance"></a>
 <a name="binance-copy-multiplier"></a>
 <a name="sizing"></a>

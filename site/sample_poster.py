@@ -4,7 +4,7 @@ from pathlib import Path
 from random import Random
 import sys
 
-from PySide6.QtGui import QFontMetrics
+from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import QApplication
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,10 +31,14 @@ def sample():
 
 if __name__ == "__main__":
     app = QApplication([])
+    if sys.platform == "win32":
+        app.setFont(QFont("Microsoft YaHei UI"))
     metrics = QFontMetrics(app.font())
     if not all(metrics.inFont(ch) for ch in "CopyDesk实盘跟单"):
         raise RuntimeError("Use a Qt platform with Latin and Chinese fonts available")
     report = sample()
-    for en, name in ((False, "live-poster.png"), (True, "live-poster-en.png")):
-        if not render_live(report, en, example=True).save(str(ROOT / "docs" / name)):
-            raise OSError(name)
+    for en, suffix in ((False, ""), (True, "-en")):
+        for skin, stem in (("classic", "live-poster"), ("starlight", "star-night"), ("aurora", "star-aurora")):
+            path = ROOT / "docs" / f"{stem}{suffix}.png"
+            if not render_live(report, en, example=True, skin=skin).save(str(path)):
+                raise OSError(path)

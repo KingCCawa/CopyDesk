@@ -37,8 +37,16 @@ class VerifyStar(Sheet):
         t = i18n.translate
         self.setWindowTitle(t("验证 GitHub Star"))
         self.body.addWidget(label(self.windowTitle(), "pageTitle"))
-        intro = label(t("前三位可直接模拟跟单。已有 Star 的用户可以添加更多交易员，人数不设上限。"
-                        "验证仅查询当前账号对 KingCCawa/CopyDesk 的 Star 状态，不会代点或保存令牌。"), "caption")
+        self.from_studio = getattr(parent, "studio", None) is not None
+        if self.from_studio:
+            text = ("Verify your Star on KingCCawa/CopyDesk for Starlight Studio. "
+                    "This is a read-only check. CopyDesk never stars for you or saves your token."
+                    if i18n.get_language() == "en" else
+                    "验证后可使用星夜工作室。仅读取当前账号对 KingCCawa/CopyDesk 的 Star 状态，不会代点或保存令牌。")
+        else:
+            text = t("前三位可直接模拟跟单。已有 Star 的用户可以添加更多交易员，人数不设上限。"
+                     "验证仅查询当前账号对 KingCCawa/CopyDesk 的 Star 状态，不会代点或保存令牌。")
+        intro = label(text, "caption")
         intro.setWordWrap(True)
         self.body.addWidget(intro)
         self.code = label("", "pageTitle")
@@ -76,7 +84,7 @@ class VerifyStar(Sheet):
             button.hide()
         self.body.addLayout(help_row)
         actions = QHBoxLayout()
-        close = QPushButton(t("返回模拟跟单"))
+        close = QPushButton(t("取消" if self.from_studio else "返回模拟跟单"))
         close.clicked.connect(self.reject)
         self.action = QPushButton(t("使用 GitHub 验证"))
         self.action.setProperty("role", "accent")
@@ -230,6 +238,9 @@ class VerifyStar(Sheet):
             "permission": "GitHub 拒绝查询，请检查只读权限或稍后重试。",
             "expired": "设备码已过期，请重新验证。",
         }.get(status, "验证失败，请检查网络及 GitHub App 配置。")
+        if self.from_studio and status == "unconfigured":
+            message = ("Install GitHub CLI, run gh auth login and check again."
+                       if i18n.get_language() == "en" else "请安装 GitHub CLI，运行 gh auth login 后重新检测。")
         self.note.setText(i18n.translate(message))
         self.adjustSize()
 

@@ -165,6 +165,9 @@ class EquityCurve(QWidget):
                 color.setAlpha(alpha)
                 gradient.setColorAt(part, color)
             p.fillPath(fill, gradient)
+            if CURRENT["BG"] == "#090F20":
+                p.setPen(QPen(QColor(123, 180, 255, 30), 7, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                p.drawPath(path)
             p.setPen(QPen(ink, 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             p.drawPath(path)
         i = self._hover if self._hover is not None else n-1

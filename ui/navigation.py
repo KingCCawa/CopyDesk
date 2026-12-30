@@ -63,6 +63,16 @@ def draw_symbol(p, name, color):
     elif name == "verified":
         p.drawEllipse(QPointF(12, 12), 9.5, 9.5)
         line(7, 12, 10.5, 15.5, 17, 8.5)
+    elif name == "focus":
+        for _ in range(4):
+            line(3, 9, 3, 4, 8, 4)
+            p.translate(12, 12)
+            p.rotate(90)
+            p.translate(-12, -12)
+    elif name == "spark":
+        line(9, 3, 11.5, 10, 18, 12.5, 11.5, 15, 9, 22, 6.5, 15, 1, 12.5, 6.5, 10, 9, 3)
+        line(18, 2, 18, 8)
+        line(15, 5, 21, 5)
     elif name == "star":
         line(12, 2, 15.1, 8.5, 22, 9.4, 17, 14.3, 18.2, 21.4,
              12, 18, 5.8, 21.4, 7, 14.3, 2, 9.4, 8.9, 8.5, 12, 2)

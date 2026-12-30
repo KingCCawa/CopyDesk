@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFileDialog, QF
 import i18n
 from simulation.insights import Sample, compare
 from ui.paper_art import interval, pct, render
+from ui.star_studio import CardOptions, studio_for
 from ui.segments import Segments
 from ui.widgets import label
 
@@ -100,6 +101,10 @@ class PaperInsights(QDialog):
             grid.addWidget(frame, j//3, j%3)
             grid.setColumnStretch(j%3, 1)
         layout.addWidget(self.cards, 1)
+        self.studio = studio_for(page)
+        if self.studio:
+            self.options = CardOptions(self.studio, self.en, self.refresh)
+            layout.addWidget(self.options)
         self.preview = Preview()
         layout.addWidget(self.preview, 1)
         self.note = label("", "caption")
@@ -137,6 +142,8 @@ class PaperInsights(QDialog):
         missing = any(s.incomplete for s in selected)
         self.pickers.setVisible(mode == 1)
         self.cards.setVisible(mode == 0 and bool(rows))
+        if self.studio:
+            self.options.setVisible(poster)
         self.preview.setVisible(mode != 0 or not rows)
         self.preview.image = None
         self.preview.setAccessibleDescription("")
@@ -164,8 +171,10 @@ class PaperInsights(QDialog):
                 self.title.setText(t("所选时段没有匹配的平仓，无法生成海报。",
                                      "No matched exits for a poster in this period."))
                 return
-            self.preview.setAccessibleDescription(f"CopyDesk · {m.gain:+.2%} · {interval(m)}")
-            self.preview.image = render(rows, [], self.en, poster=True, incomplete=missing)
+            style = self.studio.card_settings() if self.studio else {}
+            period = interval(m, style.get("dates_only", False))
+            self.preview.setAccessibleDescription(f"CopyDesk · {m.gain:+.2%} · {period}")
+            self.preview.image = render(rows, [], self.en, poster=True, incomplete=missing, **style)
         elif mode == 1:
             self.title.setText(t("共同观测时段内的已实现盈亏 ÷ 各自初始本金",
                                  "Realized P&L in the shared window / each starting balance")

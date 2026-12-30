@@ -81,7 +81,7 @@ from pnl_tracker import curve_stats
 from pnl_tracker import snapshot as pnl_snapshot
 from pnl_tracker import trades_from_actions
 from sim_portfolio import SimPortfolio
-from theme_qss import CURRENT, THEMES, ThemeManager
+from theme_qss import CURRENT, ThemeManager
 import i18n
 from network import routes
 from risk.monitor import Monitor
@@ -570,7 +570,7 @@ class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, Exe
             self._profile_recovered = True
         if cfg["mode"] not in MODES:
             cfg["mode"] = DEFAULTS["mode"]
-        if cfg["theme"] not in THEMES:
+        if cfg["theme"] not in ("dark", "light"):
             cfg["theme"] = DEFAULTS["theme"]
         if str(cfg.get("language", "")).lower() not in ("zh", "en"):
             cfg["language"] = DEFAULTS["language"]
@@ -632,7 +632,7 @@ class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, Exe
         data = {}
         for k in DEFAULTS:
             if k == "theme":
-                data[k] = self.theme.current
+                data[k] = self.cfg["theme"]
             elif k in self._checks:
                 data[k] = bool(self._checks[k].isChecked())
             elif k in self._combos:
@@ -907,7 +907,8 @@ class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, Exe
         self.lead_title.setMaximumWidth(284)
         self.lead_title.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         head.addWidget(self.lead_title)
-        head.addStretch(1)
+        from ui.star_studio import NightRibbon
+        head.addWidget(NightRibbon(), 1)
         self.parameter_panel = QFrame()
         self.parameter_panel.setObjectName("params")
         self.terminal = Terminal(self, self.parameter_panel)
@@ -937,6 +938,9 @@ class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, Exe
         self.language_btn.clicked.connect(
             lambda: self._switch_language("zh" if i18n.get_language() == "en" else "en"))
         head.addWidget(self.language_btn)
+        from ui.star_studio import Studio
+        self.studio = Studio(self)
+        head.addWidget(self.studio.button)
         self.theme_btn = QPushButton()
         self.theme_btn.setObjectName("themeButton")
         self.theme_btn.setFixedWidth(38)
@@ -1014,6 +1018,9 @@ class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, Exe
         self.pnl_tabs.currentChanged.connect(self.workspace.guard_route)
         self.settings_switch, self.settings_buttons = switcher(self.settings_pages)
         top.addStretch()
+        self.focus_actions = QHBoxLayout()
+        self.focus_actions.setSpacing(8)
+        top.addLayout(self.focus_actions)
         top.addWidget(self.terminal.toggle)
         columns.addLayout(top)
         columns.addWidget(self.nb, 1)
@@ -1185,8 +1192,7 @@ class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, Exe
         english = i18n.get_language() == "en"
         self.lang_box.setCurrentIndex(self.lang_box.findData(i18n.get_language()))
         self.language_btn.setText("ZH" if english else "EN")
-        self.theme_btn.setToolTip("深色模式" if self.theme.current == "light" else "浅色模式")
-        self.theme_btn.setAccessibleName(self.theme_btn.toolTip())
+        self._sync_theme_button()
         self.lang_box.setItemText(self.lang_box.findData("zh"), "Chinese" if english else "中文")
         self.language_btn.setToolTip("Switch to Chinese" if english else "切换到英文 · English")
         self.language_btn.setAccessibleName(self.language_btn.toolTip())
@@ -1239,18 +1245,25 @@ class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, Exe
 
     def _sync_theme_button(self):
         light = self.theme.current == "light"
-        logo = app_icon(light)
+        from ui.star_art import night_icon
+        night = self.theme.current == "starlight"
+        logo = night_icon() if night else app_icon(light)
         self.setWindowIcon(logo)
         QApplication.setWindowIcon(logo)
         self.brand_mark.setPixmap(logo.pixmap(self.brand_mark.size(), self.devicePixelRatioF()))
         self.jump_btn.setIcon(icon("search", CURRENT["MUTED"]))
-        self.theme_btn.setIcon(icon("moon" if light else "sun", CURRENT["MUTED"]))
-        self.theme_btn.setToolTip(i18n.translate("深色模式" if light else "浅色模式"))
+        self.studio.sync()
+        to_dark = self.cfg["theme"] == "dark" if night else light
+        self.theme_btn.setIcon(icon("moon" if to_dark else "sun", CURRENT["MUTED"]))
+        self.theme_btn.setToolTip(i18n.translate("深色模式" if to_dark else "浅色模式"))
         self.theme_btn.setAccessibleName(self.theme_btn.toolTip())
         self.terminal.toggle.setIcon(icon("panel", CURRENT["MUTED"]))
         self.navigation.update()
 
     def _toggle_theme(self):
+        if self.theme.current == "starlight":
+            self.studio.set_night(False)
+            return
         name = "light" if self.theme.current == "dark" else "dark"
         # 一次 setStyleSheet 换完整棵树。QSS 管不到的地方（表格 item 前景色、
         # 播报正文的字符格式）在同一函数里紧接着重涂，中间不让出事件循环，
@@ -1441,8 +1454,12 @@ class App(NotificationsMixin, SessionMixin, PortfolioMixin, OperationsMixin, Exe
 
     def _recolor(self):
         self.trial_page.render()
-        for report in (self.okx_page.pnl, self.okx_page.feed, self.okx_page.fills):
+        for report in (self.okx_page.pnl, self.okx_page.feed, self.okx_page.fills,
+                       self.okx_page.holdings, self.okx_page.pending):
             report.render()
+        self.okx_page.navigation.update()
+        self.okx_page.recolor_public()
+        self.pnl_curve.update()
         self._render_fills()
         self._render_sim()
         self._draw_checks()
