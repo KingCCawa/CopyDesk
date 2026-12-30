@@ -12,7 +12,7 @@ import i18n
 from core.okx_activity import totals
 from core.okx_review import PnlHistory, close_stats, csv_bytes, orders, pnl_window
 from ui.chart import EquityCurve
-from theme_qss import CURRENT
+from theme_qss import CURRENT, is_starlight
 from ui.table import DataTable
 from ui.widgets import ComboBox, card, label, repolish
 
@@ -189,6 +189,7 @@ class Report(ReportBase):
         body, tools = self.layout(), self.tools
         self.detail = QPushButton({"pnl": "跟单盈亏曲线", "fills": "按订单合并", "activity": "平仓分析"}[kind])
         self.detail.setCheckable(True)
+        self.detail.setObjectName("reportToggle")
         self.detail.setProperty("role", "secondary")
         self.detail.toggled.connect(self._style_toggle)
         self.detail.toggled.connect(self.render)
@@ -210,6 +211,8 @@ class Report(ReportBase):
             body.addLayout(strip)
             for title in ("累计跟单盈亏", "今日盈亏", "浮动盈亏", "占用保证金"):
                 box, col = card(13)
+                if not self.metrics:
+                    box.setProperty("summary", "lead")
                 col.addWidget(label(title, "caption"))
                 field = label("—", "h1")
                 field.setTextFormat(Qt.PlainText)
@@ -287,6 +290,12 @@ class Report(ReportBase):
         row = self.visible_rows[index] if 0 <= index < len(self.visible_rows) else None
         points = self.history.points(row) if row else ()
         show = self.detail.isChecked()
+        # Let a small watchlist share the available height with the plot.
+        night = is_starlight()
+        self.chart.setMaximumHeight(240 if night else 165)
+        plot_weight = 2 if len(self.visible_rows) <= 4 else 1
+        self.layout().setStretchFactor(self.chart, plot_weight if night else 0)
+        self.layout().setStretchFactor(self.grid, 3 if night else 1)
         self.window_report = pnl_window(points, row.currency) if row else None
         self.share.setVisible(show)
         self.share.setEnabled(self.window_report is not None)
@@ -383,8 +392,12 @@ class Report(ReportBase):
             self.trader.setVisible(self.detail.isChecked() and bool(rows))
             self._draw_history()
             currency, values = totals(rows)
-            for field, value in zip(self.metrics, values):
+            for i, (field, value) in enumerate(zip(self.metrics, values)):
                 field.setText(money(value, currency))
+                tone = ("pos" if value > 0 else "neg") if i < 3 and value else "neutral"
+                if field.property("pnlTone") != tone:
+                    field.setProperty("pnlTone", tone)
+                    repolish(field)
         grid = self.grid
         grid.setRowCount(len(rows))
         if self.rows or self.stamp.text():

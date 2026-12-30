@@ -47,18 +47,23 @@ LIGHT = {
 }
 STARLIGHT = {
     **DARK,
-    "BG": "#090F20", "SIDE": "#0D162C", "PANEL": "#121E37", "ROW_ALT": "#152340",
-    "FIELD": "#192946", "HOVER": "#24395A", "BORDER": "#293C5D",
-    "TEXT": "#EEF4FF", "MUTED": "#B6C6E2", "FAINT": "#92A7CC",
-    "ACCENT": "#A9CDFF", "INK": "#ACCEFF", "ON_ACCENT": "#0D1C39",
-    "ACCENT_HOVER": "#CEE3FF", "PRESS": "#8AB4F1", "SEL_BG": "#203960",
-    "GOOD": "#65E3BE", "BAD": "#FF90AC", "POS": "#FF90AC", "NEG": "#65E3BE",
-    "WARN": "#FFD393", "DIM_BG": "#121D34", "DIM_FG": "#8094B6",
-    "DIM_BD": "#253554", "DIM_CAP": "#879BC0",
+    "BG": "#0B0E17", "SIDE": "#10131F", "PANEL": "#131724", "ROW_ALT": "#171B29",
+    "FIELD": "#1B2031", "HOVER": "#2C324A", "BORDER": "#262C3D",
+    "TEXT": "#F2F3FC", "MUTED": "#B7BDCF", "FAINT": "#929BB5",
+    "ACCENT": "#B4BDFF", "INK": "#C3CBFF", "ON_ACCENT": "#11152A",
+    "ACCENT_HOVER": "#D1D6FF", "PRESS": "#98A5EF", "SEL_BG": "#272D49",
+    "GOOD": "#58DDB0", "BAD": "#FF839A", "POS": "#FF839A", "NEG": "#58DDB0",
+    "WARN": "#FFD393", "DIM_BG": "#151927", "DIM_FG": "#828AA2",
+    "DIM_BD": "#22273A", "DIM_CAP": "#919AB3",
 }
 THEMES = {"dark": DARK, "light": LIGHT, "starlight": STARLIGHT}
 # 当前生效的色板；自绘控件（如 ComboBox 的箭头）从这里取色
 CURRENT: dict = dict(DARK)
+_active_theme = "dark"
+
+
+def is_starlight() -> bool:
+    return _active_theme == "starlight"
 
 # 用 $VAR 而不是 {}：QSS 里全是花括号，str.format 会打架
 _QSS = Template("""
@@ -461,6 +466,28 @@ QToolTip {
 """)
 
 
+_NIGHT_QSS = Template("""
+QFrame#card {
+    background-color: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #191E30,stop:1 $PANEL);
+    border-color: #222839;
+}
+QFrame#card[summary="lead"] {
+    background-color: qlineargradient(x1:0,y1:0,x2:1,y2:0.45,stop:0 #292F50,stop:1 #181D31);
+    border-color: #343C60;
+}
+QLabel[pnlTone="pos"] { color: $POS; }
+QLabel[pnlTone="neg"] { color: $NEG; }
+QHeaderView::section { background-color: #1B2030; color: $MUTED; }
+QTableWidget { border-color: #202536; }
+QTableWidget:focus { border-color: $INK; }
+QPushButton#reportToggle:checked:enabled {
+    background-color: $SEL_BG; color: $INK; border-color: #41496B;
+}
+QPushButton#reportToggle:checked:hover:enabled { background-color: $HOVER; }
+QPushButton#reportToggle:checked:focus:enabled { border-color: $INK; }
+""")
+
+
 class ThemeManager:
     """全局 QSS 管理器：一次 setStyleSheet，整棵树在同一帧换完。"""
 
@@ -472,6 +499,8 @@ class ThemeManager:
         # 代码里所有「正面/负面」的判断都写的是 POS / NEG，不该感知这个开关。
         self.scheme = "binance"
         # 自绘控件（ComboBox 的箭头）取色用，必须跟着 apply() 一起换
+        global _active_theme
+        _active_theme = self.current
         CURRENT.update(self._palette("dark"))
 
     def _palette(self, name: str) -> dict:
@@ -489,10 +518,14 @@ class ThemeManager:
     def apply(self, name: str) -> str:
         if name not in THEMES:
             name = "dark"
-        self.current = name
+        global _active_theme
+        self.current = _active_theme = name
         tok = self._palette(name)
         CURRENT.update(tok)
-        self.app.setStyleSheet(_QSS.safe_substitute(tok))
+        style = _QSS.safe_substitute(tok)
+        if is_starlight():
+            style += _NIGHT_QSS.substitute(tok)
+        self.app.setStyleSheet(style)
         return name
 
     def tokens(self) -> dict:

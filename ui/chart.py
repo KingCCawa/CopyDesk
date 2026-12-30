@@ -6,7 +6,7 @@ from math import isfinite
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget, QSizePolicy
-from theme_qss import CURRENT
+from theme_qss import CURRENT, is_starlight
 
 
 class EquityCurve(QWidget):
@@ -93,7 +93,10 @@ class EquityCurve(QWidget):
         rect = self.bounds()
         if rect.width() <= 0 or rect.height() <= 0:
             return
+        night = is_starlight()
         grid = QColor(CURRENT["BORDER"])
+        if night:
+            grid.setAlpha(155)
         ink = QColor(CURRENT["INK"])
         faint = QColor(CURRENT["FAINT"])
         axis = QFont("Consolas")
@@ -126,7 +129,7 @@ class EquityCurve(QWidget):
         for i in range(levels+1):
             part = i/levels
             y = rect.top()+rect.height()*part
-            p.setPen(QPen(grid, 1, Qt.DashLine))
+            p.setPen(QPen(grid, 1, Qt.SolidLine if night else Qt.DashLine))
             p.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
             p.setPen(faint)
             p.drawText(QRectF(rect.right()+5, y-10, self.width()-rect.right()-6, 20),
@@ -161,14 +164,18 @@ class EquityCurve(QWidget):
             fill.closeSubpath()
             gradient = QLinearGradient(0, rect.top(), 0, rect.bottom())
             for part, alpha in [(0, 68), (.5, 30), (1, 0)]:
-                color = QColor(CURRENT["ACCENT"])
+                color = QColor("#828CFF" if night else CURRENT["ACCENT"])
                 color.setAlpha(alpha)
                 gradient.setColorAt(part, color)
             p.fillPath(fill, gradient)
-            if CURRENT["BG"] == "#090F20":
-                p.setPen(QPen(QColor(123, 180, 255, 30), 7, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-                p.drawPath(path)
-            p.setPen(QPen(ink, 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            pen = QPen(ink, 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+            if night:
+                light = QLinearGradient(rect.topLeft(), rect.topRight())
+                light.setColorAt(0, QColor("#988BFF"))
+                light.setColorAt(.55, QColor("#94ADFF"))
+                light.setColorAt(1, QColor("#8DE2FF"))
+                pen.setBrush(light)
+            p.setPen(pen)
             p.drawPath(path)
         i = self._hover if self._hover is not None else n-1
         hit = point(i)
@@ -176,12 +183,13 @@ class EquityCurve(QWidget):
             p.setPen(QPen(faint, 1, Qt.DashLine))
             p.drawLine(QPointF(hit.x(), rect.top()), QPointF(hit.x(), rect.bottom()))
             p.drawLine(QPointF(rect.left(), hit.y()), QPointF(rect.right(), hit.y()))
-        halo = QColor(ink)
+        marker = QColor("#A1E5FF") if night and self._hover is None else ink
+        halo = QColor(marker)
         halo.setAlpha(44)
         p.setPen(Qt.NoPen)
         p.setBrush(halo)
         p.drawEllipse(hit, 7, 7)
-        p.setBrush(ink)
+        p.setBrush(marker)
         p.drawEllipse(hit, 3.3, 3.3)
         if self._hover is not None:
             t, value = self._pts[i]

@@ -1,8 +1,8 @@
 """Vector navigation for the desktop terminal."""
 from PySide6.QtCore import QPointF, QRectF, Qt, QSize
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QIcon, QPixmap
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QIcon, QPixmap
 from PySide6.QtWidgets import QFrame, QPushButton, QVBoxLayout, QWidget
-from theme_qss import CURRENT
+from theme_qss import CURRENT, is_starlight
 from ui.widgets import label, hline
 
 
@@ -127,7 +127,16 @@ class NavButton(QPushButton):
         rect = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         selected = self.isChecked()
         color = CURRENT["INK" if selected else "TEXT" if self.underMouse() else "MUTED"]
-        if selected or self.underMouse():
+        if selected and is_starlight():
+            fade = QLinearGradient(rect.topLeft(), rect.topRight())
+            fade.setColorAt(0, QColor("#2B3153"))
+            fade.setColorAt(1, QColor("#1B2035"))
+            p.setPen(Qt.NoPen)
+            p.setBrush(fade)
+            p.drawRoundedRect(rect, 8, 8)
+            p.setBrush(QColor(CURRENT["ACCENT"]))
+            p.drawRoundedRect(QRectF(rect.left(), rect.center().y()-9, 3, 18), 1.5, 1.5)
+        elif selected or self.underMouse():
             p.setBrush(QColor(CURRENT["SEL_BG" if selected else "FIELD"]))
             p.setPen(Qt.NoPen)
             p.drawRoundedRect(rect, 7, 7)

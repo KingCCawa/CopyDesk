@@ -1,10 +1,10 @@
 """Session-only desktop appearance. The trial page owns the single Star check."""
 from PySide6.QtCore import Qt, QRectF, QPointF
-from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPainterPath, QShortcut, QPen
+from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPainterPath, QShortcut, QRadialGradient
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 import i18n
-from theme_qss import CURRENT
+from theme_qss import CURRENT, is_starlight
 from ui.navigation import icon
 from ui.sheet import Sheet
 from ui.star_art import sky, sparkle
@@ -99,18 +99,34 @@ class NightRibbon(QWidget):
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
 
     def paintEvent(self, event):
-        if CURRENT["BG"] != "#090F20" or self.width() < 142:
+        if not is_starlight() or self.width() < 96:
             return
         with QPainter(self) as p:
             p.setRenderHint(QPainter.Antialiasing)
             p.translate(self.width()/2, self.height()/2)
-            dots = [QPointF(x, y) for x, y in
-                    ((-61, 7), (-38, -4), (-11, 3), (8, -10), (32, -3), (57, 9))]
-            p.setPen(QPen(QColor(158, 193, 255, 48), 1))
-            p.drawPolyline(dots)
-            for i, pt in enumerate(dots):
-                sparkle(p, pt.x(), pt.y(), (2, 3.5, 2, 4.5, 2, 2.5)[i],
-                        "#FFE1AE" if i == 3 else "#8EAFE2")
+            # A single crescent, with enough negative space to keep the drag area quiet.
+            p.save()
+            p.scale(min(self.width()/52, 6), 1)
+            glow = QRadialGradient(0, 0, min(25, self.height()/2))
+            glow.setColorAt(0, QColor(120, 132, 255, 55))
+            glow.setColorAt(1, QColor(100, 118, 255, 0))
+            p.fillRect(QRectF(-25, -25, 50, 50), glow)
+            p.restore()
+            moon, shadow = QPainterPath(), QPainterPath()
+            moon.addEllipse(QPointF(0, 0), 9, 9)
+            shadow.addEllipse(QPointF(4, -3), 8.5, 8.5)
+            p.fillPath(moon.subtracted(shadow), QColor("#FFF0CF"))
+            p.setPen(Qt.NoPen)
+            for x, y, size in ((-124, -3, .7), (-96, 8, 1), (-77, -10, .8), (-54, 3, 2.8),
+                               (-31, -8, .9), (-22, 7, .7), (10, -6, 3.1), (33, 6, 1),
+                               (58, -9, .8), (74, 4, 2.2), (100, -4, .8), (119, 8, .7)):
+                if abs(x) + size >= self.width()/2:
+                    continue
+                if size > 1:
+                    sparkle(p, x, y, size, "#E2E6FF")
+                else:
+                    p.setBrush(QColor(181, 194, 255, 150))
+                    p.drawEllipse(QPointF(x, y), size, size)
 
 
 class Studio:

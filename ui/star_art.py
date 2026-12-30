@@ -6,13 +6,16 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (QColor, QIcon, QLinearGradient, QPainter, QPainterPath,
                            QPen, QPixmap, QRadialGradient)
 
-from theme_qss import STARLIGHT
-
+# Exports keep their own contrast against the fixed illustrated backgrounds.
+NIGHT_CARD = {
+    "BG": "#090F20", "PANEL": "#121E37", "BORDER": "#293C5D", "TEXT": "#EEF4FF",
+    "INK": "#ACCEFF", "MUTED": "#B6C6E2", "GOOD": "#65E3BE", "BAD": "#FF90AC",
+}
 AURORA = {
-    **STARLIGHT, "PANEL": "#09252F", "BORDER": "#28515B", "TEXT": "#E8FFF9",
+    **NIGHT_CARD, "PANEL": "#09252F", "BORDER": "#28515B", "TEXT": "#E8FFF9",
     "INK": "#91F0D1", "MUTED": "#AAD4D3", "GOOD": "#76F0BD", "BAD": "#FF9C9D",
 }
-SKINS = {"starlight": STARLIGHT, "aurora": AURORA}
+SKINS = {"starlight": NIGHT_CARD, "aurora": AURORA}
 
 
 def sparkle(p, x, y, radius, color):
@@ -30,12 +33,12 @@ def night_icon():
     with QPainter(pix) as p:
         p.setRenderHint(QPainter.Antialiasing)
         bg = QLinearGradient(0, 0, 230, 230)
-        bg.setColorAt(0, QColor("#375C98"))
-        bg.setColorAt(1, QColor("#0C1936"))
-        p.setPen(QPen(QColor("#5779AB"), 5))
+        bg.setColorAt(0, QColor("#474B83"))
+        bg.setColorAt(1, QColor("#15192B"))
+        p.setPen(QPen(QColor("#656B9A"), 5))
         p.setBrush(bg)
         p.drawRoundedRect(QRectF(3, 3, 250, 250), 51, 51)
-        for offset, color in ((0, "#F2F7FF"), (35, "#8FC2FF")):
+        for offset, color in ((0, "#F2F7FF"), (35, "#A5AEFF")):
             path = QPainterPath(QPointF(33, 163+offset))
             path.lineTo(98, 106+offset)
             path.lineTo(149, 131+offset)
